@@ -2761,6 +2761,9 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
   .status-bar{display:none}
 }
 .pcard-stars{display:none}
+#s-inicio>*{flex-shrink:0}
+#toastText{white-space:normal;max-width:240px}
+#toastPts:empty{display:none}
 #nav-retos{display:none}
 #mDel,#mDel2,.mode-alert-change{display:none!important}
 .to-modal{position:absolute;inset:0;background:rgba(0,0,0,.85);z-index:80;display:none;align-items:flex-end}
@@ -2789,6 +2792,12 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 .to-qr{background:#fff;border-radius:16px;padding:14px;margin:14px auto 6px;width:220px;height:220px;display:flex;align-items:center;justify-content:center}
 .to-qr svg{width:192px;height:192px}
 .to-code{font:900 30px Barlow,sans-serif;letter-spacing:3px;text-align:center;color:#F7B500}
+.track-retiro-card{background:#161616;border:1px solid rgba(247,181,0,.2);border-radius:20px;padding:20px 18px;margin:14px 0;text-align:center;color:#fff;font-family:Barlow,sans-serif}
+.track-retiro-ico{font-size:44px;margin-bottom:8px}
+.track-retiro-title{font-size:22px;font-weight:900;color:#F7B500;margin-bottom:6px}
+.track-retiro-sub{font-size:13px;color:rgba(255,255,255,.55);line-height:1.45;font-weight:600}
+.track-retiro-address{display:flex;align-items:center;gap:10px;text-align:left;background:#111;border-radius:14px;padding:12px;margin-top:14px}
+.track-retiro-steps{background:#161616;border-radius:18px;padding:16px;font-family:Barlow,sans-serif}
 </style>
 
 <div id="toLoading" class="to-loading">🧀<div>Cargando el menú…</div></div>
@@ -2831,6 +2840,7 @@ EMP_REL = ['Carne Mechada','Carne Molida','Pollo','Queso','Jamon y Queso','Domin
 BEBIDAS = ['Coca-Cola 500ml','Sprite 500ml','Fanta 500ml','Malta','Agua sin gas 500ml'];
 
 /* ---------- ARRANQUE ---------- */
+var ph=document.querySelector('.phone'); if(ph){ ph.appendChild(document.getElementById('toLoading')); ph.appendChild(document.getElementById('toReg')); }
 async function boot(){
   try{
     var s = await sb.auth.getSession();
@@ -2892,6 +2902,8 @@ async function refrescarCliente(){
   profData.direccion = 'Retiro en el local';
   armarBeneficios();
   updatePtsUI(); updatePtsRing();
+  var gh=document.querySelector('.greet-hi'); if(gh) gh.textContent = TO.cliente ? 'Hola, '+TO.cliente.nombre.split(' ')[0]+' 👋' : '¡Hola! 👋';
+  var pf=G('ptsFire'); if(pf) pf.textContent='🔥';
   pintarSellos();
 }
 
@@ -3111,7 +3123,7 @@ function pintarSeguimiento(p){
     h+='<div class="track-retiro-address"><span style="font-size:22px">&#x1F4CD;</span><div><div style="font-size:11px;color:rgba(255,255,255,.4);font-weight:600;margin-bottom:2px">Retirás en</div><div style="font-size:13px;font-weight:800;color:#fff">'+esc(s.nombre||'')+'</div><div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:1px">'+esc(s.direccion||'')+'</div></div></div>';
     h+='<div style="margin-top:10px;font-size:13px;font-weight:800;color:#F7B500">Total '+fmtP(Number(p.total))+(p.metodo_pago==='en_local'?' · se paga al retirar':'')+'</div></div>';
     h+='<div class="track-retiro-steps"><div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.3);margin-bottom:12px">Estado</div>';
-    PASOS.forEach(function(x,i){ h+=retiroStepHTML(x[1], i<idx?'done':(i===idx?'active':'pending'), x[2], x[3]); });
+    PASOS.forEach(function(x,i){ var st=i<idx?'done':(i===idx?'active':'pending'); h+=retiroStepHTML(st==='done'?'&#x2713;':(st==='pending'?'':x[1]), st, x[2], x[3]); });
     h+='</div>';
   }
   h+='<button onclick="goInicio()" style="width:100%;margin-top:14px;padding:14px;border-radius:13px;background:#F7B500;color:#111;font-weight:900;font-size:15px;border:none;cursor:pointer;font-family:Barlow,sans-serif">Volver al menú</button>';
@@ -3120,6 +3132,14 @@ function pintarSeguimiento(p){
 // El prototipo simulaba el seguimiento: ahora es real
 confirmOrder = function(){ TO.confirmar(); };
 startTracking = function(){ TO.verPedido(); };
+
+// Avisos completos (sin cortar) y sin "+0 pts"
+showToast = function(name, p){
+  var t=G('toast'); G('toastText').textContent = name.length>70 ? name.substring(0,68)+'…' : name;
+  G('toastPts').textContent = p>0 ? '+'+p+' pts' : '';
+  t.classList.add('show'); if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ t.classList.remove('show'); }, name.length>30?4000:2200);
+};
 
 /* ---------- PANTALLAS DEL PROTOTIPO QUE TODAVÍA NO ESTÁN ACTIVAS ---------- */
 var _goTo = goTo;
