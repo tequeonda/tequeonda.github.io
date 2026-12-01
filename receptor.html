@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111111">
+<title>Teque Onda · Receptor</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;600;700&family=Oswald:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#f4f3ee;--gold:#FFC72C;--ink:#111;--green:#00a82d;--red:#d62828;--line:#e2e0d8;--muted:#6b6a64}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Fira Sans',system-ui,sans-serif;font-size:16px}
+header{background:var(--ink);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-family:'Bebas Neue';font-size:28px;margin:0;color:var(--gold);letter-spacing:1px}
+#suc{font-weight:700}
+.sp{flex:1}
+.hb{background:#222;color:#fff;border:1px solid #444;border-radius:8px;padding:9px 12px;font:600 14px 'Fira Sans';cursor:pointer}
+.hb.gold{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.hb.red{background:var(--red);border-color:var(--red)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#bbb}
+.dot{width:10px;height:10px;border-radius:50%;background:#777;display:inline-block}
+.dot.ok{background:var(--green)}.dot.bad{background:var(--red)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:12px;align-items:start}
+.col h2{font-family:'Bebas Neue';font-size:24px;margin:4px 4px 8px;display:flex;gap:8px;align-items:center}
+.n{background:var(--ink);color:var(--gold);border-radius:12px;padding:0 9px;font-family:'Oswald';font-size:16px}
+.ped{background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.ped.nuevo{border-color:var(--gold);box-shadow:0 0 0 4px rgba(255,199,44,.35);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 0 10px rgba(255,199,44,.15)}}
+.ped .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cod{font-family:'Oswald';font-size:22px}
+.timer{font-family:'Oswald';font-size:18px}
+.timer.warn{color:#c77700}.timer.late{color:var(--red)}
+.cli{color:var(--muted);font-size:14px;margin:2px 0 8px}
+.items{list-style:none;padding:0;margin:0 0 10px;border-top:1px dashed var(--line)}
+.items li{padding:6px 0;border-bottom:1px dashed var(--line)}
+.items b{font-family:'Oswald';font-size:17px;margin-right:6px}
+.det{display:block;color:var(--muted);font-size:13px;margin-left:26px}
+.tot{display:flex;justify-content:space-between;font-weight:700;margin-bottom:10px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts.one{grid-template-columns:1fr}
+.b{border:0;border-radius:10px;padding:14px;font:700 17px 'Fira Sans';cursor:pointer}
+.b.ok{background:var(--green);color:#fff}.b.no{background:#fff;color:var(--red);border:2px solid var(--red)}
+.b.gold{background:var(--gold)}.b.dark{background:var(--ink);color:#fff}
+.b.sm{padding:8px;font-size:14px;font-weight:600;background:transparent;border:1px solid var(--line)}
+.vacio{color:var(--muted);text-align:center;padding:24px;border:2px dashed var(--line);border-radius:12px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.overlay.on{display:flex}
+.box{background:#fff;border-radius:14px;padding:20px;max-width:440px;width:100%}
+.box h3{font-family:'Bebas Neue';font-size:28px;margin:0 0 10px}
+input,select,textarea{font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff}
+video{width:100%;border-radius:10px;background:#000;max-height:50vh}
+#start{text-align:center}
+#start .b{width:100%;font-size:22px;padding:22px;margin-top:12px}
+.pausa{background:var(--red);color:#fff;text-align:center;padding:10px;font-weight:700;display:none}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;display:none;z-index:30;font-weight:600}
+.toast.err{background:var(--red)}
+#ticket{display:none}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+@media print{
+  body *{visibility:hidden}
+  #ticket,#ticket *{visibility:visible}
+  #ticket{display:block;position:absolute;left:0;top:0;width:72mm;font:12px monospace;color:#000}
+  @page{size:80mm auto;margin:3mm}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Receptor</h1><span id="suc"></span>
+  <span class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">Conectando…</span></span>
+  <span class="sp"></span>
+  <button class="hb gold" id="bScan" hidden>📷 Escanear QR</button>
+  <button class="hb" id="bPausa" hidden>⏸ Pausar pedidos</button>
+  <button class="hb" id="bHist" hidden>Retirados hoy</button>
+  <button class="hb" id="bSalir" hidden>Salir</button>
+</header>
+<div class="pausa" id="pausaBar">PEDIDOS PAUSADOS · la app no recibe pedidos para este local</div>
+
+<div class="cols" id="tablero" hidden>
+  <div class="col"><h2>Nuevos <span class="n" id="nN">0</span></h2><div id="cN"></div></div>
+  <div class="col"><h2>En preparación <span class="n" id="nP">0</span></h2><div id="cP"></div></div>
+  <div class="col"><h2>Listos para retirar <span class="n" id="nL">0</span></h2><div id="cL"></div></div>
+</div>
+
+<!-- Login -->
+<div class="overlay on" id="ovLogin"><div class="box">
+  <h3>Teque Onda · Receptor</h3>
+  <p class="muted">Ingresá con el usuario del local.</p>
+  <input id="email" type="email" placeholder="Email" autocomplete="username"><br><br>
+  <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password"><br><br>
+  <button class="b gold" id="bLogin" style="width:100%">Entrar</button>
+  <p id="loginMsg" style="color:var(--red)"></p>
+</div></div>
+
+<!-- Inicio de turno (habilita sonido y pantalla encendida) -->
+<div class="overlay" id="ovStart"><div class="box" id="start">
+  <h3>Iniciar turno</h3>
+  <div id="sucPick"></div>
+  <p>Tocá el botón para activar el sonido y que la pantalla no se apague.</p>
+  <button class="b ok" id="bStart">▶ Iniciar turno</button>
+</div></div>
+
+<!-- Rechazo -->
+<div class="overlay" id="ovRech"><div class="box">
+  <h3>Rechazar pedido</h3>
+  <select id="motivo">
+    <option>Se acabó un producto</option>
+    <option>Cocina saturada</option>
+    <option>Estamos por cerrar</option>
+    <option>Otro motivo</option>
+  </select><br><br>
+  <p style="font-size:14px;color:var(--muted)">El cliente recibe el aviso en la app. El reembolso de MercadoPago se hace solo cuando esté conectado el pago.</p>
+  <div class="acts"><button class="b sm" id="rNo">Volver</button><button class="b no" id="rOk">Rechazar</button></div>
+</div></div>
+
+<!-- Escáner -->
+<div class="overlay" id="ovScan"><div class="box">
+  <h3>Retiro del pedido</h3>
+  <video id="vid" playsinline muted></video>
+  <p style="font-size:14px;color:var(--muted)" id="scanMsg">Apuntá al QR que muestra el cliente en la app.</p>
+  <input id="codigoMan" placeholder="O escribí el código del pedido" autocapitalize="characters"><br><br>
+  <div class="acts"><button class="b sm" id="sNo">Cerrar</button><button class="b dark" id="sOk">Buscar</button></div>
+</div></div>
+
+<!-- Confirmar retiro -->
+<div class="overlay" id="ovRet"><div class="box">
+  <h3>Entregar pedido</h3>
+  <div id="retInfo"></div><br>
+  <div class="acts"><button class="b sm" id="retNo">Cancelar</button><button class="b ok" id="retOk">✓ Entregado</button></div>
+</div></div>
+
+<!-- Retirados hoy -->
+<div class="overlay" id="ovHist"><div class="box" style="max-height:85vh;overflow:auto">
+  <h3>Retirados y rechazados hoy</h3><div id="histList"></div><br>
+  <button class="b sm" style="width:100%" id="hNo">Cerrar</button>
+</div></div>
+
+<div id="ticket"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const sb=supabase.createClient('https://udygwhekniczimieqxgv.supabase.co','sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3');
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:0});
+const ESPERA_MIN=15; // tiempo objetivo de preparación
+let me=null, suc=null, sucData=null, prods={}, peds=new Map(), canal=null, wake=null, audio=null, alarmT=null, rechId=null, retId=null;
+
+function toast(m,err){const t=$('#toast');t.textContent=m;t.className='toast'+(err?' err':'');t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3000)}
+const show=(id,on=true)=>$(id).classList.toggle('on',on);
+
+/* ---------- LOGIN ---------- */
+$('#bLogin').onclick=async()=>{
+  $('#loginMsg').textContent='';
+  const {error}=await sb.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#pass').value});
+  if(error){$('#loginMsg').textContent='Email o contraseña incorrectos.';return}
+  init();
+};
+$('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('#bLogin').click()});
+$('#bSalir').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem('to_suc')}catch(e){}location.reload()};
+
+async function init(){
+  const {data:{user}}=await sb.auth.getUser(); if(!user)return;
+  const {data:eq}=await sb.from('equipo').select('*').eq('user_id',user.id).maybeSingle();
+  if(!eq){$('#loginMsg').textContent='Este usuario no está dado de alta en el equipo.';await sb.auth.signOut();show('#ovLogin');return}
+  me=eq; show('#ovLogin',false);
+  const {data:ss}=await sb.from('sucursales').select('*').eq('activa',true).order('id');
+  if(me.rol==='admin'){
+    let last=null;try{last=localStorage.getItem('to_suc')}catch(e){}
+    $('#sucPick').innerHTML=`<p>Sucursal de esta tablet:</p><select id="selSuc">${ss.map(s=>`<option value="${s.id}" ${s.id===last?'selected':''}>${esc(s.nombre)}</option>`).join('')}</select>`;
+  } else $('#sucPick').innerHTML=`<p><b>${esc((ss.find(s=>s.id===me.sucursal_id)||{}).nombre||me.sucursal_id)}</b></p>`;
+  window._sucs=ss; show('#ovStart');
+}
+
+$('#bStart').onclick=async()=>{
+  suc=me.rol==='admin'?$('#selSuc').value:me.sucursal_id;
+  try{localStorage.setItem('to_suc',suc)}catch(e){}
+  sucData=window._sucs.find(s=>s.id===suc);
+  $('#suc').textContent=sucData?sucData.nombre:suc;
+  audio=new (window.AudioContext||window.webkitAudioContext)(); audio.resume();
+  beep(1);
+  await pedirWake();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){pedirWake();cargar()}});
+  show('#ovStart',false); $('#tablero').hidden=false;
+  ['#bScan','#bPausa','#bHist','#bSalir'].forEach(b=>$(b).hidden=false);
+  pintarPausa();
+  const {data:pr}=await sb.from('productos').select('id,nombre');(pr||[]).forEach(p=>prods[p.id]=p.nombre);
+  await cargar(); suscribir();
+  setInterval(tick,1000);
+  setInterval(cargar,60000); // respaldo por si se corta el tiempo real
+};
+
+async function pedirWake(){try{if('wakeLock' in navigator){wake=await navigator.wakeLock.request('screen')}}catch(e){}}
+
+/* ---------- SONIDO ---------- */
+function beep(n=3){
+  if(!audio)return; const t0=audio.currentTime;
+  for(let i=0;i<n;i++){[880,1320].forEach((f,j)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;
+    const s=t0+i*0.5+j*0.18;g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(0.5,s+0.02);g.gain.exponentialRampToValueAtTime(0.0001,s+0.16);
+    o.connect(g).connect(audio.destination);o.start(s);o.stop(s+0.17)})}
+}
+function alarma(){
+  const hay=[...peds.values()].some(p=>p.estado==='pagado');
+  if(hay&&!alarmT){beep();alarmT=setInterval(()=>beep(),4000)}
+  if(!hay&&alarmT){clearInterval(alarmT);alarmT=null}
+}
+
+/* ---------- DATOS ---------- */
+const SEL='*, pedido_items(id,producto_id,cantidad,precio_unit,detalle), clientes(nombre,telefono,es_conductor)';
+async function cargar(){
+  const {data,error}=await sb.from('pedidos').select(SEL).eq('sucursal_id',suc).in('estado',['pagado','aceptado','listo']).order('creado');
+  if(error){toast(error.message,true);return}
+  peds=new Map(data.map(p=>[p.id,p])); pintar();
+}
+async function uno(id){
+  const {data}=await sb.from('pedidos').select(SEL).eq('id',id).maybeSingle();
+  if(data&&['pagado','aceptado','listo'].includes(data.estado))peds.set(id,data);else peds.delete(id);
+  pintar();
+}
+function suscribir(){
+  canal=sb.channel('receptor-'+suc)
+   .on('postgres_changes',{event:'*',schema:'public',table:'pedidos',filter:'sucursal_id=eq.'+suc},ev=>{
+      const id=(ev.new&&ev.new.id)||(ev.old&&ev.old.id); if(!id)return;
+      const nuevoPagado=ev.new&&ev.new.estado==='pagado'&&!peds.has(id);
+      uno(id).then(()=>{if(nuevoPagado){toast('🔔 Pedido nuevo '+(ev.new.codigo||''))}});
+   })
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'sucursales',filter:'id=eq.'+suc},ev=>{sucData=ev.new;pintarPausa()})
+   .subscribe(st=>{const ok=st==='SUBSCRIBED';$('#liveDot').className='dot '+(ok?'ok':'bad');$('#liveTxt').textContent=ok?'En vivo':'Reconectando…';if(ok)cargar()});
+}
+
+/* ---------- PINTAR ---------- */
+function mins(desde){return Math.floor((Date.now()-new Date(desde))/60000)}
+function fmt(desde){const s=Math.max(0,Math.floor((Date.now()-new Date(desde))/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function detalle(d){
+  if(!d||typeof d!=='object')return'';
+  const parts=Array.isArray(d)?d.map(x=>typeof x==='object'?Object.values(x).join(' '):x):Object.entries(d).map(([k,v])=>k+': '+(Array.isArray(v)?v.join(', '):typeof v==='object'?JSON.stringify(v):v));
+  return parts.length?`<span class="det">${esc(parts.join(' · '))}</span>`:'';
+}
+function card(p){
+  const est=p.estado, base=est==='pagado'?(p.pagado_en||p.creado):est==='aceptado'?p.aceptado_en:p.listo_en;
+  const items=(p.pedido_items||[]).map(i=>`<li><b>${i.cantidad}×</b>${esc(prods[i.producto_id]||i.producto_id)}${Number(i.precio_unit)===0?' <span class="n" style="font-size:12px">GRATIS</span>':''}${detalle(i.detalle)}</li>`).join('');
+  const cli=p.clientes?`${esc(p.clientes.nombre||'Cliente')}${p.clientes.es_conductor?' · 🚗 conductor':''}`:'Cliente';
+  const acts=est==='pagado'?`<div class="acts"><button class="b no" data-r="${p.id}">Rechazar</button><button class="b ok" data-a="${p.id}">Aceptar</button></div>`
+    :est==='aceptado'?`<div class="acts"><button class="b sm" data-t="${p.id}">🖨 Ticket</button><button class="b gold" data-l="${p.id}">Listo</button></div>`
+    :`<div class="acts"><button class="b sm" data-t="${p.id}">🖨 Ticket</button><button class="b dark" data-e="${p.id}">Entregar</button></div>`;
+  return `<div class="ped ${est==='pagado'?'nuevo':''}"><div class="top"><span class="cod">#${esc(p.codigo||p.id)}</span><span class="timer" data-since="${base}" data-est="${est}">${fmt(base)}</span></div>
+   <div class="cli">${cli}${p.beneficio?' · 🎁 '+esc(p.beneficio):''}</div><ul class="items">${items}</ul>
+   <div class="tot"><span>Pagado (MercadoPago)</span><span>${money(p.total)}</span></div>${acts}</div>`;
+}
+function pintar(){
+  const L=[...peds.values()];
+  const g={N:L.filter(p=>p.estado==='pagado'),P:L.filter(p=>p.estado==='aceptado'),L:L.filter(p=>p.estado==='listo')};
+  for(const k in g){$('#c'+k).innerHTML=g[k].map(card).join('')||'<div class="vacio">Sin pedidos</div>';$('#n'+k).textContent=g[k].length}
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>estado(+b.dataset.a,'aceptado'));
+  document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>estado(+b.dataset.l,'listo'));
+  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rechId=+b.dataset.r;show('#ovRech')});
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>ticket(peds.get(+b.dataset.t)));
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>confirmarRetiro(peds.get(+b.dataset.e)));
+  document.title=(g.N.length?`(${g.N.length}) `:'')+'Teque Onda · Receptor';
+  alarma(); tick();
+}
+function tick(){
+  document.querySelectorAll('.timer').forEach(t=>{t.textContent=fmt(t.dataset.since);const m=mins(t.dataset.since);
+    const lim=t.dataset.est==='pagado'?2:t.dataset.est==='aceptado'?ESPERA_MIN:20;
+    t.className='timer'+(m>=lim?' late':m>=lim*0.7?' warn':'')});
+}
+
+/* ---------- ACCIONES ---------- */
+async function estado(id,nuevo,motivo){
+  const {data,error}=await sb.rpc('local_estado',{p_pedido:id,p_estado:nuevo,p_motivo:motivo||null});
+  if(error){toast(error.message,true);return null}
+  if(['pagado','aceptado','listo'].includes(data.estado)){const p=peds.get(id);peds.set(id,Object.assign(p||{},data))}else peds.delete(id);
+  pintar();
+  toast({aceptado:'Aceptado · el cliente ya fue avisado',listo:'Listo · el cliente ya fue avisado',rechazado:'Pedido rechazado',retirado:'Entregado ✓'}[nuevo]);
+  if(nuevo==='aceptado')ticket(peds.get(id));
+  return data;
+}
+$('#rNo').onclick=()=>show('#ovRech',false);
+$('#rOk').onclick=async()=>{show('#ovRech',false);await estado(rechId,'rechazado',$('#motivo').value)};
+
+$('#bPausa').onclick=async()=>{
+  const nuevo=!sucData.pausada;
+  if(nuevo&&!confirm('¿Pausar los pedidos de la app para este local?'))return;
+  const {data,error}=await sb.rpc('local_pausar',{p_sucursal:suc,p_pausada:nuevo});
+  if(error){toast(error.message,true);return} sucData=data;pintarPausa();
+};
+function pintarPausa(){$('#pausaBar').style.display=sucData&&sucData.pausada?'block':'none';$('#bPausa').textContent=sucData&&sucData.pausada?'▶ Reanudar pedidos':'⏸ Pausar pedidos';$('#bPausa').className='hb'+(sucData&&sucData.pausada?' red':'')}
+
+/* ---------- TICKET ---------- */
+function ticket(p){
+  if(!p)return;
+  const l=(p.pedido_items||[]).map(i=>`${i.cantidad} x ${esc(prods[i.producto_id]||i.producto_id)}${detalle(i.detalle).replace(/<[^>]+>/g,'')?'<br>&nbsp;&nbsp;'+esc(detalle(i.detalle).replace(/<[^>]+>/g,'')):''}`).join('<br>');
+  $('#ticket').innerHTML=`<div style="text-align:center"><b style="font-size:16px">TEQUE ONDA</b><br>${esc(sucData?sucData.nombre:'')}<br>--------------------------------<br><b style="font-size:22px">#${esc(p.codigo||p.id)}</b><br>${new Date(p.creado).toLocaleString('es-AR')}</div>
+   --------------------------------<br>${esc(p.clientes?p.clientes.nombre:'')}<br>--------------------------------<br>${l}<br>--------------------------------<br>
+   TOTAL ${money(p.total)} · PAGADO MP${p.beneficio?'<br>Beneficio: '+esc(p.beneficio):''}<br><br><div style="text-align:center">¡Gracias por tu compra!</div>`;
+  setTimeout(()=>window.print(),50);
+}
+
+/* ---------- QR / RETIRO ---------- */
+let stream=null,scanLoop=null;
+$('#bScan').onclick=abrirScan;
+async function abrirScan(){
+  show('#ovScan');$('#codigoMan').value='';$('#scanMsg').textContent='Apuntá al QR que muestra el cliente en la app.';
+  if(!('BarcodeDetector' in window)){$('#vid').style.display='none';$('#scanMsg').textContent='Esta tablet no lee QR con la cámara: escribí el código del pedido.';return}
+  try{
+    $('#vid').style.display='block';
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    $('#vid').srcObject=stream;await $('#vid').play();
+    const det=new BarcodeDetector({formats:['qr_code']});
+    scanLoop=setInterval(async()=>{try{const r=await det.detect($('#vid'));if(r[0]){cerrarScan();buscar(r[0].rawValue)}}catch(e){}},400);
+  }catch(e){$('#vid').style.display='none';$('#scanMsg').textContent='No se pudo abrir la cámara: escribí el código del pedido.'}
+}
+function cerrarScan(){clearInterval(scanLoop);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;show('#ovScan',false)}
+$('#sNo').onclick=cerrarScan;
+$('#sOk').onclick=()=>{const c=$('#codigoMan').value.trim();if(c){cerrarScan();buscar(c)}};
+$('#codigoMan').addEventListener('keydown',e=>{if(e.key==='Enter')$('#sOk').click()});
+async function buscar(raw){
+  let cod=String(raw).trim(); try{const u=new URL(cod);cod=u.searchParams.get('p')||u.pathname.split('/').pop()}catch(e){}
+  cod=cod.replace(/^#/,'').toUpperCase();
+  const {data}=await sb.from('pedidos').select(SEL).eq('sucursal_id',suc).eq('codigo',cod).maybeSingle();
+  if(!data){toast('No hay un pedido '+cod+' en este local',true);return}
+  confirmarRetiro(data);
+}
+function confirmarRetiro(p){
+  retId=p.id;
+  const ok=p.estado==='listo';
+  $('#retInfo').innerHTML=`<p class="cod">#${esc(p.codigo||p.id)}</p><p>${esc(p.clientes?p.clientes.nombre:'')}</p>
+   <p>${(p.pedido_items||[]).map(i=>i.cantidad+'× '+esc(prods[i.producto_id]||i.producto_id)).join('<br>')}</p>
+   ${ok?'<p>Al confirmar se le suman los puntos y, si corresponde, el sello del Mix Pa\' la Pista.</p>':`<p style="color:var(--red);font-weight:700">Este pedido está "${esc(p.estado)}": solo se puede entregar cuando está Listo.</p>`}`;
+  $('#retOk').disabled=!ok;$('#retOk').style.opacity=ok?1:.4;
+  show('#ovRet');
+}
+$('#retNo').onclick=()=>show('#ovRet',false);
+$('#retOk').onclick=async()=>{show('#ovRet',false);await estado(retId,'retirado')};
+
+/* ---------- HISTORIAL ---------- */
+$('#bHist').onclick=async()=>{
+  const h=new Date();h.setHours(0,0,0,0);
+  const {data}=await sb.from('pedidos').select('codigo,estado,total,creado,motivo_rechazo,clientes(nombre)').eq('sucursal_id',suc).in('estado',['retirado','rechazado']).gte('creado',h.toISOString()).order('creado',{ascending:false});
+  const tot=(data||[]).filter(p=>p.estado==='retirado').reduce((a,p)=>a+Number(p.total),0);
+  $('#histList').innerHTML=`<p><b>${(data||[]).filter(p=>p.estado==='retirado').length} entregados · ${money(tot)}</b></p>`+((data||[]).map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>#${esc(p.codigo)}</b> ${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})} · ${esc(p.clientes?p.clientes.nombre:'')} · ${money(p.total)} · ${p.estado==='rechazado'?'<span style="color:var(--red)">rechazado: '+esc(p.motivo_rechazo||'')+'</span>':'entregado'}</div>`).join('')||'<p>Nada todavía.</p>');
+  show('#ovHist');
+};
+$('#hNo').onclick=()=>show('#ovHist',false);
+
+sb.auth.getSession().then(({data})=>{if(data.session)init()});
+</script>
+</body>
+</html>
