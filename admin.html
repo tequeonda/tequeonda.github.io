@@ -116,13 +116,13 @@ async function load(){
 }
 
 const TABS=()=>me.rol==='admin'
-  ?[['productos','Productos'],['promos','Promos'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
+  ?[['productos','Productos'],['categorias','Categorías'],['promos','Promos'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
   :[['productos','Agotados'],['sucursales','Sucursal'],['pedidos','Pedidos de hoy']];
 
 function render(){
   $('#tabs').innerHTML=TABS().map(([k,l])=>`<button class="${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
-  ({productos:vProductos,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
+  ({productos:vProductos,categorias:vCategorias,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
 }
 
 /* ---------- PRODUCTOS ---------- */
@@ -148,9 +148,15 @@ function lista(){
   const admin=me.rol==='admin', q=filtro.q.toLowerCase();
   const ps=S.prods.filter(p=>(!filtro.cat||p.categoria_id===filtro.cat)&&(!q||p.nombre.toLowerCase().includes(q)||p.id.toLowerCase().includes(q)));
   const byCat=S.cats.map(c=>[c,ps.filter(p=>p.categoria_id===c.id)]).filter(([,l])=>l.length);
-  $('#lista').innerHTML=byCat.map(([c,l])=>`<h2>${esc(c.nombre)} <span class="muted">(${l.length})</span></h2><div class="card">${l.map(p=>rowProd(p,admin)).join('')}</div>`).join('')||'<p class="muted">Sin resultados.</p>';
+  $('#lista').innerHTML=byCat.map(([c,l])=>`<h2>${esc(c.nombre)} <span class="muted">(${l.length})${c.activa===false?' · categoría apagada':''}</span></h2><div class="card">${l.map(p=>rowProd(p,admin)).join('')}</div>`).join('')||'<p class="muted">Sin resultados.</p>';
   $('#lista').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('#e-'+CSS.escape(b.dataset.open)).classList.toggle('open'));
   $('#lista').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>guardarProd(b.dataset.save));
+  $('#lista').querySelectorAll('[data-vis]').forEach(i=>i.onchange=async()=>{
+    const id=i.dataset.vis;
+    const r=await sb.from('productos').update({activo:i.checked,actualizado:new Date().toISOString()}).eq('id',id).select().single();
+    if(r.error){toast(r.error.message,true);return lista()}
+    Object.assign(S.prods.find(p=>p.id===id),r.data);toast(r.data.activo?'Visible en la app':'Oculto en la app y en los locales');lista();
+  });
   $('#lista').querySelectorAll('[data-ag]').forEach(i=>i.onchange=()=>toggleAgotado(i.dataset.ag,i.dataset.s,i.checked));
   $('#lista').querySelectorAll('[data-precio]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')guardarProd(i.dataset.precio)});
 }
@@ -161,7 +167,7 @@ function rowProd(p,admin){
     <span class="code" title="${id}">${id}</span>
     <div><div class="name">${esc(p.nombre)} ${p.activo?'':'<span class="muted">· oculto</span>'} ${p.destacado?'⭐':''}</div>
       <div class="muted">${esc((p.descripcion||'').slice(0,90))}${(p.descripcion||'').length>90?'…':''}</div>
-      <div class="chips">${chips}</div></div>
+      <div class="chips">${admin?`<label class="chip ${p.activo?'':'off'}"><input type="checkbox" data-vis="${id}" ${p.activo?'checked':''}> Visible en la app</label>`:''}${chips}</div></div>
     ${admin?`<input type="number" inputmode="numeric" data-precio="${id}" id="pr-${id}" value="${Math.round(p.precio)}">`:`<b>${money(p.precio)}</b>`}
     ${admin?`<div style="display:flex;gap:6px"><button class="btn sm gold" data-save="${id}">Guardar</button><button class="btn sm" data-open="${id}">Editar</button></div>`:'<span></span>'}
     ${admin?`<div class="edit" id="e-${id}">
@@ -205,6 +211,19 @@ function nuevoProducto(){
     const d=chk(await sb.from('productos').insert(row).select().single());
     S.prods.push(d);$('#nuevoBox').innerHTML='';toast('Producto creado');lista();
   };
+}
+
+/* ---------- CATEGORÍAS ---------- */
+function vCategorias(){
+  $('#view').innerHTML=`<p class="muted">Apagá una categoría para que desaparezca completa de la app en todos los locales. Los productos quedan guardados y vuelven al encenderla.</p>
+   <div class="card">${S.cats.map(c=>{const n=S.prods.filter(p=>p.categoria_id===c.id).length,on=c.activa!==false;
+    return `<div class="row" style="grid-template-columns:1fr auto"><div><div class="name">${esc(c.nombre)}</div><div class="muted">${n} productos · ${on?'visible en la app':'apagada'}</div></div>
+      <button class="btn sm ${on?'':'gold'}" data-cat="${c.id}">${on?'Apagar':'Encender'}</button></div>`}).join('')}</div>`;
+  $('#view').querySelectorAll('[data-cat]').forEach(b=>b.onclick=async()=>{
+    const c=S.cats.find(x=>x.id===b.dataset.cat),nuevo=c.activa===false;
+    const d=chk(await sb.from('categorias').update({activa:nuevo}).eq('id',c.id).select().single());
+    Object.assign(c,d);toast(nuevo?c.nombre+' encendida':c.nombre+' apagada');vCategorias();
+  });
 }
 
 /* ---------- PROMOS ---------- */
