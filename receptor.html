@@ -235,6 +235,7 @@ function mins(desde){return Math.floor((Date.now()-new Date(desde))/60000)}
 function fmt(desde){const s=Math.max(0,Math.floor((Date.now()-new Date(desde))/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function detalle(d){
   if(!d||typeof d!=='object')return'';
+  if(!Array.isArray(d)&&(d.nota||d.premio)){const t=[d.nota,d.premio?'🎁 '+d.premio:''].filter(Boolean).join(' · ');return `<span class="det">${esc(t)}</span>`}
   const parts=Array.isArray(d)?d.map(x=>typeof x==='object'?Object.values(x).join(' '):x):Object.entries(d).map(([k,v])=>k+': '+(Array.isArray(v)?v.join(', '):typeof v==='object'?JSON.stringify(v):v));
   return parts.length?`<span class="det">${esc(parts.join(' · '))}</span>`:'';
 }
@@ -247,7 +248,7 @@ function card(p){
     :`<div class="acts"><button class="b sm" data-t="${p.id}">🖨 Ticket</button><button class="b dark" data-e="${p.id}">Entregar</button></div>`;
   return `<div class="ped ${est==='pagado'?'nuevo':''}"><div class="top"><span class="cod">#${esc(p.codigo||p.id)}</span><span class="timer" data-since="${base}" data-est="${est}">${fmt(base)}</span></div>
    <div class="cli">${cli}${p.beneficio?' · 🎁 '+esc(p.beneficio):''}</div><ul class="items">${items}</ul>
-   <div class="tot"><span>Pagado (MercadoPago)</span><span>${money(p.total)}</span></div>${acts}</div>`;
+   <div class="tot"><span>${p.metodo_pago==='en_local'?'💵 Cobrar al retirar':'Pagado (MercadoPago)'}</span><span>${money(p.total)}</span></div>${acts}</div>`;
 }
 function pintar(){
   const L=[...peds.values()];
@@ -294,7 +295,7 @@ function ticket(p){
   const l=(p.pedido_items||[]).map(i=>`${i.cantidad} x ${esc(prods[i.producto_id]||i.producto_id)}${detalle(i.detalle).replace(/<[^>]+>/g,'')?'<br>&nbsp;&nbsp;'+esc(detalle(i.detalle).replace(/<[^>]+>/g,'')):''}`).join('<br>');
   $('#ticket').innerHTML=`<div style="text-align:center"><b style="font-size:16px">TEQUE ONDA</b><br>${esc(sucData?sucData.nombre:'')}<br>--------------------------------<br><b style="font-size:22px">#${esc(p.codigo||p.id)}</b><br>${new Date(p.creado).toLocaleString('es-AR')}</div>
    --------------------------------<br>${esc(p.clientes?p.clientes.nombre:'')}<br>--------------------------------<br>${l}<br>--------------------------------<br>
-   TOTAL ${money(p.total)} · PAGADO MP${p.beneficio?'<br>Beneficio: '+esc(p.beneficio):''}<br><br><div style="text-align:center">¡Gracias por tu compra!</div>`;
+   TOTAL ${money(p.total)} · ${p.metodo_pago==='en_local'?'COBRAR AL RETIRAR':'PAGADO MP'}${p.beneficio?'<br>Beneficio: '+esc(p.beneficio):''}<br><br><div style="text-align:center">¡Gracias por tu compra!</div>`;
   setTimeout(()=>window.print(),50);
 }
 
