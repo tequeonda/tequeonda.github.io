@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teque Onda · Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;600&family=Oswald:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#f4f3ee;--gold:#FFC72C;--ink:#111;--green:#00a82d;--red:#d62828;--card:#fff;--line:#e2e0d8;--muted:#6b6a64}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Fira Sans',system-ui,sans-serif;font-size:15px}
+header{background:var(--ink);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header h1{font-family:'Bebas Neue';font-size:26px;margin:0;letter-spacing:1px;color:var(--gold);flex:1}
+header button{background:transparent;color:#fff;border:1px solid #555;border-radius:6px;padding:6px 10px;cursor:pointer}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:52px;z-index:4}
+nav button{border:0;background:transparent;padding:8px 12px;border-radius:20px;font:600 14px 'Fira Sans';cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--gold)}
+main{max-width:980px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+h2{font-family:'Bebas Neue';font-size:24px;margin:18px 0 8px;letter-spacing:.5px}
+input,textarea,select{font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%}
+textarea{min-height:60px;resize:vertical}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:9px 14px;font-weight:600;cursor:pointer}
+.btn.gold{background:var(--gold);color:var(--ink)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.4}
+.row{display:grid;grid-template-columns:90px 1fr 110px auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.code{font-family:'Oswald';background:var(--ink);color:var(--gold);border-radius:4px;padding:2px 6px;font-size:12px;display:inline-block;max-width:90px;overflow:hidden;text-overflow:ellipsis}
+.name{font-weight:600}
+.muted{color:var(--muted);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;border:1px solid var(--line);border-radius:14px;padding:3px 8px;cursor:pointer;user-select:none;background:#fff}
+.chip input{width:auto;margin:0}
+.chip.off{background:#fde8e8;border-color:#f3b4b4}
+.edit{grid-column:1/-1;display:none;gap:8px}
+.edit.open{display:grid}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input{flex:1;min-width:160px}
+.toolbar select{width:auto}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:10}
+.toast.err{background:var(--red)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi b{font-family:'Bebas Neue';font-size:30px;display:block}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--green)}
+.dot.red{background:var(--red)}
+#login{max-width:360px;margin:60px auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+@media(max-width:600px){.row{grid-template-columns:1fr 100px}.row .code{grid-column:1/-1}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Teque Onda · Panel</h1><span id="who" class="muted" style="color:#bbb"></span><button id="salir" hidden>Salir</button></header>
+
+<div id="login" class="card">
+  <h2>Ingresar</h2>
+  <p class="muted">Usuario del equipo de Teque Onda.</p>
+  <input id="email" type="email" placeholder="Email" autocomplete="username"><br><br>
+  <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password"><br><br>
+  <button class="btn gold" id="entrar" style="width:100%">Entrar</button>
+  <p id="loginMsg" class="muted"></p>
+</div>
+
+<div id="app" hidden>
+<nav id="tabs"></nav>
+<main id="view"></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL='https://udygwhekniczimieqxgv.supabase.co';
+const SUPABASE_KEY='sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:0});
+let me=null, S={cats:[],prods:[],sucs:[],stock:[],promos:[],textos:[]}, tab='productos';
+
+function toast(msg,err){const t=$('#toast');t.textContent=msg;t.className='toast'+(err?' err':'');t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600)}
+function chk(r){if(r.error){toast(r.error.message,true);throw r.error}return r.data}
+
+$('#entrar').onclick=async()=>{
+  $('#loginMsg').textContent='Ingresando…';
+  const {error}=await sb.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#pass').value});
+  if(error){$('#loginMsg').textContent='Email o contraseña incorrectos.';return}
+  start();
+};
+$('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('#entrar').click()});
+$('#salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
+
+async function start(){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user)return;
+  const {data:eq}=await sb.from('equipo').select('*').eq('user_id',user.id).maybeSingle();
+  if(!eq){$('#loginMsg').textContent='Tu usuario no está dado de alta en el equipo.';await sb.auth.signOut();return}
+  me=eq;
+  $('#login').hidden=true;$('#app').hidden=false;$('#salir').hidden=false;
+  $('#who').textContent=(eq.nombre||user.email)+' · '+eq.rol+(eq.sucursal_id?' · '+eq.sucursal_id:'');
+  await load();
+  render();
+}
+
+async function load(){
+  const [c,p,s,st,pr,tx]=await Promise.all([
+    sb.from('categorias').select('*').order('orden'),
+    sb.from('productos').select('*').order('categoria_id').order('orden'),
+    sb.from('sucursales').select('*').order('id'),
+    sb.from('stock_sucursal').select('*'),
+    me.rol==='admin'?sb.from('promos').select('*').order('id'):{data:[]},
+    me.rol==='admin'?sb.from('textos_app').select('*').order('clave'):{data:[]},
+  ]);
+  S.cats=chk(c);S.prods=chk(p);S.sucs=chk(s);S.stock=chk(st);S.promos=chk(pr)||[];S.textos=chk(tx)||[];
+}
+
+const TABS=()=>me.rol==='admin'
+  ?[['productos','Productos'],['promos','Promos'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
+  :[['productos','Agotados'],['sucursales','Sucursal'],['pedidos','Pedidos de hoy']];
+
+function render(){
+  $('#tabs').innerHTML=TABS().map(([k,l])=>`<button class="${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+  ({productos:vProductos,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
+}
+
+/* ---------- PRODUCTOS ---------- */
+let filtro={q:'',cat:''};
+function agotado(pid,sid){return S.stock.some(x=>x.producto_id===pid&&x.sucursal_id===sid&&x.agotado)}
+function mySucs(){return me.rol==='admin'?S.sucs:S.sucs.filter(s=>s.id===me.sucursal_id)}
+function vProductos(){
+  const admin=me.rol==='admin';
+  $('#view').innerHTML=`
+  <div class="toolbar">
+    <input id="q" placeholder="Buscar producto o código" value="${esc(filtro.q)}">
+    <select id="cat"><option value="">Todas las categorías</option>${S.cats.map(c=>`<option value="${c.id}" ${filtro.cat===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select>
+    ${admin?'<button class="btn gold" id="nuevo">+ Producto</button>':''}
+  </div>
+  <div id="nuevoBox"></div>
+  <div id="lista"></div>`;
+  $('#q').oninput=e=>{filtro.q=e.target.value;lista()};
+  $('#cat').onchange=e=>{filtro.cat=e.target.value;lista()};
+  if(admin)$('#nuevo').onclick=nuevoProducto;
+  lista();
+}
+function lista(){
+  const admin=me.rol==='admin', q=filtro.q.toLowerCase();
+  const ps=S.prods.filter(p=>(!filtro.cat||p.categoria_id===filtro.cat)&&(!q||p.nombre.toLowerCase().includes(q)||p.id.toLowerCase().includes(q)));
+  const byCat=S.cats.map(c=>[c,ps.filter(p=>p.categoria_id===c.id)]).filter(([,l])=>l.length);
+  $('#lista').innerHTML=byCat.map(([c,l])=>`<h2>${esc(c.nombre)} <span class="muted">(${l.length})</span></h2><div class="card">${l.map(p=>rowProd(p,admin)).join('')}</div>`).join('')||'<p class="muted">Sin resultados.</p>';
+  $('#lista').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('#e-'+CSS.escape(b.dataset.open)).classList.toggle('open'));
+  $('#lista').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>guardarProd(b.dataset.save));
+  $('#lista').querySelectorAll('[data-ag]').forEach(i=>i.onchange=()=>toggleAgotado(i.dataset.ag,i.dataset.s,i.checked));
+  $('#lista').querySelectorAll('[data-precio]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')guardarProd(i.dataset.precio)});
+}
+function rowProd(p,admin){
+  const id=esc(p.id);
+  const chips=mySucs().map(s=>{const a=agotado(p.id,s.id);return `<label class="chip ${a?'off':''}"><input type="checkbox" data-ag="${id}" data-s="${s.id}" ${a?'checked':''}> Agotado ${esc(s.id==='bonpland'?'Bonpland':s.id==='humberto-primo'?'Humberto':s.nombre)}</label>`}).join('');
+  return `<div class="row">
+    <span class="code" title="${id}">${id}</span>
+    <div><div class="name">${esc(p.nombre)} ${p.activo?'':'<span class="muted">· oculto</span>'} ${p.destacado?'⭐':''}</div>
+      <div class="muted">${esc((p.descripcion||'').slice(0,90))}${(p.descripcion||'').length>90?'…':''}</div>
+      <div class="chips">${chips}</div></div>
+    ${admin?`<input type="number" inputmode="numeric" data-precio="${id}" id="pr-${id}" value="${Math.round(p.precio)}">`:`<b>${money(p.precio)}</b>`}
+    ${admin?`<div style="display:flex;gap:6px"><button class="btn sm gold" data-save="${id}">Guardar</button><button class="btn sm" data-open="${id}">Editar</button></div>`:'<span></span>'}
+    ${admin?`<div class="edit" id="e-${id}">
+      <div class="grid2"><input id="nm-${id}" value="${esc(p.nombre)}" placeholder="Nombre">
+      <select id="ct-${id}">${S.cats.map(c=>`<option value="${c.id}" ${c.id===p.categoria_id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></div>
+      <textarea id="ds-${id}" placeholder="Descripción">${esc(p.descripcion||'')}</textarea>
+      <input id="ft-${id}" value="${esc(p.foto_url||'')}" placeholder="URL de la foto">
+      <div class="chips">
+        <label class="chip"><input type="checkbox" id="ac-${id}" ${p.activo?'checked':''}> Visible en la app</label>
+        <label class="chip"><input type="checkbox" id="de-${id}" ${p.destacado?'checked':''}> Destacado</label>
+        <label class="chip"><input type="checkbox" id="sc-${id}" ${p.solo_conductores?'checked':''}> Solo conductores</label>
+      </div></div>`:''}
+  </div>`;
+}
+async function guardarProd(id){
+  const g=k=>document.getElementById(k+'-'+id);
+  const precio=Number(g('pr').value);
+  if(!(precio>=0)){toast('Precio inválido',true);return}
+  const upd={precio,actualizado:new Date().toISOString()};
+  if(g('nm')){Object.assign(upd,{nombre:g('nm').value.trim(),categoria_id:g('ct').value,descripcion:g('ds').value.trim()||null,foto_url:g('ft').value.trim()||null,activo:g('ac').checked,destacado:g('de').checked,solo_conductores:g('sc').checked})}
+  const data=chk(await sb.from('productos').update(upd).eq('id',id).select().single());
+  Object.assign(S.prods.find(p=>p.id===id),data);
+  toast('Guardado: '+data.nombre+' · '+money(data.precio));lista();
+}
+async function toggleAgotado(pid,sid,val){
+  const r=await sb.from('stock_sucursal').upsert({producto_id:pid,sucursal_id:sid,agotado:val},{onConflict:'producto_id,sucursal_id'}).select().single();
+  if(r.error){toast(r.error.message,true);return lista()}
+  S.stock=S.stock.filter(x=>!(x.producto_id===pid&&x.sucursal_id===sid));S.stock.push(r.data);
+  toast(val?'Marcado agotado':'Disponible de nuevo');lista();
+}
+function nuevoProducto(){
+  $('#nuevoBox').innerHTML=`<div class="card"><h2 style="margin-top:0">Nuevo producto</h2>
+   <div class="grid2"><input id="n-id" placeholder="Código (ej: MIX5)"><input id="n-nm" placeholder="Nombre"></div><br>
+   <div class="grid2"><select id="n-ct">${S.cats.map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select><input id="n-pr" type="number" placeholder="Precio"></div><br>
+   <textarea id="n-ds" placeholder="Descripción"></textarea><br><br>
+   <button class="btn gold" id="n-ok">Crear</button> <button class="btn" id="n-x">Cancelar</button></div>`;
+  $('#n-x').onclick=()=>$('#nuevoBox').innerHTML='';
+  $('#n-ok').onclick=async()=>{
+    const row={id:$('#n-id').value.trim().toUpperCase(),nombre:$('#n-nm').value.trim(),categoria_id:$('#n-ct').value,precio:Number($('#n-pr').value),descripcion:$('#n-ds').value.trim()||null,activo:true};
+    if(!row.id||!row.nombre||!(row.precio>=0)){toast('Completá código, nombre y precio',true);return}
+    const d=chk(await sb.from('productos').insert(row).select().single());
+    S.prods.push(d);$('#nuevoBox').innerHTML='';toast('Producto creado');lista();
+  };
+}
+
+/* ---------- PROMOS ---------- */
+const DIAS=['lun','mar','mie','jue','vie','sab','dom'];
+function vPromos(){
+  $('#view').innerHTML=`<div class="toolbar"><span class="muted" style="flex:1">Promos con días y horarios. Las marcadas "En ticker" aparecen en la barra de promos de la app.</span><button class="btn gold" id="np">+ Promo</button></div><div id="pl"></div>`;
+  $('#np').onclick=()=>editPromo({activa:true,en_ticker:true,dias:DIAS.slice()});
+  $('#pl').innerHTML=S.promos.map(p=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+    <div><span class="dot ${p.activa?'':'red'}"></span> <b>${esc(p.titulo)}</b> ${p.precio_promo?money(p.precio_promo):''}
+    <div class="muted">${esc(p.descripcion||'')}</div>
+    <div class="muted">${(p.dias||[]).join(' · ')} ${p.hora_desde?esc(p.hora_desde.slice(0,5))+'–'+esc((p.hora_hasta||'').slice(0,5)):''} ${p.en_ticker?'· en ticker':''}</div></div>
+    <button class="btn sm" data-ep="${p.id}">Editar</button></div></div>`).join('')||'<p class="muted">Todavía no hay promos cargadas.</p>';
+  $('#pl').querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>editPromo(S.promos.find(p=>p.id==b.dataset.ep)));
+}
+function editPromo(p){
+  $('#pl').insertAdjacentHTML('afterbegin',`<div class="card" id="pe"><h2 style="margin-top:0">${p.id?'Editar':'Nueva'} promo</h2>
+   <div class="grid2"><input id="p-t" placeholder="Título" value="${esc(p.titulo||'')}"><input id="p-pr" type="number" placeholder="Precio promo (opcional)" value="${p.precio_promo??''}"></div><br>
+   <textarea id="p-d" placeholder="Descripción">${esc(p.descripcion||'')}</textarea><br>
+   <select id="p-prod"><option value="">Sin producto asociado</option>${S.prods.map(x=>`<option value="${esc(x.id)}" ${x.id===p.producto_id?'selected':''}>${esc(x.id)} · ${esc(x.nombre)}</option>`).join('')}</select>
+   <div class="chips">${DIAS.map(d=>`<label class="chip"><input type="checkbox" class="p-dia" value="${d}" ${(p.dias||[]).includes(d)?'checked':''}> ${d}</label>`).join('')}</div><br>
+   <div class="grid2"><label class="muted">Desde<input id="p-hd" type="time" value="${(p.hora_desde||'').slice(0,5)}"></label><label class="muted">Hasta<input id="p-hh" type="time" value="${(p.hora_hasta||'').slice(0,5)}"></label></div>
+   <div class="grid2"><label class="muted">Vigente desde<input id="p-vd" type="date" value="${p.vigente_desde||''}"></label><label class="muted">Vigente hasta<input id="p-vh" type="date" value="${p.vigente_hasta||''}"></label></div>
+   <div class="chips"><label class="chip"><input type="checkbox" id="p-a" ${p.activa?'checked':''}> Activa</label><label class="chip"><input type="checkbox" id="p-tk" ${p.en_ticker?'checked':''}> En ticker</label></div><br>
+   <button class="btn gold" id="p-ok">Guardar</button> <button class="btn" id="p-x">Cancelar</button></div>`);
+  $('#p-x').onclick=vPromos;
+  $('#p-ok').onclick=async()=>{
+    const row={titulo:$('#p-t').value.trim(),descripcion:$('#p-d').value.trim()||null,producto_id:$('#p-prod').value||null,precio_promo:$('#p-pr').value===''?null:Number($('#p-pr').value),
+      dias:[...document.querySelectorAll('.p-dia:checked')].map(i=>i.value),hora_desde:$('#p-hd').value||null,hora_hasta:$('#p-hh').value||null,
+      vigente_desde:$('#p-vd').value||null,vigente_hasta:$('#p-vh').value||null,activa:$('#p-a').checked,en_ticker:$('#p-tk').checked};
+    if(!row.titulo){toast('Poné un título',true);return}
+    const d=chk(p.id?await sb.from('promos').update(row).eq('id',p.id).select().single():await sb.from('promos').insert(row).select().single());
+    S.promos=S.promos.filter(x=>x.id!==d.id).concat(d).sort((a,b)=>a.id-b.id);toast('Promo guardada');vPromos();
+  };
+}
+
+/* ---------- SUCURSALES ---------- */
+function vSucursales(){
+  const admin=me.rol==='admin';
+  $('#view').innerHTML=mySucs().map(s=>{
+    const h=s.horarios||{};
+    return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div><h2 style="margin:0">${esc(s.nombre)}</h2><div class="muted">${esc(s.direccion)}</div></div>
+      <button class="btn ${s.pausada?'gold':''}" data-pausa="${s.id}">${s.pausada?'▶ Reanudar pedidos':'⏸ Pausar pedidos'}</button></div>
+      <p>${s.pausada?'<span class="dot red"></span> Pedidos pausados: la app no deja pedir en esta sucursal.':'<span class="dot"></span> Recibiendo pedidos.'}</p>
+      ${admin?`<table><tr><th>Día</th><th>Abre</th><th>Cierra</th></tr>${DIAS.map(d=>`<tr><td>${d}</td><td><input type="time" data-h="${s.id}|${d}|0" value="${(h[d]||[])[0]||''}"></td><td><input type="time" data-h="${s.id}|${d}|1" value="${(h[d]||[])[1]||''}"></td></tr>`).join('')}</table>
+      <p class="muted">Dejá vacío un día para marcarlo cerrado.</p><button class="btn gold" data-hor="${s.id}">Guardar horarios</button>`:''}
+    </div>`}).join('');
+  $('#view').querySelectorAll('[data-pausa]').forEach(b=>b.onclick=async()=>{
+    const s=S.sucs.find(x=>x.id===b.dataset.pausa);
+    const d=chk(await sb.from('sucursales').update({pausada:!s.pausada}).eq('id',s.id).select().single());
+    Object.assign(s,d);toast(d.pausada?'Pedidos pausados':'Pedidos reanudados');vSucursales();
+  });
+  $('#view').querySelectorAll('[data-hor]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.hor,h={};
+    DIAS.forEach(d=>{const a=document.querySelector(`[data-h="${id}|${d}|0"]`).value,c=document.querySelector(`[data-h="${id}|${d}|1"]`).value;if(a&&c)h[d]=[a,c]});
+    const d=chk(await sb.from('sucursales').update({horarios:h}).eq('id',id).select().single());
+    Object.assign(S.sucs.find(x=>x.id===id),d);toast('Horarios guardados');
+  });
+}
+
+/* ---------- TEXTOS ---------- */
+function vTextos(){
+  $('#view').innerHTML=`<p class="muted">Textos que muestra la app (avisos, ticker, mensajes). La clave es el nombre interno.</p>
+   <div class="card" id="tl">${S.textos.map(t=>`<div style="margin-bottom:12px"><b class="code" style="max-width:none">${esc(t.clave)}</b><textarea data-tx="${esc(t.clave)}">${esc(t.valor||'')}</textarea></div>`).join('')||'<p class="muted">Sin textos todavía.</p>'}</div>
+   <div class="card"><div class="grid2"><input id="t-k" placeholder="Nueva clave (ej: aviso_home)"><input id="t-v" placeholder="Texto"></div><br><button class="btn" id="t-add">Agregar texto</button></div>
+   <button class="btn gold" id="t-save">Guardar todos</button>`;
+  $('#t-add').onclick=async()=>{const k=$('#t-k').value.trim();if(!k)return;const d=chk(await sb.from('textos_app').upsert({clave:k,valor:$('#t-v').value}).select().single());S.textos=S.textos.filter(x=>x.clave!==k).concat(d);toast('Texto agregado');vTextos()};
+  $('#t-save').onclick=async()=>{const rows=[...document.querySelectorAll('[data-tx]')].map(t=>({clave:t.dataset.tx,valor:t.value}));if(!rows.length)return;chk(await sb.from('textos_app').upsert(rows));S.textos=rows;toast('Textos guardados')};
+}
+
+/* ---------- PEDIDOS HOY ---------- */
+async function vPedidos(){
+  $('#view').innerHTML='<p class="muted">Cargando…</p>';
+  const hoy=new Date();hoy.setHours(0,0,0,0);
+  const ps=chk(await sb.from('pedidos').select('id,codigo,sucursal_id,estado,total,creado').gte('creado',hoy.toISOString()).order('creado',{ascending:false}));
+  const ok=ps.filter(p=>!['pendiente_pago','cancelado','rechazado'].includes(p.estado));
+  const kp=mySucs().map(s=>{const l=ok.filter(p=>p.sucursal_id===s.id);return `<div class="card kpi"><span class="muted">${esc(s.nombre)}</span><b>${l.length} pedidos</b>${money(l.reduce((a,p)=>a+Number(p.total),0))}</div>`}).join('');
+  $('#view').innerHTML=`<div class="kpis">${kp}</div><div class="card"><table><tr><th>Hora</th><th>Código</th><th>Local</th><th>Estado</th><th>Total</th></tr>
+   ${ps.map(p=>`<tr><td>${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(p.codigo||p.id)}</td><td>${esc(p.sucursal_id)}</td><td>${esc(p.estado)}</td><td>${money(p.total)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Todavía no hay pedidos hoy.</td></tr>'}</table></div>`;
+}
+
+sb.auth.getSession().then(({data})=>{if(data.session)start()});
+</script>
+</body>
+</html>
