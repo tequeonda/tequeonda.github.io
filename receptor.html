@@ -10,6 +10,7 @@
 <style>
 :root{--bg:#f4f3ee;--gold:#FFC72C;--ink:#111;--green:#00a82d;--red:#d62828;--line:#e2e0d8;--muted:#6b6a64}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Fira Sans',system-ui,sans-serif;font-size:16px}
 header{background:var(--ink);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
 header h1{font-family:'Bebas Neue';font-size:28px;margin:0;color:var(--gold);letter-spacing:1px}
@@ -110,7 +111,7 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
     <option>Estamos por cerrar</option>
     <option>Otro motivo</option>
   </select><br><br>
-  <p style="font-size:14px;color:var(--muted)">El cliente recibe el aviso en la app. El reembolso de MercadoPago se hace solo cuando esté conectado el pago.</p>
+  <p style="font-size:14px;color:var(--muted)">El motivo queda guardado en el pedido. Cuando se conecte MercadoPago, el reembolso se va a hacer automáticamente.</p>
   <div class="acts"><button class="b sm" id="rNo">Volver</button><button class="b no" id="rOk">Rechazar</button></div>
 </div></div>
 
@@ -272,7 +273,7 @@ async function estado(id,nuevo,motivo){
   if(error){toast(error.message,true);return null}
   if(['pagado','aceptado','listo'].includes(data.estado)){const p=peds.get(id);peds.set(id,Object.assign(p||{},data))}else peds.delete(id);
   pintar();
-  toast({aceptado:'Aceptado · el cliente ya fue avisado',listo:'Listo · el cliente ya fue avisado',rechazado:'Pedido rechazado',retirado:'Entregado ✓'}[nuevo]);
+  toast({aceptado:'Pedido aceptado',listo:'Pedido listo para retirar',rechazado:'Pedido rechazado',retirado:'Entregado ✓'}[nuevo]);
   if(nuevo==='aceptado')ticket(peds.get(id));
   return data;
 }
