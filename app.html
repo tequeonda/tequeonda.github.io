@@ -2799,8 +2799,11 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 .to-hbtn.pts{color:#F7B500}
 .greet-block{min-width:0}.greet-q{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sec-header{margin:12px 0 10px}
-#prodList{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#prodList .pcard{margin:0;border-radius:14px}
+#prodList{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;row-gap:18px}
+#prodList .pcard{margin:0;border-radius:14px;display:flex;flex-direction:column;background:#1e1e1e;border:1px solid rgba(255,255,255,.12);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+#prodList .pcard-body{flex:1;display:flex;flex-direction:column}
+#prodList .pcard-footer{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
+#prodList .pcard-footer .pcard-add-btn{position:static;flex:none}
 #prodList .pcard-img-wrap{height:118px}
 #prodList .pcard-img-emoji{font-size:44px}
 #prodList .pcard-body{padding:8px 10px 10px}
@@ -2808,7 +2811,7 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 #prodList .pcard-desc{font-size:11px;margin-bottom:6px}
 #prodList .pcard-meta{display:none}
 #prodList .pcard-price{font-size:16px}
-#prodList .pcard-add-btn{width:30px;height:30px;bottom:8px;right:8px}
+#prodList .pcard-add-btn{width:34px;height:34px;font-size:20px}
 #prodList .pcard-img-badge{top:8px;left:8px;font-size:8.5px}
 #prodList .heart-btn{transform:scale(.85)}
 #toSellos{margin:4px 0 14px!important}
@@ -3039,6 +3042,10 @@ function armarMenu(){
 var _renderProds = renderProds;
 renderProds = function(){
   _renderProds();
+  document.querySelectorAll('#prodList .pcard').forEach(function(card){
+    var btn=card.querySelector('.pcard-img-wrap .pcard-add-btn'), ft=card.querySelector('.pcard-footer');
+    if(btn && ft) ft.appendChild(btn);
+  });
   var items = searchResults!==null ? searchResults : getItems();
   document.querySelectorAll('#prodList .pcard').forEach(function(card,i){
     var it=items[i]; if(!it) return;
