@@ -330,7 +330,13 @@ function cintillo(){
 /* ---------- SUCURSALES ---------- */
 function vSucursales(){
   const admin=me.rol==='admin';
-  $('#view').innerHTML=mySucs().map(s=>{
+  const modo=(S.textos.find(t=>t.clave==='modo_pago')||{}).valor||'en_local';
+  const cobro=admin?`<div class="card"><h2 style="margin-top:0">Cobro de los pedidos de la app</h2>
+    <label class="chip" style="margin:4px 0"><input type="radio" name="modo" value="en_local" ${modo==='en_local'?'checked':''}> 💵 Pagan al retirar en el local</label><br>
+    <label class="chip" style="margin:4px 0"><input type="radio" name="modo" value="mercadopago" ${modo==='mercadopago'?'checked':''}> 💳 Pagan antes con MercadoPago (el pedido llega al local recién pagado)</label>
+    <p class="muted">Con MercadoPago, si el local rechaza un pedido el dinero se devuelve solo.</p>
+    <button class="btn gold" id="mOk">Guardar</button></div>`:'';
+  $('#view').innerHTML=cobro+mySucs().map(s=>{
     const h=s.horarios||{};
     return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div><h2 style="margin:0">${esc(s.nombre)}</h2><div class="muted">${esc(s.direccion)}</div></div>
@@ -339,6 +345,12 @@ function vSucursales(){
       ${admin?`<table><tr><th>Día</th><th>Abre</th><th>Cierra</th></tr>${DIAS.map(d=>`<tr><td>${d}</td><td><input type="time" data-h="${s.id}|${d}|0" value="${(h[d]||[])[0]||''}"></td><td><input type="time" data-h="${s.id}|${d}|1" value="${(h[d]||[])[1]||''}"></td></tr>`).join('')}</table>
       <p class="muted">Dejá vacío un día para marcarlo cerrado.</p><button class="btn gold" data-hor="${s.id}">Guardar horarios</button>`:''}
     </div>`}).join('');
+  if(admin)$('#mOk').onclick=async()=>{
+    const v=document.querySelector('input[name=modo]:checked').value;
+    if(v==='mercadopago'&&!confirm('¿Pasar a cobro anticipado con MercadoPago? Los clientes van a pagar antes de que el pedido llegue al local.'))return;
+    const d=chk(await sb.from('textos_app').upsert({clave:'modo_pago',valor:v}).select().single());
+    S.textos=S.textos.filter(t=>t.clave!=='modo_pago').concat(d);toast(v==='mercadopago'?'Cobro con MercadoPago activado':'Cobro al retirar activado');
+  };
   $('#view').querySelectorAll('[data-pausa]').forEach(b=>b.onclick=async()=>{
     const s=S.sucs.find(x=>x.id===b.dataset.pausa);
     const d=chk(await sb.from('sucursales').update({pausada:!s.pausada}).eq('id',s.id).select().single());

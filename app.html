@@ -2888,6 +2888,7 @@ async function boot(){
     await buscarPedidoActivo();
     document.getElementById('toLoading').style.display='none';
     registrarSW();
+    volverDePago();
   }catch(e){
     console.error(e);
     document.getElementById('toLoading').innerHTML='😕<div>No pudimos cargar el menú.<br><span style="font-size:14px;color:#aaa">Revisá tu conexión y tocá para reintentar.</span></div>';
@@ -3051,7 +3052,7 @@ buildResumenHTML = function(c){
   if(c.b && c.b.tipo==='pista') h = h.replace('<div class="res-div">','<div class="res-row"><span class="res-lbl">Mix Pa\' la Pista</span><span class="res-green">Gratis (tarjeta)</span></div><div class="res-div">');
   var ab = TO.abiertas[TO.suc];
   h = h.replace(/<button class="cbtn" onclick="confirmOrder\([^)]*\)">[\s\S]*?<\/button>/,
-    '<button class="cbtn" id="toConfirm" onclick="TO.confirmar()"'+(ab?'':' disabled style="opacity:.5"')+'><span>'+(ab?'Confirmar pedido':'Local cerrado ahora')+'</span><span style="font-weight:900">'+fmtP(c.total)+'</span></button>');
+    '<button class="cbtn" id="toConfirm" onclick="TO.confirmar()"'+(ab?'':' disabled style="opacity:.5"')+'><span>'+(ab?(TO.modo==='mercadopago'?'Pagar con MercadoPago':'Confirmar pedido'):'Local cerrado ahora')+'</span><span style="font-weight:900">'+fmtP(c.total)+'</span></button>');
   return h;
 };
 // Descuento del canje pista: restamos un Mix Pa' la Pista del total mostrado
@@ -3075,14 +3076,51 @@ TO.confirmar = async function(){
   var r = await sb.rpc('crear_pedido',{p_sucursal:TO.suc, p_items:items, p_beneficio:cartBeneficio||null});
   if(r.error){
     showToast(r.error.message,0);
-    if(btn){btn.disabled=false;btn.querySelector('span').textContent='Confirmar pedido';}
+    if(btn){btn.disabled=false;btn.querySelector('span').textContent=TO.modo==='mercadopago'?'Pagar con MercadoPago':'Confirmar pedido';}
     if(/cerrado/.test(r.error.message)){ await revisarAbiertas(); renderCart(); }
     return;
   }
   cart=[]; cartBeneficio=null; updateBadge();
   await refrescarCliente();
+  if(r.data.estado==='pendiente_pago'){ TO.pedido=r.data; await TO.pagar(r.data.id); return; }
   seguirPedido(r.data);
 };
+
+/* ---------- MERCADOPAGO ---------- */
+var FN_PAGOS='https://udygwhekniczimieqxgv.supabase.co/functions/v1/pagos';
+async function llamarPagos(datos){
+  await miId();
+  var tk=(await sb.auth.getSession()).data.session.access_token;
+  var r=await fetch(FN_PAGOS,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk},body:JSON.stringify(datos)});
+  var j=await r.json().catch(function(){return {};});
+  if(!r.ok) throw new Error(j.error||('Error '+r.status));
+  return j;
+}
+TO.pagar = async function(pedidoId, btn){
+  try{
+    if(btn){btn.disabled=true;btn.textContent='Abriendo MercadoPago…';}
+    showToast('Te llevamos a MercadoPago para pagar…',0);
+    var j=await llamarPagos({accion:'crear',pedido_id:pedidoId});
+    if(!j.url) throw new Error('MercadoPago no devolvió el link de pago');
+    location.href=j.url;
+  }catch(e){
+    console.error(e); showToast('No pudimos abrir el pago: '+e.message,0);
+    if(btn){btn.disabled=false;btn.textContent='💳 Pagar con MercadoPago';}
+    var r=await sb.from('pedidos').select('*').eq('id',pedidoId).maybeSingle(); if(r.data) seguirPedido(r.data);
+  }
+};
+async function volverDePago(){
+  var q=new URLSearchParams(location.search), res=q.get('pago'), pid=Number(q.get('p'));
+  if(!res||!pid) return;
+  history.replaceState(null,'',location.pathname);
+  try{ await llamarPagos({accion:'verificar',pedido_id:pid}); }catch(e){ console.warn(e); }
+  var r=await sb.from('pedidos').select('*').eq('id',pid).maybeSingle();
+  if(!r.data) return;
+  seguirPedido(r.data);
+  if(r.data.estado==='pagado') showToast('¡Pago aprobado! Tu pedido ya llegó al local 🎉',0);
+  else if(res==='error') showToast('El pago no se completó. Podés intentar de nuevo.',0);
+  else if(r.data.estado==='pendiente_pago') showToast('Estamos esperando la confirmación del pago…',0);
+}
 
 /* ---------- REGISTRO ---------- */
 var appSel='';
@@ -3136,10 +3174,10 @@ function escuchar(p){
   }).subscribe();
 }
 function avisar(p){
-  var msg={aceptado:'¡El local aceptó tu pedido! Ya lo están preparando 🔥',listo:'¡Tu pedido está listo para retirar! ✅',rechazado:'El local no pudo tomar tu pedido',retirado:'¡Gracias! Sumaste TequePuntos'}[p.estado];
+  var msg={pagado:'¡Pago confirmado! Tu pedido ya llegó al local 🎉',cancelado:'Tu pedido se canceló porque no se completó el pago',aceptado:'¡El local aceptó tu pedido! Ya lo están preparando 🔥',listo:'¡Tu pedido está listo para retirar! ✅',rechazado:'El local no pudo tomar tu pedido',retirado:'¡Gracias! Sumaste TequePuntos'}[p.estado];
   if(msg){ showToast(msg,0); if(navigator.vibrate) navigator.vibrate([200,100,200]);
     try{ if(document.hidden && window.Notification && Notification.permission==='granted') new Notification('Teque Onda',{body:msg}); }catch(e){} }
-  if(p.estado==='retirado'||p.estado==='rechazado') refrescarCliente();
+  if(p.estado==='retirado'||p.estado==='rechazado'||p.estado==='cancelado') refrescarCliente();
   pintarBanner(['retirado','rechazado','cancelado'].indexOf(p.estado)<0?p:null);
   if(G('s-seguimiento').classList.contains('active')) pintarSeguimiento(p);
 }
@@ -3153,8 +3191,14 @@ function pintarSeguimiento(p){
   var idx={pendiente_pago:-1,pagado:0,aceptado:1,listo:2,retirado:3}[p.estado];
   var h='<div class="back-row"><button class="back-btn" onclick="goInicio()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>'
     +'<div><div class="pg-title">Tu pedido</div><div class="track-order-id">#'+esc(p.codigo)+'</div></div></div>';
-  if(p.estado==='rechazado'){
-    h+='<div class="track-retiro-card" style="border-color:rgba(255,80,80,.3);background:#1a0d0d"><div class="track-retiro-ico">😔</div><div class="track-retiro-title" style="color:#ff6b6b">No pudimos tomar tu pedido</div><div class="track-retiro-sub">'+esc(p.motivo_rechazo||'')+'<br>Si usaste TequePuntos, ya te los devolvimos.</div></div>';
+  if(p.estado==='pendiente_pago'){
+    h+='<div class="track-retiro-card"><div class="track-retiro-ico">💳</div><div class="track-retiro-title">Falta el pago</div><div class="track-retiro-sub">Tu pedido llega al local apenas MercadoPago confirme el pago. Si no se paga en 30 minutos, se cancela.</div>'
+      +'<div style="margin-top:10px;font-size:13px;font-weight:800;color:#F7B500">Total '+fmtP(Number(p.total))+'</div></div>'
+      +'<button onclick="TO.pagar('+p.id+',this)" style="width:100%;margin-top:4px;padding:15px;border-radius:13px;background:#009ee3;color:#fff;font-weight:900;font-size:15px;border:none;cursor:pointer;font-family:Barlow,sans-serif">💳 Pagar con MercadoPago</button>';
+  } else if(p.estado==='cancelado'){
+    h+='<div class="track-retiro-card"><div class="track-retiro-ico">⌛</div><div class="track-retiro-title">Pedido cancelado</div><div class="track-retiro-sub">No se completó el pago a tiempo. Podés volver a pedir cuando quieras.</div></div>';
+  } else if(p.estado==='rechazado'){
+    h+='<div class="track-retiro-card" style="border-color:rgba(255,80,80,.3);background:#1a0d0d"><div class="track-retiro-ico">😔</div><div class="track-retiro-title" style="color:#ff6b6b">No pudimos tomar tu pedido</div><div class="track-retiro-sub">'+esc(p.motivo_rechazo||'')+'<br>'+(p.metodo_pago==='mercadopago'&&p.pagado_en?'Te devolvemos el pago por MercadoPago automáticamente. ':'')+'Si usaste TequePuntos, ya te los devolvimos.</div></div>';
   } else if(p.estado==='retirado'){
     h+='<div class="track-retiro-card" style="border-color:rgba(80,200,80,.3);background:#0d1a0d"><div class="track-retiro-ico">🎉</div><div class="track-retiro-title" style="color:#4CAF50">¡Buen provecho!</div><div class="track-retiro-sub">Sumaste TequePuntos con este pedido. Ya tenés '+pts+' pts.</div></div>';
   } else {
