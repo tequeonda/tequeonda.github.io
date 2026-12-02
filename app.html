@@ -2768,6 +2768,47 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 }
 .pcard-stars{display:none}
 #s-inicio>*{flex-shrink:0}
+/* Portada compacta: productos a la vista */
+.hero-status,.mode-row,.cats-title{display:none!important}
+.hero{height:205px}
+.hero-header{top:12px}
+.hero-title{font-size:20px}
+.hero-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:10px}
+.hero-cta{padding:9px 16px;font-size:13px}
+.hero-promo-pill{display:none}
+.ticker-wrap{height:30px}
+.search-wrap{display:none;margin:10px 16px 0}
+.search-wrap.on{display:block}
+.cats-wrap{position:sticky;top:0;z-index:15;padding:10px 0 0;box-shadow:0 6px 12px rgba(0,0,0,.35)}
+.cat-scroll{padding:0 16px 10px}
+.cat-pill{padding:8px 12px}
+#ptsCard{display:none!important}
+.to-hbtn{height:40px;min-width:40px;padding:0 10px;border-radius:12px;background:rgba(255,255,255,.12);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15);color:#fff;font:800 13px Barlow,sans-serif;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;margin-right:8px}
+.to-hbtn.pts{color:#F7B500}
+.greet-block{min-width:0}.greet-q{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sec-header{margin:12px 0 10px}
+#prodList{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#prodList .pcard{margin:0;border-radius:14px}
+#prodList .pcard-img-wrap{height:118px}
+#prodList .pcard-img-emoji{font-size:44px}
+#prodList .pcard-body{padding:8px 10px 10px}
+#prodList .pcard-name{font-size:13.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}
+#prodList .pcard-desc{font-size:11px;margin-bottom:6px}
+#prodList .pcard-meta{display:none}
+#prodList .pcard-price{font-size:16px}
+#prodList .pcard-add-btn{width:30px;height:30px;bottom:8px;right:8px}
+#prodList .pcard-img-badge{top:8px;left:8px;font-size:8.5px}
+#prodList .heart-btn{transform:scale(.85)}
+#toSellos{margin:4px 0 14px!important}
+/* Cartel de instalación */
+.to-inst{position:absolute;left:10px;right:10px;bottom:76px;z-index:70;background:#1c1c1c;border:1px solid rgba(247,181,0,.4);border-radius:16px;padding:12px;display:flex;align-items:center;gap:10px;color:#fff;font-family:Barlow,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.6);transform:translateY(140%);transition:transform .35s}
+.to-inst.on{transform:none}
+.to-inst img{width:42px;height:42px;border-radius:10px;flex:none}
+.to-inst b{display:block;font-size:14px}.to-inst small{font-size:12px;color:rgba(255,255,255,.6)}
+.to-inst .ok{background:#F7B500;color:#111;border:0;border-radius:10px;padding:10px 12px;font:900 13px Barlow,sans-serif;cursor:pointer;flex:none}
+.to-inst .x{background:none;border:0;color:rgba(255,255,255,.5);font-size:20px;cursor:pointer;padding:0 4px;flex:none}
+.to-ios-paso{display:flex;align-items:center;gap:12px;background:#111;border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;font-weight:700}
+.to-ios-paso .n{width:28px;height:28px;border-radius:50%;background:#F7B500;color:#111;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
 #toastText{white-space:normal;max-width:240px}
 #toastPts:empty{display:none}
 #nav-retos{display:none}
@@ -2808,6 +2849,19 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 
 <div id="toLoading" class="to-loading">🧀<div>Cargando el menú…</div></div>
 
+<div id="toInst" class="to-inst">
+  <img src="/favicon-192.png" alt="">
+  <div style="flex:1;min-width:0"><b>Instalá Teque Onda</b><small>Pedí más rápido y recibí avisos de tu pedido</small></div>
+  <button class="ok" id="toInstOk">Instalar</button><button class="x" id="toInstX" aria-label="Cerrar">✕</button>
+</div>
+<div id="toIOS" class="to-modal"><div class="to-sheet">
+  <h3>Instalá la app en tu iPhone</h3>
+  <p>Así queda en tu pantalla de inicio como cualquier app y te avisamos cuando tu pedido está listo.</p>
+  <div class="to-ios-paso"><span class="n">1</span><span>Tocá <b>Compartir</b> <svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="#4da3ff" stroke-width="2" style="vertical-align:-5px"><path d="M9 14V1M4 6l5-5 5 5M3 10H1v11h16V10h-2"/></svg> en la barra de Safari</span></div>
+  <div class="to-ios-paso"><span class="n">2</span><span>Elegí <b>Agregar a inicio</b> <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="1.8" style="vertical-align:-5px"><rect x="1" y="1" width="18" height="18" rx="4"/><path d="M10 6v8M6 10h8"/></svg></span></div>
+  <div class="to-ios-paso"><span class="n">3</span><span>Abrí <b>Teque Onda</b> desde el ícono nuevo</span></div>
+  <button class="to-btn" id="toIOSOk">Entendido</button>
+</div></div>
 <div id="toReg" class="to-modal"><div class="to-sheet">
   <h3>¡Casi listo!</h3>
   <p>Con estos datos el local te avisa cuando tu pedido está listo y te sumamos TequePuntos.</p>
@@ -2857,7 +2911,7 @@ async function miId(){
   }
   return u.id;
 }
-var ph=document.querySelector('.phone'); if(ph){ ph.appendChild(document.getElementById('toLoading')); ph.appendChild(document.getElementById('toReg')); }
+var ph=document.querySelector('.phone'); if(ph){ ['toLoading','toReg','toInst','toIOS'].forEach(function(i){ ph.appendChild(document.getElementById(i)); }); }
 async function boot(){
   try{
     var uid = await miId();
@@ -2918,6 +2972,7 @@ async function refrescarCliente(){
   updatePtsUI(); updatePtsRing();
   var gh=document.querySelector('.greet-hi'); if(gh) gh.textContent = TO.cliente ? 'Hola, '+TO.cliente.nombre.split(' ')[0]+' 👋' : '¡Hola! 👋';
   var pf=G('ptsFire'); if(pf) pf.textContent='🔥';
+  var chip=G('toPtsChip'); if(chip) chip.innerHTML='⭐ '+pts.toLocaleString('es-AR');
   pintarSellos();
 }
 
@@ -3022,7 +3077,7 @@ function pintarSellos(){
   var n=TO.cfg.sellos_para_premio, h='<div class="to-sellos" id="toSellos" onclick="pickCat(\'combo\')"><div style="display:flex;justify-content:space-between;font-weight:900"><span>🚗 Tarjeta Pa\' la Pista</span><span style="color:#F7B500">'+Math.min(TO.sellos,n)+'/'+n+'</span></div><div class="row">';
   for(var i=0;i<n;i++) h+='<div class="s'+(i<TO.sellos?' on':'')+'">'+(i<TO.sellos?'🔥':(i===n-1?'🎁':''))+'</div>';
   h+='</div><div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:8px">'+(TO.sellos>=n?'¡Tu próximo Mix Pa\' la Pista es gratis! Elegilo en el carrito.':'Cada Mix Pa\' la Pista suma un sello. El '+n+'º es gratis.')+'</div></div>';
-  var pc=G('ptsCard'); if(pc) pc.insertAdjacentHTML('afterend',h);
+  var pl=G('prodList'); if(pl) pl.insertAdjacentHTML('afterend',h);
 }
 
 /* ---------- CARRITO ---------- */
@@ -3162,7 +3217,7 @@ function pintarBanner(p){
   var old=document.getElementById('toBanner'); if(old) old.remove();
   if(!p) return;
   var txt={pendiente_pago:'Esperando el pago',pagado:'Enviado al local',aceptado:'En preparación 🔥',listo:'¡Listo para retirar! ✅'}[p.estado]||p.estado;
-  G('ptsCard').insertAdjacentHTML('beforebegin','<div class="to-banner" id="toBanner" onclick="TO.verPedido()"><span>Pedido #'+esc(p.codigo)+' · '+txt+'</span><span>Ver →</span></div>');
+  document.querySelector('.ticker-wrap').insertAdjacentHTML('afterend','<div class="to-banner" id="toBanner" onclick="TO.verPedido()"><span>Pedido #'+esc(p.codigo)+' · '+txt+'</span><span>Ver →</span></div>');
 }
 TO.verPedido = function(){ if(TO.pedido) seguirPedido(TO.pedido); };
 function escuchar(p){
@@ -3294,6 +3349,36 @@ function pintarToggle(){
 }
 // Interruptor de Notificaciones en el perfil
 toggleNotif = function(){ if(TO.avisosOn) desactivarAvisos(); else TO.activarAvisos(); };
+
+/* ---------- PORTADA: botones de puntos y búsqueda en el encabezado ---------- */
+(function(){
+  var cart=document.querySelector('.hero-header .cart-ico'); if(!cart) return;
+  var w=document.createElement('div'); w.style.cssText='display:flex;align-items:center';
+  w.innerHTML='<button class="to-hbtn pts" id="toPtsChip" onclick="goTo(\'puntos\')">⭐ 0</button><button class="to-hbtn" id="toLupa" aria-label="Buscar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>';
+  cart.parentNode.insertBefore(w,cart); w.appendChild(cart);
+  G('toLupa').onclick=function(){ var sw=document.querySelector('.search-wrap'); sw.classList.toggle('on'); if(sw.classList.contains('on')){ G('searchInput').focus(); sw.scrollIntoView({block:'center'}); } else { G('searchInput').value=''; doSearch(''); } };
+})();
+
+/* ---------- CARTEL "INSTALÁ LA APP" ---------- */
+var promptInst=null;
+window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); promptInst=e; programarCartel(); });
+window.addEventListener('appinstalled',function(){ cerrarCartel(true); showToast('¡App instalada! Buscala en tu pantalla de inicio',0); });
+function cartelDescartado(){ var t=Number(lsGet('to_inst_x')||0); return Date.now()-t < 5*24*3600*1000; }
+function programarCartel(){
+  if(instalada || cartelDescartado() || TO.instTimer) return;
+  if(!promptInst && !esIOS) return;
+  TO.instTimer=setTimeout(function(){ document.getElementById('toInst').classList.add('on'); }, 3500);
+}
+function cerrarCartel(definitivo){ document.getElementById('toInst').classList.remove('on'); if(definitivo!==false) lsSet('to_inst_x', String(Date.now())); }
+G('toInstX').onclick=function(){ cerrarCartel(true); };
+G('toInstOk').onclick=async function(){
+  if(promptInst){ promptInst.prompt(); var r=await promptInst.userChoice; promptInst=null; cerrarCartel(r.outcome!=='accepted'); }
+  else if(esIOS){ cerrarCartel(false); document.getElementById('toIOS').classList.add('on'); }
+};
+G('toIOSOk').onclick=function(){ document.getElementById('toIOS').classList.remove('on'); lsSet('to_inst_x', String(Date.now())); };
+document.getElementById('toIOS').onclick=function(e){ if(e.target===this) this.classList.remove('on'); };
+// En iPhone (Safari) no hay evento automático: mostramos el cartel con instrucciones
+if(esIOS && !instalada) programarCartel();
 
 /* ---------- PANTALLAS DEL PROTOTIPO QUE TODAVÍA NO ESTÁN ACTIVAS ---------- */
 var _goTo = goTo;

@@ -24,3 +24,6 @@ self.addEventListener('notificationclick', (e) => {
     return self.clients.openWindow(url);
   }));
 });
+
+// Requisito de instalación en algunos navegadores: deja pasar las solicitudes normalmente
+self.addEventListener('fetch', () => {});
