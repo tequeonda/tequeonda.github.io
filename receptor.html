@@ -74,6 +74,7 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
   <button class="hb gold" id="bScan" hidden>📷 Escanear QR</button>
   <button class="hb" id="bPausa" hidden>⏸ Pausar pedidos</button>
   <button class="hb" id="bHist" hidden>Retirados hoy</button>
+  <button class="hb" id="bSon" hidden>🔔 Sonido</button>
   <button class="hb" id="bSalir" hidden>Salir</button>
 </header>
 <div class="pausa" id="pausaBar">PEDIDOS PAUSADOS · la app no recibe pedidos para este local</div>
@@ -131,6 +132,17 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
   <div class="acts"><button class="b sm" id="retNo">Cancelar</button><button class="b ok" id="retOk">✓ Entregado</button></div>
 </div></div>
 
+<!-- Sonido -->
+<div class="overlay" id="ovSon"><div class="box">
+  <h3>Sonido de pedidos nuevos</h3>
+  <p style="font-size:14px;color:var(--muted)">Suena en bucle hasta que alguien acepta o rechaza el pedido. Se guarda en esta tablet.</p>
+  <div id="sonList" style="display:grid;gap:8px;margin-bottom:12px"></div>
+  <label style="font-weight:600">Volumen <span id="volTxt"></span></label>
+  <input type="range" id="vol" min="0.2" max="1" step="0.1" style="padding:0;margin:6px 0 14px">
+  <div id="notifBox"></div>
+  <div class="acts"><button class="b sm" id="sonPrueba">▶ Probar</button><button class="b gold" id="sonOk">Listo</button></div>
+</div></div>
+
 <!-- Retirados hoy -->
 <div class="overlay" id="ovHist"><div class="box" style="max-height:85vh;overflow:auto">
   <h3>Retirados y rechazados hoy</h3><div id="histList"></div><br>
@@ -141,7 +153,7 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
 <div class="toast" id="toast"></div>
 
 <script>
-const sb=supabase.createClient('https://udygwhekniczimieqxgv.supabase.co','sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3');
+const sb=supabase.createClient('https://udygwhekniczimieqxgv.supabase.co','sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3',{realtime:{worker:true}});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:0});
@@ -179,12 +191,11 @@ $('#bStart').onclick=async()=>{
   try{localStorage.setItem('to_suc',suc)}catch(e){}
   sucData=window._sucs.find(s=>s.id===suc);
   $('#suc').textContent=sucData?sucData.nombre:suc;
-  audio=new (window.AudioContext||window.webkitAudioContext)(); audio.resume();
-  beep(1);
+  await prepararSonido(); probarSonido();
   await pedirWake();
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){pedirWake();cargar()}});
   show('#ovStart',false); $('#tablero').hidden=false;
-  ['#bScan','#bPausa','#bHist','#bSalir'].forEach(b=>$(b).hidden=false);
+  ['#bScan','#bPausa','#bHist','#bSalir','#bSon'].forEach(b=>$(b).hidden=false);
   pintarPausa();
   const {data:pr}=await sb.from('productos').select('id,nombre');(pr||[]).forEach(p=>prods[p.id]=p.nombre);
   await cargar(); suscribir();
@@ -195,16 +206,72 @@ $('#bStart').onclick=async()=>{
 async function pedirWake(){try{if('wakeLock' in navigator){wake=await navigator.wakeLock.request('screen')}}catch(e){}}
 
 /* ---------- SONIDO ---------- */
-function beep(n=3){
-  if(!audio)return; const t0=audio.currentTime;
-  for(let i=0;i<n;i++){[880,1320].forEach((f,j)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;
-    const s=t0+i*0.5+j*0.18;g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(0.5,s+0.02);g.gain.exponentialRampToValueAtTime(0.0001,s+0.16);
-    o.connect(g).connect(audio.destination);o.start(s);o.stop(s+0.17)})}
+// Cada sonido se genera una vez como archivo de audio y se reproduce en bucle con <audio>.
+// Así sigue sonando aunque la pestaña no esté a la vista (Chrome frena los temporizadores, no el audio).
+const SONIDOS={
+  clasico:{n:'Clásico (bip-bip)',tipo:'square',notas:[[880,0,.15],[1320,.18,.15],[880,.5,.15],[1320,.68,.15]]},
+  campana:{n:'Campana',tipo:'sine',notas:[[1047,0,.9],[1319,.22,.9],[1568,.44,1.2]]},
+  timbre:{n:'Timbre (ding-dong)',tipo:'triangle',notas:[[659,0,.5],[523,.5,.9]]},
+  urgente:{n:'Urgente',tipo:'square',notas:[[988,0,.1],[988,.15,.1],[988,.3,.1],[1319,.45,.3],[988,.9,.1],[988,1.05,.1],[988,1.2,.1],[1319,1.35,.3]]},
+  suave:{n:'Suave',tipo:'sine',notas:[[784,0,.35],[988,.3,.35],[1175,.6,.6]]}
+};
+const PAUSA=2.2; // segundos entre repeticiones
+let sonAudio=null, sonActual=null;
+function lsG(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}}
+function lsS(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function wav(buf){
+  const d=buf.getChannelData(0),n=d.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);
+  const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*0x7fff,true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+async function generar(id){
+  const c=SONIDOS[id]||SONIDOS.clasico, fin=Math.max(...c.notas.map(x=>x[1]+x[2])), sr=22050;
+  const oc=new OfflineAudioContext(1,Math.ceil((fin+PAUSA)*sr),sr);
+  c.notas.forEach(([f,t,d])=>{const o=oc.createOscillator(),g=oc.createGain();o.type=c.tipo;o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.7,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+    o.connect(g).connect(oc.destination);o.start(t);o.stop(t+d+0.05)});
+  return wav(await oc.startRendering());
+}
+async function prepararSonido(){
+  const id=lsG('to_sonido','clasico');
+  if(!sonAudio){sonAudio=new Audio();sonAudio.loop=true;sonAudio.preload='auto'}
+  if(sonActual!==id){sonAudio.src=await generar(id);sonActual=id}
+  sonAudio.volume=Number(lsG('to_vol','1'));
+}
+function probarSonido(){
+  if(!sonAudio)return;
+  const loop=sonAudio.loop;sonAudio.loop=false;sonAudio.currentTime=0;
+  sonAudio.play().catch(()=>{}).finally(()=>{sonAudio.loop=loop});
+  sonAudio.onended=()=>{sonAudio.loop=true;sonAudio.onended=null;alarma()};
 }
 function alarma(){
   const hay=[...peds.values()].some(p=>p.estado==='pagado');
-  if(hay&&!alarmT){beep();alarmT=setInterval(()=>beep(),4000)}
-  if(!hay&&alarmT){clearInterval(alarmT);alarmT=null}
+  if(!sonAudio)return;
+  if(hay&&sonAudio.paused){sonAudio.loop=true;sonAudio.currentTime=0;sonAudio.play().catch(()=>{})}
+  if(!hay&&!sonAudio.paused&&sonAudio.loop){sonAudio.pause()}
+}
+// Configuración
+function pintarSonidos(){
+  const sel=lsG('to_sonido','clasico');
+  $('#sonList').innerHTML=Object.entries(SONIDOS).map(([k,v])=>`<label class="b sm" style="display:flex;gap:10px;align-items:center;text-align:left;${k===sel?'border-color:var(--gold);background:#fff8e1':''}"><input type="radio" name="son" value="${k}" ${k===sel?'checked':''} style="width:auto"> ${v.n}</label>`).join('');
+  $('#sonList').querySelectorAll('input').forEach(i=>i.onchange=async()=>{lsS('to_sonido',i.value);await prepararSonido();probarSonido();pintarSonidos()});
+  const v=Number(lsG('to_vol','1'));$('#vol').value=v;$('#volTxt').textContent=Math.round(v*100)+'%';
+  const np=('Notification' in window)?Notification.permission:'no';
+  $('#notifBox').innerHTML=np==='granted'?'<p style="font-size:13px;color:var(--green);font-weight:600">✓ Avisos del sistema activados: también aparece un cartel cuando entra un pedido.</p>'
+    :np==='default'?'<button class="b sm" id="notifOk" style="width:100%;margin-bottom:12px">🔔 Activar avisos del sistema (cartel al entrar un pedido)</button>':'';
+  const nb=$('#notifOk');if(nb)nb.onclick=async()=>{await Notification.requestPermission();pintarSonidos()};
+}
+$('#bSon').onclick=()=>{pintarSonidos();show('#ovSon')};
+$('#vol').oninput=e=>{lsS('to_vol',e.target.value);if(sonAudio)sonAudio.volume=Number(e.target.value);$('#volTxt').textContent=Math.round(e.target.value*100)+'%'};
+$('#sonPrueba').onclick=()=>probarSonido();
+$('#sonOk').onclick=()=>show('#ovSon',false);
+function avisoSistema(p){
+  try{if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){
+    const n=new Notification('🔔 Pedido nuevo #'+(p.codigo||''),{body:(sucData?sucData.nombre+' · ':'')+'Tocá para verlo',tag:'ped-'+p.id,requireInteraction:true});
+    n.onclick=()=>{window.focus();n.close()}}}catch(e){}
 }
 
 /* ---------- DATOS ---------- */
@@ -224,7 +291,7 @@ function suscribir(){
    .on('postgres_changes',{event:'*',schema:'public',table:'pedidos',filter:'sucursal_id=eq.'+suc},ev=>{
       const id=(ev.new&&ev.new.id)||(ev.old&&ev.old.id); if(!id)return;
       const nuevoPagado=ev.new&&ev.new.estado==='pagado'&&!peds.has(id);
-      uno(id).then(()=>{if(nuevoPagado){toast('🔔 Pedido nuevo '+(ev.new.codigo||''))}});
+      uno(id).then(()=>{if(nuevoPagado){toast('🔔 Pedido nuevo '+(ev.new.codigo||''));avisoSistema(ev.new)}});
    })
    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'sucursales',filter:'id=eq.'+suc},ev=>{sucData=ev.new;pintarPausa()})
    .subscribe(st=>{const ok=st==='SUBSCRIBED';$('#liveDot').className='dot '+(ok?'ok':'bad');$('#liveTxt').textContent=ok?'En vivo':'Reconectando…';if(ok)cargar()});

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartel App Teque Onda</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{--gold:#FFC72C;--ink:#111;--bg:#f4f3ee;--green:#00a82d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#ccc;font-family:'Fira Sans',sans-serif;color:var(--ink)}
+.bar{background:var(--ink);color:#fff;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0}
+.bar b{color:var(--gold);font-family:'Bebas Neue';font-size:22px;letter-spacing:1px;flex:1}
+.bar button{background:var(--gold);border:0;border-radius:8px;padding:10px 14px;font:800 14px 'Fira Sans';cursor:pointer}
+.bar select{padding:9px;border-radius:8px;font:600 14px 'Fira Sans'}
+.hoja{width:210mm;height:297mm;margin:16px auto;background:var(--gold);position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:16mm 14mm;text-align:center}
+.hoja.a5{width:148mm;height:210mm;padding:10mm 9mm}
+.logo{width:42mm;height:42mm;border-radius:50%;background:#fff url(/favicon-512.png) center/cover;border:3mm solid var(--ink)}
+.a5 .logo{width:30mm;height:30mm;border-width:2mm}
+h1{font-family:'Bebas Neue';font-size:31mm;line-height:.92;margin:8mm 0 4mm;letter-spacing:.5mm}
+.a5 h1{font-size:21mm;margin:5mm 0 3mm}
+.sub{font-weight:800;font-size:6mm;margin-bottom:7mm}
+.a5 .sub{font-size:4.2mm;margin-bottom:5mm}
+.qr{background:#fff;border:3mm solid var(--ink);border-radius:6mm;padding:5mm;width:92mm;height:92mm}
+.a5 .qr{width:64mm;height:64mm;padding:3.5mm;border-width:2mm}
+.qr svg{width:100%;height:100%;display:block}
+.url{font-family:'Bebas Neue';font-size:9mm;letter-spacing:.6mm;margin-top:4mm}
+.a5 .url{font-size:6.5mm;margin-top:3mm}
+.pasos{display:flex;gap:5mm;margin-top:8mm;width:100%}
+.a5 .pasos{gap:3mm;margin-top:5mm}
+.paso{flex:1;background:var(--ink);color:#fff;border-radius:5mm;padding:5mm 3mm}
+.a5 .paso{padding:3mm 2mm;border-radius:3.5mm}
+.paso b{display:block;font-family:'Bebas Neue';font-size:11mm;color:var(--gold);line-height:1}
+.a5 .paso b{font-size:8mm}
+.paso span{font-size:4.2mm;font-weight:600;line-height:1.25;display:block;margin-top:1.5mm}
+.a5 .paso span{font-size:3mm}
+.extra{margin-top:7mm;font-weight:800;font-size:5mm;line-height:1.4}
+.a5 .extra{margin-top:4mm;font-size:3.5mm}
+.inst{margin-top:auto;font-size:3.6mm;font-weight:600;opacity:.85}
+.a5 .inst{font-size:2.7mm}
+@media print{
+  body{background:#fff}.bar{display:none}
+  .hoja{margin:0;box-shadow:none}
+  @page{size:A4;margin:0}
+  body.a5p @page{size:A5}
+}
+</style>
+</head>
+<body>
+<div class="bar"><b>Cartel para el local</b>
+  <select id="tam"><option value="a4">Tamaño A4</option><option value="a5">Tamaño A5</option></select>
+  <button onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
+</div>
+<div class="hoja" id="hoja">
+  <div class="logo"></div>
+  <h1>PEDÍ DESDE TU CELU<br>Y RETIRÁ SIN FILA</h1>
+  <div class="sub">Escaneá el código con la cámara de tu teléfono</div>
+  <div class="qr" id="qr"></div>
+  <div class="url">tequeonda.com.ar/app</div>
+  <div class="pasos">
+    <div class="paso"><b>1</b><span>Escaneá y elegí tu local</span></div>
+    <div class="paso"><b>2</b><span>Armá tu pedido y pagá</span></div>
+    <div class="paso"><b>3</b><span>Te avisamos cuando está listo</span></div>
+  </div>
+  <div class="extra">⭐ Sumá TequePuntos en cada compra<br>🚗 Conductores: el 6º Mix Pa' la Pista es GRATIS</div>
+  <div class="inst">Guardala en tu pantalla de inicio · Android: menú ⋮ → "Instalar app" · iPhone: Compartir ⬆ → "Agregar a inicio"</div>
+</div>
+<script>
+var q=qrcode(0,'H');q.addData('https://tequeonda.com.ar/app.html?utm_source=qr_local');q.make();
+document.getElementById('qr').innerHTML=q.createSvgTag({cellSize:8,margin:0,scalable:true});
+document.getElementById('tam').onchange=function(e){
+  var a5=e.target.value==='a5';document.getElementById('hoja').classList.toggle('a5',a5);
+  var st=document.getElementById('pg')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'pg'}));
+  st.textContent='@media print{@page{size:'+(a5?'A5':'A4')+';margin:0}}';
+};
+</script>
+</body>
+</html>
