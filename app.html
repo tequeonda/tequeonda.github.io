@@ -893,6 +893,18 @@ body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;m
           </div>
         </div>
 
+        <div class="prof-section" id="toInstPerfil">
+          <div class="prof-list">
+            <div class="prof-item" onclick="TO.instalar()">
+              <div class="prof-item-icon" style="font-size:18px">📲</div>
+              <div class="prof-item-body">
+                <div class="prof-item-label">Instalar la app</div>
+                <div class="prof-item-sub">Tenela en tu pantalla de inicio y recibí avisos</div>
+              </div>
+              <div class="prof-item-right"><div class="prof-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></div></div>
+            </div>
+          </div>
+        </div>
         <div class="prof-section">
           <div class="prof-section-title">Mi cuenta</div>
           <div class="prof-list">
@@ -3401,17 +3413,18 @@ toggleNotif = function(){ if(TO.avisosOn) desactivarAvisos(); else TO.activarAvi
 var promptInst=null;
 window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); promptInst=e; programarCartel(); });
 window.addEventListener('appinstalled',function(){ cerrarCartel(true); showToast('¡App instalada! Buscala en tu pantalla de inicio',0); });
-function cartelDescartado(){ var t=Number(lsGet('to_inst_x')||0); return Date.now()-t < 5*24*3600*1000; }
+var desdeQR=/utm_source=qr/.test(location.search);
+function cartelDescartado(){ if(desdeQR) return false; var t=Number(lsGet('to_inst_x')||0); return Date.now()-t < 2*24*3600*1000; }
 function programarCartel(){
   if(instalada || cartelDescartado() || TO.instTimer) return;
-  if(!promptInst && !esIOS) return;
+  if(!promptInst && !esIOS && !desdeQR) return;
   TO.instTimer=setTimeout(function(){ document.getElementById('toInst').classList.add('on'); setTimeout(function(){ cerrarCartel(false); }, 12000); }, 3500);
 }
 function cerrarCartel(definitivo){ document.getElementById('toInst').classList.remove('on'); if(definitivo!==false) lsSet('to_inst_x', String(Date.now())); }
 G('toInstX').onclick=function(e){ e.stopPropagation(); cerrarCartel(true); };
 G('toInstX').addEventListener('touchend',function(e){ e.preventDefault(); e.stopPropagation(); cerrarCartel(true); });
 document.getElementById('toInst').addEventListener('click',function(e){ if(!e.target.closest('#toInstOk')) cerrarCartel(true); });
-G('toInstOk').onclick=async function(){
+TO.instalar=async function(){
   if(esIOS){ cerrarCartel(false); document.getElementById('toIOS').classList.add('on'); return; }
   if(promptInst){
     try{ promptInst.prompt(); var r=await promptInst.userChoice; promptInst=null; cerrarCartel(r.outcome!=='accepted'); return; }
@@ -3419,6 +3432,8 @@ G('toInstOk').onclick=async function(){
   }
   cerrarCartel(false); document.getElementById('toAndroid').classList.add('on');
 };
+G('toInstOk').onclick=function(){ TO.instalar(); };
+if(instalada){ var ip=document.getElementById('toInstPerfil'); if(ip) ip.style.display='none'; }
 G('toAndOk').onclick=function(){ document.getElementById('toAndroid').classList.remove('on'); lsSet('to_inst_x', String(Date.now())); };
 document.getElementById('toAndroid').onclick=function(e){ if(e.target===this) this.classList.remove('on'); };
 // El cartel se esconde apenas el cliente recorre los productos (no tapa la navegación)
@@ -3445,7 +3460,7 @@ window.addEventListener('orientationchange', function(){ setTimeout(ajustarAlto,
 G('toIOSOk').onclick=function(){ document.getElementById('toIOS').classList.remove('on'); lsSet('to_inst_x', String(Date.now())); };
 document.getElementById('toIOS').onclick=function(e){ if(e.target===this) this.classList.remove('on'); };
 // En iPhone (Safari) no hay evento automático: mostramos el cartel con instrucciones
-if(esIOS && !instalada) programarCartel();
+if((esIOS || desdeQR) && !instalada) programarCartel();
 
 /* ---------- PANTALLAS DEL PROTOTIPO QUE TODAVÍA NO ESTÁN ACTIVAS ---------- */
 var _goTo = goTo;
