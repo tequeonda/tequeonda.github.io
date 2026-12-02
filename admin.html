@@ -120,13 +120,13 @@ async function load(){
 }
 
 const TABS=()=>me.rol==='admin'
-  ?[['productos','Productos'],['categorias','Categorías'],['promos','Promos'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
+  ?[['productos','Productos'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
   :[['productos','Agotados'],['sucursales','Sucursal'],['pedidos','Pedidos de hoy']];
 
 function render(){
   $('#tabs').innerHTML=TABS().map(([k,l])=>`<button class="${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
-  ({productos:vProductos,categorias:vCategorias,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
+  ({productos:vProductos,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
 }
 
 /* ---------- PRODUCTOS ---------- */
@@ -251,6 +251,31 @@ function nuevoProducto(){
     if(!row.id||!row.nombre||!(row.precio>=0)){toast('Completá código, nombre y precio',true);return}
     const d=chk(await sb.from('productos').insert(row).select().single());
     S.prods.push(d);$('#nuevoBox').innerHTML='';toast('Producto creado');lista();
+  };
+}
+
+/* ---------- BEBIDAS DE LOS COMBOS ---------- */
+async function vBebidas(){
+  $('#view').innerHTML='<p class="muted">Cargando…</p>';
+  const bs=chk(await sb.from('bebidas_combo').select('*').order('orden'));
+  $('#view').innerHTML=`<p class="muted">Son las bebidas que el cliente elige en los combos que incluyen bebida (Mix 5, Mix 3 Turbo, promos con bebida, Familiar). El <b>recargo</b> se suma al precio del combo cuando elige esa bebida (ej: Malta +$500). Con recargo $0 no cambia el precio.</p>
+   <div class="card">${bs.map(b=>`<div class="row" style="grid-template-columns:1fr 130px auto auto">
+      <input data-bn="${b.id}" value="${esc(b.nombre)}">
+      <label class="muted" style="display:flex;align-items:center;gap:4px">+$<input type="number" min="0" step="100" data-br="${b.id}" value="${Math.round(b.recargo)}"></label>
+      <label class="chip ${b.activo?'':'off'}"><input type="checkbox" data-ba="${b.id}" ${b.activo?'checked':''}> Disponible</label>
+      <button class="btn sm gold" data-bs="${b.id}">Guardar</button></div>`).join('')}</div>
+   <div class="card"><div class="grid2"><input id="nbN" placeholder="Nueva bebida (ej: Pepsi 500ml)"><input id="nbR" type="number" min="0" step="100" placeholder="Recargo $ (0 si no tiene)"></div><br><button class="btn" id="nbOk">+ Agregar bebida</button></div>
+   <p class="muted">El cambio se ve en la app la próxima vez que el cliente la abra. El servidor cobra el recargo siempre, aunque el celular muestre un precio viejo.</p>`;
+  $('#view').querySelectorAll('[data-bs]').forEach(btn=>btn.onclick=async()=>{
+    const id=btn.dataset.bs, g=k=>document.querySelector(`[data-${k}="${id}"]`);
+    const r=Number(g('br').value); if(!(r>=0)){toast('Recargo inválido',true);return}
+    chk(await sb.from('bebidas_combo').update({nombre:g('bn').value.trim(),recargo:r,activo:g('ba').checked}).eq('id',id));
+    toast('Bebida guardada');vBebidas();
+  });
+  $('#nbOk').onclick=async()=>{
+    const n=$('#nbN').value.trim(), r=Number($('#nbR').value||0); if(!n){toast('Poné el nombre',true);return}
+    chk(await sb.from('bebidas_combo').insert({nombre:n,recargo:r,orden:bs.length+1}));
+    toast('Bebida agregada');vBebidas();
   };
 }
 

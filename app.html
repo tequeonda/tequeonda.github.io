@@ -2763,7 +2763,7 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 /* En el celular la app ocupa toda la pantalla */
 @media (max-width:520px){
   body{padding:0;background:#111;min-height:100dvh;display:block}
-  .phone{width:100vw;height:100dvh;border-radius:0;box-shadow:none}
+  .phone{position:fixed;inset:0;width:auto;height:auto;border-radius:0;box-shadow:none}
   .status-bar{display:none}
 }
 .pcard-stars{display:none}
@@ -2801,7 +2801,7 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 #prodList .heart-btn{transform:scale(.85)}
 #toSellos{margin:4px 0 14px!important}
 /* Cartel de instalación */
-.to-inst{position:absolute;left:10px;right:10px;bottom:76px;z-index:70;background:#1c1c1c;border:1px solid rgba(247,181,0,.4);border-radius:16px;padding:12px;display:flex;align-items:center;gap:10px;color:#fff;font-family:Barlow,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.6);transform:translateY(140%);transition:transform .35s}
+.to-inst{position:absolute;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:70;background:#1c1c1c;border:1px solid rgba(247,181,0,.4);border-radius:16px;padding:12px;display:flex;align-items:center;gap:10px;color:#fff;font-family:Barlow,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.6);transform:translateY(140%);transition:transform .35s}
 .to-inst.on{transform:none}
 .to-inst img{width:42px;height:42px;border-radius:10px;flex:none}
 .to-inst b{display:block;font-size:14px}.to-inst small{font-size:12px;color:rgba(255,255,255,.6)}
@@ -2923,7 +2923,8 @@ async function boot(){
       sb.from('config_fidelizacion').select('*').limit(1),
       sb.from('textos_app').select('*'),
       sb.from('promos').select('*').eq('activa',true),
-      sb.from('clientes').select('*').eq('id',uid).maybeSingle()
+      sb.from('clientes').select('*').eq('id',uid).maybeSingle(),
+      sb.from('bebidas_combo').select('*').eq('activo',true).order('orden')
     ]);
     q.forEach(function(x){ if(x.error) throw x.error; });
     TO.cats=q[0].data; TO.prods=q[1].data; TO.sucs=q[2].data;
@@ -2931,6 +2932,8 @@ async function boot(){
     if(q[4].data[0]) TO.cfg=q[4].data[0];
     q[5].data.forEach(function(t){ if(t.clave==='modo_pago') TO.modo=t.valor; if(t.clave==='cintillo_color') TO.cintillo=t.valor; if(t.clave==='vapid_publica') TO.vapid=t.valor; });
     TO.promos=q[6].data; TO.cliente=q[7].data;
+    TO.recargos={}; (q[8].data||[]).forEach(function(b){ TO.recargos[b.nombre]=Number(b.recargo)||0; });
+    if(q[8].data && q[8].data.length) BEBIDAS = q[8].data.map(function(b){ return b.nombre; });
     TO.prods.forEach(function(p){ TO.byName[p.nombre]=p.id; });
     await revisarAbiertas();
     var guard = lsGet('to_suc');
@@ -3029,6 +3032,28 @@ var _openItem = openItem;
 openItem = function(p,cat){
   _openItem(p,cat);
   if(p && p.foto){ var dw=G('dImgWrap'),di=G('dProdImg'); if(dw&&di){ di.src=p.foto; dw.style.display='block'; } }
+};
+
+// Bebidas con recargo (ej: Malta +$500): se muestran en la lista y se suman al precio
+function recargoBebidas(lista){ var t=0; (lista||[]).forEach(function(b){ t+=(TO.recargos&&TO.recargos[b])||0; }); return t; }
+var _bSec = bSec;
+bSec = function(n){
+  var h=_bSec(n);
+  Object.keys(TO.recargos||{}).forEach(function(b){
+    var r=TO.recargos[b]; if(!r) return;
+    h=h.replace('<span class="citem-name">'+b+'</span>','<span class="citem-name">'+b+' <b style="color:#F7B500">+'+fmtP(r)+'</b></span>');
+  });
+  return h;
+};
+function totalDetalle(){ if(curItem) G('dTotal').textContent=fmtP((curItem.p+recargoBebidas(dBebidas))*curQty); }
+var _togB = togB; togB = function(i,m){ _togB(i,m); totalDetalle(); };
+var _chgQ = chgQ; chgQ = function(d){ _chgQ(d); totalDetalle(); };
+var _addBeb = addToCart;
+addToCart = function(){
+  var beb=dBebidas.slice(), extra=recargoBebidas(beb), base=curItem.p, n=curItem.n;
+  curItem.p = base+extra;
+  try{ _addBeb(); } finally { curItem.p = base; }
+  cart.forEach(function(c){ if(c.n===n && !c.bebidas) c.bebidas=beb; });
 };
 
 // Productos agregados al carrito guardan su código
@@ -3130,7 +3155,7 @@ TO.confirmar = async function(){
   if(!cart.length) return;
   if(!TO.cliente){ abrirRegistro(TO.confirmar); return; }
   var btn=G('toConfirm'); if(btn){btn.disabled=true;btn.querySelector('span').textContent='Enviando…';}
-  var items = cart.map(function(c){ return {producto_id:c.id, cantidad:c.qty, detalle: c.detail?{nota:c.detail}:{}}; });
+  var items = cart.map(function(c){ var d={}; if(c.detail) d.nota=c.detail; if(c.bebidas&&c.bebidas.length) d.bebidas=c.bebidas; return {producto_id:c.id, cantidad:c.qty, detalle:d}; });
   var r = await sb.rpc('crear_pedido',{p_sucursal:TO.suc, p_items:items, p_beneficio:cartBeneficio||null});
   if(r.error){
     showToast(r.error.message,0);
