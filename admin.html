@@ -27,6 +27,10 @@ textarea{min-height:60px;resize:vertical}
 .btn:disabled{opacity:.4}
 .row{display:grid;grid-template-columns:90px 1fr 110px auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
+.foto{display:flex;width:64px;height:64px;margin-top:6px;border-radius:8px;border:2px dashed var(--line);align-items:center;justify-content:center;cursor:pointer;overflow:hidden;background:#fafaf7;font-size:22px;position:relative}
+.foto img{width:100%;height:100%;object-fit:cover}
+.foto.sube{opacity:.4}
+.foto input{display:none}
 .code{font-family:'Oswald';background:var(--ink);color:var(--gold);border-radius:4px;padding:2px 6px;font-size:12px;display:inline-block;max-width:90px;overflow:hidden;text-overflow:ellipsis}
 .name{font-weight:600}
 .muted{color:var(--muted);font-size:13px}
@@ -126,7 +130,7 @@ function render(){
 }
 
 /* ---------- PRODUCTOS ---------- */
-let filtro={q:'',cat:''};
+let filtro={q:'',cat:'',sinFoto:false};
 function agotado(pid,sid){return S.stock.some(x=>x.producto_id===pid&&x.sucursal_id===sid&&x.agotado)}
 function mySucs(){return me.rol==='admin'?S.sucs:S.sucs.filter(s=>s.id===me.sucursal_id)}
 function vProductos(){
@@ -135,22 +139,24 @@ function vProductos(){
   <div class="toolbar">
     <input id="q" placeholder="Buscar producto o código" value="${esc(filtro.q)}">
     <select id="cat"><option value="">Todas las categorías</option>${S.cats.map(c=>`<option value="${c.id}" ${filtro.cat===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select>
-    ${admin?'<button class="btn gold" id="nuevo">+ Producto</button>':''}
+    ${admin?`<label class="chip"><input type="checkbox" id="sinFoto" ${filtro.sinFoto?'checked':''}> Solo sin foto (${S.prods.filter(p=>!p.foto_url).length})</label><button class="btn gold" id="nuevo">+ Producto</button>`:''}
   </div>
   <div id="nuevoBox"></div>
   <div id="lista"></div>`;
   $('#q').oninput=e=>{filtro.q=e.target.value;lista()};
   $('#cat').onchange=e=>{filtro.cat=e.target.value;lista()};
-  if(admin)$('#nuevo').onclick=nuevoProducto;
+  if(admin){$('#nuevo').onclick=nuevoProducto;$('#sinFoto').onchange=e=>{filtro.sinFoto=e.target.checked;lista()}}
   lista();
 }
 function lista(){
   const admin=me.rol==='admin', q=filtro.q.toLowerCase();
-  const ps=S.prods.filter(p=>(!filtro.cat||p.categoria_id===filtro.cat)&&(!q||p.nombre.toLowerCase().includes(q)||p.id.toLowerCase().includes(q)));
+  const ps=S.prods.filter(p=>(!filtro.cat||p.categoria_id===filtro.cat)&&(!filtro.sinFoto||!p.foto_url)&&(!q||p.nombre.toLowerCase().includes(q)||p.id.toLowerCase().includes(q)));
   const byCat=S.cats.map(c=>[c,ps.filter(p=>p.categoria_id===c.id)]).filter(([,l])=>l.length);
   $('#lista').innerHTML=byCat.map(([c,l])=>`<h2>${esc(c.nombre)} <span class="muted">(${l.length})${c.activa===false?' · categoría apagada':''}</span></h2><div class="card">${l.map(p=>rowProd(p,admin)).join('')}</div>`).join('')||'<p class="muted">Sin resultados.</p>';
   $('#lista').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('#e-'+CSS.escape(b.dataset.open)).classList.toggle('open'));
   $('#lista').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>guardarProd(b.dataset.save));
+  $('#lista').querySelectorAll('[data-foto]').forEach(i=>i.onchange=()=>{if(i.files[0])subirFoto(i.dataset.foto,i.files[0])});
+  $('#lista').querySelectorAll('[data-quitafoto]').forEach(b=>b.onclick=()=>quitarFoto(b.dataset.quitafoto));
   $('#lista').querySelectorAll('[data-vis]').forEach(i=>i.onchange=async()=>{
     const id=i.dataset.vis;
     const r=await sb.from('productos').update({activo:i.checked,actualizado:new Date().toISOString()}).eq('id',id).select().single();
@@ -164,7 +170,7 @@ function rowProd(p,admin){
   const id=esc(p.id);
   const chips=mySucs().map(s=>{const a=agotado(p.id,s.id);return `<label class="chip ${a?'off':''}"><input type="checkbox" data-ag="${id}" data-s="${s.id}" ${a?'checked':''}> Agotado ${esc(s.id==='bonpland'?'Bonpland':s.id==='humberto-primo'?'Humberto':s.nombre)}</label>`}).join('');
   return `<div class="row">
-    <span class="code" title="${id}">${id}</span>
+    <div><span class="code" title="${id}">${id}</span>${admin?`<label class="foto" id="fo-${id}" title="${p.foto_url?'Cambiar foto':'Subir foto'}">${p.foto_url?`<img src="${esc(p.foto_url)}" alt="" loading="lazy">`:'📷'}<input type="file" accept="image/*" data-foto="${id}"></label>`:''}</div>
     <div><div class="name">${esc(p.nombre)} ${p.activo?'':'<span class="muted">· oculto</span>'} ${p.destacado?'⭐':''}</div>
       <div class="muted">${esc((p.descripcion||'').slice(0,90))}${(p.descripcion||'').length>90?'…':''}</div>
       <div class="chips">${admin?`<label class="chip ${p.activo?'':'off'}"><input type="checkbox" data-vis="${id}" ${p.activo?'checked':''}> Visible en la app</label>`:''}${chips}</div></div>
@@ -174,7 +180,7 @@ function rowProd(p,admin){
       <div class="grid2"><input id="nm-${id}" value="${esc(p.nombre)}" placeholder="Nombre">
       <select id="ct-${id}">${S.cats.map(c=>`<option value="${c.id}" ${c.id===p.categoria_id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></div>
       <textarea id="ds-${id}" placeholder="Descripción">${esc(p.descripcion||'')}</textarea>
-      <input id="ft-${id}" value="${esc(p.foto_url||'')}" placeholder="URL de la foto">
+      ${p.foto_url?`<div><button class="btn sm" data-quitafoto="${id}">Quitar foto</button></div>`:''}
       <div class="chips">
         <label class="chip"><input type="checkbox" id="ac-${id}" ${p.activo?'checked':''}> Visible en la app</label>
         <label class="chip"><input type="checkbox" id="de-${id}" ${p.destacado?'checked':''}> Destacado</label>
@@ -187,10 +193,45 @@ async function guardarProd(id){
   const precio=Number(g('pr').value);
   if(!(precio>=0)){toast('Precio inválido',true);return}
   const upd={precio,actualizado:new Date().toISOString()};
-  if(g('nm')){Object.assign(upd,{nombre:g('nm').value.trim(),categoria_id:g('ct').value,descripcion:g('ds').value.trim()||null,foto_url:g('ft').value.trim()||null,activo:g('ac').checked,destacado:g('de').checked,solo_conductores:g('sc').checked})}
+  if(g('nm')){Object.assign(upd,{nombre:g('nm').value.trim(),categoria_id:g('ct').value,descripcion:g('ds').value.trim()||null,activo:g('ac').checked,destacado:g('de').checked,solo_conductores:g('sc').checked})}
   const data=chk(await sb.from('productos').update(upd).eq('id',id).select().single());
   Object.assign(S.prods.find(p=>p.id===id),data);
   toast('Guardado: '+data.nombre+' · '+money(data.precio));lista();
+}
+/* Fotos: se achican en el navegador (máx. 1000 px, JPG) y se suben a Supabase Storage */
+async function achicar(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,err)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>err(new Error('No se pudo leer la imagen'));i.src=url});
+    const k=Math.min(1,1000/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.82));
+  }finally{URL.revokeObjectURL(url)}
+}
+function rutaFoto(u){const m=String(u||'').match(/\/storage\/v1\/object\/public\/fotos\/(.+)$/);return m?decodeURIComponent(m[1]):null}
+async function subirFoto(id,file){
+  const box=document.getElementById('fo-'+id); if(box)box.classList.add('sube');
+  try{
+    const blob=await achicar(file);
+    const path='productos/'+id.replace(/[^A-Za-z0-9_-]/g,'_')+'-'+Date.now()+'.jpg';
+    const up=await sb.storage.from('fotos').upload(path,blob,{contentType:'image/jpeg',cacheControl:'31536000'});
+    if(up.error)throw up.error;
+    const url=sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
+    const p=S.prods.find(x=>x.id===id), vieja=rutaFoto(p.foto_url);
+    const d=chk(await sb.from('productos').update({foto_url:url,actualizado:new Date().toISOString()}).eq('id',id).select().single());
+    Object.assign(p,d);
+    if(vieja)sb.storage.from('fotos').remove([vieja]);
+    toast('Foto cargada: '+p.nombre);
+  }catch(e){toast(e.message||'No se pudo subir la foto',true)}
+  lista();
+}
+async function quitarFoto(id){
+  const p=S.prods.find(x=>x.id===id); if(!confirm('¿Quitar la foto de '+p.nombre+'?'))return;
+  const vieja=rutaFoto(p.foto_url);
+  const d=chk(await sb.from('productos').update({foto_url:null}).eq('id',id).select().single());
+  Object.assign(p,d); if(vieja)sb.storage.from('fotos').remove([vieja]);
+  toast('Foto quitada');lista();
 }
 async function toggleAgotado(pid,sid,val){
   const r=await sb.from('stock_sucursal').upsert({producto_id:pid,sucursal_id:sid,agotado:val},{onConflict:'producto_id,sucursal_id'}).select().single();

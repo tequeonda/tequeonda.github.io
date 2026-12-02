@@ -2916,7 +2916,7 @@ function armarMenu(){
     var k = CATMAP[c.id]; if(!k) return;
     var items = TO.prods.filter(function(p){ return p.categoria_id===c.id && !ago[p.id]; }).map(function(p){
       var m = (p.opciones&&p.opciones.modal)||'simple';
-      var it = {id:p.id, n:p.nombre, d:p.descripcion||'', p:Number(p.precio), m:m, t:SIN_ESPERA[k]?'Sin espera':'15-25 min',
+      var it = {id:p.id, n:p.nombre, d:p.descripcion||'', p:Number(p.precio), m:m, foto:p.foto_url||null, t:SIN_ESPERA[k]?'Sin espera':'15-25 min',
         b: p.solo_conductores||p.id==='MIXPLP' ? '🚗 Conductores' : (p.destacado?'Popular':null)};
       if(p.destacado) MENU.fav.items.push(Object.assign({},it,{_cat:k}));
       return it;
@@ -2937,6 +2937,26 @@ function armarMenu(){
   PROMOS = tk.length ? tk : ['Pedí y retirá en el local','Sumá TequePuntos en cada compra','Conductores: el 6º Mix Pa\' la Pista es gratis'];
   buildTicker(); buildCats(); buildSubs(); renderProds(); updateBadge();
 }
+
+// Fotos cargadas desde el panel (Supabase Storage)
+var _renderProds = renderProds;
+renderProds = function(){
+  _renderProds();
+  var items = searchResults!==null ? searchResults : getItems();
+  document.querySelectorAll('#prodList .pcard').forEach(function(card,i){
+    var it=items[i]; if(!it||!it.foto) return;
+    var w=card.querySelector('.pcard-img-wrap'); if(!w) return;
+    var old=w.querySelector('img,.pcard-img-emoji'); if(old) old.remove();
+    var img=document.createElement('img'); img.src=it.foto; img.alt=''; img.loading='lazy';
+    img.style.cssText='width:100%;height:100%;object-fit:cover;object-position:center';
+    w.insertBefore(img,w.firstChild);
+  });
+};
+var _openItem = openItem;
+openItem = function(p,cat){
+  _openItem(p,cat);
+  if(p && p.foto){ var dw=G('dImgWrap'),di=G('dProdImg'); if(dw&&di){ di.src=p.foto; dw.style.display='block'; } }
+};
 
 // Productos agregados al carrito guardan su código
 var _addToCart = addToCart;
