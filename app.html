@@ -2992,6 +2992,8 @@ function armarMenu(){
     });
     if(items.length){ MENU[k]={label:c.nombre,subs:[],items:items}; CATS.push(k); }
   });
+  // Destacados: primero los que tienen foto (mejor primera impresión)
+  MENU.fav.items.sort(function(a,b){ return (b.foto?1:0)-(a.foto?1:0); });
   if(!MENU.fav.items.length){ delete MENU.fav; CATS.shift(); }
   if(!MENU[curCat]) curCat = CATS[0];
   curSub=null; searchResults=null;
@@ -3014,8 +3016,9 @@ renderProds = function(){
   _renderProds();
   var items = searchResults!==null ? searchResults : getItems();
   document.querySelectorAll('#prodList .pcard').forEach(function(card,i){
-    var it=items[i]; if(!it||!it.foto) return;
+    var it=items[i]; if(!it) return;
     var w=card.querySelector('.pcard-img-wrap'); if(!w) return;
+    if(!it.foto){ var em=w.querySelector('.pcard-img-emoji'); var k=it._cat||curCat; if(em && CAT_EMOJIS[k] && k!=='fav') em.textContent=CAT_EMOJIS[k]; return; }
     var old=w.querySelector('img,.pcard-img-emoji'); if(old) old.remove();
     var img=document.createElement('img'); img.src=it.foto; img.alt=''; img.loading='lazy';
     img.style.cssText='width:100%;height:100%;object-fit:cover;object-position:center';
