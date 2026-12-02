@@ -1,0 +1,17 @@
+{
+  "name": "Teque Onda · Pedí y retirá",
+  "short_name": "Teque Onda",
+  "description": "Pedí tequeños, pastelitos y empanadas y retiralos en el local. Sumá TequePuntos.",
+  "id": "/app.html",
+  "start_url": "/app.html",
+  "scope": "/app",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
