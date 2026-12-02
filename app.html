@@ -2840,15 +2840,21 @@ EMP_REL = ['Carne Mechada','Carne Molida','Pollo','Queso','Jamon y Queso','Domin
 BEBIDAS = ['Coca-Cola 500ml','Sprite 500ml','Fanta 500ml','Malta','Agua sin gas 500ml'];
 
 /* ---------- ARRANQUE ---------- */
+// Sesión del celular: si no hay o dejó de ser válida, se abre una nueva
+async function miId(){
+  var u = (await sb.auth.getUser()).data.user;
+  if(!u){
+    try{ await sb.auth.signOut({scope:'local'}); }catch(e){}
+    var r = await sb.auth.signInAnonymously();
+    if(r.error) throw r.error;
+    u = r.data.user; TO.cliente = null;
+  }
+  return u.id;
+}
 var ph=document.querySelector('.phone'); if(ph){ ph.appendChild(document.getElementById('toLoading')); ph.appendChild(document.getElementById('toReg')); }
 async function boot(){
   try{
-    var s = await sb.auth.getSession();
-    if(!s.data.session){
-      var r = await sb.auth.signInAnonymously();
-      if(r.error) throw r.error;
-    }
-    var uid = (await sb.auth.getUser()).data.user.id;
+    var uid = await miId();
     var q = await Promise.all([
       sb.from('categorias').select('*').order('orden'),
       sb.from('productos').select('*').order('orden'),
@@ -2889,7 +2895,7 @@ async function revisarAbiertas(){
 }
 
 async function refrescarCliente(){
-  var uid=(await sb.auth.getUser()).data.user.id;
+  var uid=await miId();
   var c = await sb.from('clientes').select('*').eq('id',uid).maybeSingle();
   TO.cliente = c.data;
   var s = await sb.from('sellos').select('id',{count:'exact',head:true}).eq('cliente_id',uid).eq('canjeado',false);
@@ -3089,7 +3095,7 @@ var PASOS = [
   ['listo','&#x2705;','Listo para retirar','Mostrá el QR en el mostrador']
 ];
 async function buscarPedidoActivo(){
-  var uid=(await sb.auth.getUser()).data.user.id;
+  var uid=await miId();
   var r = await sb.from('pedidos').select('*').eq('cliente_id',uid).in('estado',['pendiente_pago','pagado','aceptado','listo']).order('creado',{ascending:false}).limit(1);
   pintarBanner(r.data&&r.data[0]);
   if(r.data&&r.data[0]) escuchar(r.data[0]);
