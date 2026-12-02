@@ -3010,15 +3010,15 @@ function armarMenu(){
     var k = CATMAP[c.id]; if(!k) return;
     var items = TO.prods.filter(function(p){ return p.categoria_id===c.id && !ago[p.id]; }).map(function(p){
       var m = (p.opciones&&p.opciones.modal)||'simple';
-      var it = {id:p.id, n:p.nombre, d:p.descripcion||'', p:Number(p.precio), m:m, foto:p.foto_url||null, t:SIN_ESPERA[k]?'Sin espera':'15-25 min',
+      var it = {id:p.id, n:p.nombre, d:p.descripcion||'', p:Number(p.precio), m:m, foto:p.foto_url||null, od:(p.orden_destacado==null?100:p.orden_destacado), t:SIN_ESPERA[k]?'Sin espera':'15-25 min',
         b: p.solo_conductores||p.id==='MIXPLP' ? '🚗 Conductores' : (p.destacado?'Popular':null)};
       if(p.destacado) MENU.fav.items.push(Object.assign({},it,{_cat:k}));
       return it;
     });
     if(items.length){ MENU[k]={label:c.nombre,subs:[],items:items}; CATS.push(k); }
   });
-  // Destacados: primero los que tienen foto (mejor primera impresión)
-  MENU.fav.items.sort(function(a,b){ return (b.foto?1:0)-(a.foto?1:0); });
+  // Destacados: en el orden elegido en el panel (el 1º va en la portada)
+  MENU.fav.items.sort(function(a,b){ return (a.od-b.od) || ((b.foto?1:0)-(a.foto?1:0)); });
   if(!MENU.fav.items.length){ delete MENU.fav; CATS.shift(); }
   if(!MENU[curCat]) curCat = CATS[0];
   curSub=null; searchResults=null;

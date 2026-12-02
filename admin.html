@@ -120,13 +120,13 @@ async function load(){
 }
 
 const TABS=()=>me.rol==='admin'
-  ?[['productos','Productos'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
+  ?[['productos','Productos'],['destacados','⭐ Destacados'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
   :[['productos','Agotados'],['sucursales','Sucursal'],['pedidos','Pedidos de hoy']];
 
 function render(){
   $('#tabs').innerHTML=TABS().map(([k,l])=>`<button class="${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
-  ({productos:vProductos,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
+  ({productos:vProductos,destacados:vDestacados,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
 }
 
 /* ---------- PRODUCTOS ---------- */
@@ -252,6 +252,49 @@ function nuevoProducto(){
     const d=chk(await sb.from('productos').insert(row).select().single());
     S.prods.push(d);$('#nuevoBox').innerHTML='';toast('Producto creado');lista();
   };
+}
+
+/* ---------- DESTACADOS (orden y portada) ---------- */
+function listaDest(){ return S.prods.filter(p=>p.destacado).sort((a,b)=>(a.orden_destacado??100)-(b.orden_destacado??100)||a.nombre.localeCompare(b.nombre)); }
+async function guardarOrdenDest(lista){
+  const r=await Promise.all(lista.map((p,i)=>sb.from('productos').update({orden_destacado:i+1}).eq('id',p.id)));
+  const e=r.find(x=>x.error); if(e){toast(e.error.message,true);return false}
+  lista.forEach((p,i)=>p.orden_destacado=i+1); return true;
+}
+function vDestacados(){
+  const L=listaDest();
+  const otros=S.prods.filter(p=>!p.destacado&&p.activo).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  $('#view').innerHTML=`<p class="muted">Son los productos de la categoría <b>Destacados</b> de la app, en este orden. <b>El primero va en la portada</b> (la imagen grande de arriba). Con las flechas cambiás el orden; los cambios se ven en la app la próxima vez que la abran.</p>
+   <div class="card">${L.length?L.map((p,i)=>`<div class="row" style="grid-template-columns:34px 64px 1fr auto">
+      <b style="font-family:'Bebas Neue';font-size:26px;text-align:center">${i+1}</b>
+      <div class="foto" style="margin:0;cursor:default">${p.foto_url?`<img src="${esc(p.foto_url)}" alt="">`:'📷'}</div>
+      <div><div class="name">${esc(p.nombre)}</div><div class="muted">${money(p.precio)}${i===0?' · <b style="color:#c77700">⭐ PORTADA</b>':''}${p.activo?'':' · oculto en la app'}${p.foto_url?'':' · sin foto'}</div></div>
+      <div style="display:flex;gap:4px">
+        <button class="btn sm" data-up="${i}" ${i===0?'disabled':''} title="Subir">↑</button>
+        <button class="btn sm" data-dn="${i}" ${i===L.length-1?'disabled':''} title="Bajar">↓</button>
+        <button class="btn sm" data-top="${i}" ${i===0?'disabled':''} title="Poner en la portada">⭐</button>
+        <button class="btn sm" data-q="${esc(p.id)}" style="background:#fff;color:var(--red);border:1px solid var(--red)" title="Quitar de destacados">✕</button>
+      </div></div>`).join(''):'<p class="muted">No hay destacados.</p>'}</div>
+   <div class="card"><h2 style="margin-top:0">Agregar a destacados</h2>
+     <input id="dBus" placeholder="Buscar producto por nombre o código"><div id="dRes" style="margin-top:8px"></div></div>`;
+  const mover=async(i,j)=>{const l=listaDest();const [x]=l.splice(i,1);l.splice(j,0,x);if(await guardarOrdenDest(l)){toast(j===0?'Ahora en la portada: '+x.nombre:'Orden guardado');vDestacados()}};
+  $('#view').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>mover(+b.dataset.up,+b.dataset.up-1));
+  $('#view').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mover(+b.dataset.dn,+b.dataset.dn+1));
+  $('#view').querySelectorAll('[data-top]').forEach(b=>b.onclick=()=>mover(+b.dataset.top,0));
+  $('#view').querySelectorAll('[data-q]').forEach(b=>b.onclick=async()=>{
+    const p=S.prods.find(x=>x.id===b.dataset.q);
+    const d=chk(await sb.from('productos').update({destacado:false}).eq('id',p.id).select().single());Object.assign(p,d);
+    await guardarOrdenDest(listaDest());toast('Quitado de destacados: '+p.nombre);vDestacados();
+  });
+  const pintaRes=()=>{const q=$('#dBus').value.trim().toLowerCase();
+    const r=q?otros.filter(p=>p.nombre.toLowerCase().includes(q)||p.id.toLowerCase().includes(q)).slice(0,8):[];
+    $('#dRes').innerHTML=r.map(p=>`<div class="row" style="grid-template-columns:1fr auto"><div><span class="code">${esc(p.id)}</span> ${esc(p.nombre)} <span class="muted">${money(p.precio)}</span></div><button class="btn sm gold" data-add="${esc(p.id)}">+ Agregar</button></div>`).join('')||(q?'<p class="muted">Sin resultados.</p>':'');
+    $('#dRes').querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{
+      const p=S.prods.find(x=>x.id===b.dataset.add);const n=listaDest().length+1;
+      const d=chk(await sb.from('productos').update({destacado:true,orden_destacado:n}).eq('id',p.id).select().single());Object.assign(p,d);
+      toast('Agregado a destacados (puesto '+n+')');vDestacados();
+    });};
+  $('#dBus').oninput=pintaRes;
 }
 
 /* ---------- BEBIDAS DE LOS COMBOS ---------- */
