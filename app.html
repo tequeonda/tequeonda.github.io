@@ -2891,9 +2891,9 @@ var esc = function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c)
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 
-var CATMAP = {combos:'combo',tequenos:'teque',pastelitos:'past',empanadas:'emp',postres:'postre',bebidas:'beb',cafeteria:'cafe',congelados:'cong',almacen:'alm'};
-Object.assign(CAT_ICONS,{cafe:'☕',cong:'❄️',alm:'🛒'}); Object.assign(CAT_EMOJIS,{cafe:'☕',cong:'❄️',alm:'🛒'});
-var SIN_ESPERA = {beb:1,cafe:1,cong:1,alm:1,postre:1};
+var CATMAP = {combos:'combo',tequenos:'teque',pastelitos:'past',empanadas:'emp',postres:'postre',bebidas:'beb',cafeteria:'cafe',congelados:'cong',almacen:'alm',salsas:'salsa'};
+Object.assign(CAT_ICONS,{cafe:'☕',cong:'❄️',alm:'🛒',salsa:'🌶️'}); Object.assign(CAT_EMOJIS,{cafe:'☕',cong:'❄️',alm:'🛒',salsa:'🌶️'});
+var SIN_ESPERA = {beb:1,cafe:1,cong:1,alm:1,postre:1,salsa:1};
 
 // Rellenos y bebidas reales
 EMP_REL = ['Carne Mechada','Carne Molida','Pollo','Queso','Jamon y Queso','Domino','Pabellon'];
