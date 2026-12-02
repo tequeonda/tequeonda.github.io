@@ -2763,7 +2763,7 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 /* En el celular la app ocupa toda la pantalla */
 @media (max-width:520px), (pointer:coarse) and (hover:none){
   body{padding:0;background:#111;min-height:100dvh;display:block}
-  .phone{position:fixed;inset:0;width:auto;height:auto;border-radius:0;box-shadow:none}
+  .phone{position:fixed;top:0;left:0;right:0;bottom:auto;width:auto;height:var(--alto-real,100dvh);border-radius:0;box-shadow:none}
   .status-bar{display:none}
 }
 .pcard-stars{display:none}
@@ -2808,7 +2808,7 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 .to-inst img{width:42px;height:42px;border-radius:10px;flex:none}
 .to-inst b{display:block;font-size:14px}.to-inst small{font-size:12px;color:rgba(255,255,255,.6)}
 .to-inst .ok{background:#F7B500;color:#111;border:0;border-radius:10px;padding:10px 12px;font:900 13px Barlow,sans-serif;cursor:pointer;flex:none}
-.to-inst .x{background:none;border:0;color:rgba(255,255,255,.5);font-size:20px;cursor:pointer;padding:0 4px;flex:none}
+.to-inst .x{background:#2a2a2a;border:0;color:#fff;font-size:18px;cursor:pointer;width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center}
 .to-ios-paso{display:flex;align-items:center;gap:12px;background:#111;border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;font-weight:700}
 .to-ios-paso .n{width:28px;height:28px;border-radius:50%;background:#F7B500;color:#111;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
 #toastText{white-space:normal;max-width:240px}
@@ -2856,6 +2856,14 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
   <div style="flex:1;min-width:0"><b>Instalá Teque Onda</b><small>Pedí más rápido y recibí avisos de tu pedido</small></div>
   <button class="ok" id="toInstOk">Instalar</button><button class="x" id="toInstX" aria-label="Cerrar">✕</button>
 </div>
+<div id="toAndroid" class="to-modal"><div class="to-sheet">
+  <h3>Instalá la app en tu celular</h3>
+  <p>Queda con el ícono de Teque Onda en tu pantalla de inicio, como cualquier app.</p>
+  <div class="to-ios-paso"><span class="n">1</span><span>Tocá el menú <b style="font-size:18px">⋮</b> de Chrome (arriba a la derecha)</span></div>
+  <div class="to-ios-paso"><span class="n">2</span><span>Elegí <b>Instalar app</b> o <b>Agregar a pantalla principal</b></span></div>
+  <div class="to-ios-paso"><span class="n">3</span><span>Confirmá con <b>Instalar</b></span></div>
+  <button class="to-btn" id="toAndOk">Entendido</button>
+</div></div>
 <div id="toIOS" class="to-modal"><div class="to-sheet">
   <h3>Instalá la app en tu iPhone</h3>
   <p>Así queda en tu pantalla de inicio como cualquier app y te avisamos cuando tu pedido está listo.</p>
@@ -2913,7 +2921,7 @@ async function miId(){
   }
   return u.id;
 }
-var ph=document.querySelector('.phone'); if(ph){ ['toLoading','toReg','toInst','toIOS'].forEach(function(i){ ph.appendChild(document.getElementById(i)); }); }
+var ph=document.querySelector('.phone'); if(ph){ ['toLoading','toReg','toInst','toIOS','toAndroid'].forEach(function(i){ ph.appendChild(document.getElementById(i)); }); }
 async function boot(){
   try{
     var uid = await miId();
@@ -3402,9 +3410,30 @@ function programarCartel(){
 function cerrarCartel(definitivo){ document.getElementById('toInst').classList.remove('on'); if(definitivo!==false) lsSet('to_inst_x', String(Date.now())); }
 G('toInstX').onclick=function(){ cerrarCartel(true); };
 G('toInstOk').onclick=async function(){
-  if(promptInst){ promptInst.prompt(); var r=await promptInst.userChoice; promptInst=null; cerrarCartel(r.outcome!=='accepted'); }
-  else if(esIOS){ cerrarCartel(false); document.getElementById('toIOS').classList.add('on'); }
+  if(esIOS){ cerrarCartel(false); document.getElementById('toIOS').classList.add('on'); return; }
+  if(promptInst){
+    try{ promptInst.prompt(); var r=await promptInst.userChoice; promptInst=null; cerrarCartel(r.outcome!=='accepted'); return; }
+    catch(e){ promptInst=null; }
+  }
+  cerrarCartel(false); document.getElementById('toAndroid').classList.add('on');
 };
+G('toAndOk').onclick=function(){ document.getElementById('toAndroid').classList.remove('on'); lsSet('to_inst_x', String(Date.now())); };
+document.getElementById('toAndroid').onclick=function(e){ if(e.target===this) this.classList.remove('on'); };
+// El cartel se esconde apenas el cliente recorre los productos (no tapa la navegación)
+document.querySelectorAll('.screen').forEach(function(sc){
+  sc.addEventListener('scroll',function(){ var b=document.getElementById('toInst'); if(b.classList.contains('on') && sc.scrollTop>40) b.classList.remove('on'); },{passive:true});
+});
+// Ajuste al alto real visible de la pantalla (algunos Android lo calculan mal)
+function ajustarAlto(){
+  var h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+  document.documentElement.style.setProperty('--alto-real', Math.round(h)+'px');
+  var nav=document.querySelector('.nav-bar'), b=document.getElementById('toInst');
+  if(nav && b) b.style.bottom = (nav.offsetHeight + 10) + 'px';
+}
+ajustarAlto();
+window.addEventListener('resize', ajustarAlto);
+if(window.visualViewport) window.visualViewport.addEventListener('resize', ajustarAlto);
+window.addEventListener('orientationchange', function(){ setTimeout(ajustarAlto, 300); });
 G('toIOSOk').onclick=function(){ document.getElementById('toIOS').classList.remove('on'); lsSet('to_inst_x', String(Date.now())); };
 document.getElementById('toIOS').onclick=function(e){ if(e.target===this) this.classList.remove('on'); };
 // En iPhone (Safari) no hay evento automático: mostramos el cartel con instrucciones
