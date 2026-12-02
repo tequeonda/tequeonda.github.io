@@ -2869,7 +2869,7 @@ async function boot(){
     TO.cats=q[0].data; TO.prods=q[1].data; TO.sucs=q[2].data;
     q[3].data.forEach(function(a){ (TO.agotados[a.sucursal_id]=TO.agotados[a.sucursal_id]||{})[a.producto_id]=1; });
     if(q[4].data[0]) TO.cfg=q[4].data[0];
-    q[5].data.forEach(function(t){ if(t.clave==='modo_pago') TO.modo=t.valor; });
+    q[5].data.forEach(function(t){ if(t.clave==='modo_pago') TO.modo=t.valor; if(t.clave==='cintillo_color') TO.cintillo=t.valor; });
     TO.promos=q[6].data; TO.cliente=q[7].data;
     TO.prods.forEach(function(p){ TO.byName[p.nombre]=p.id; });
     await revisarAbiertas();
@@ -2941,6 +2941,7 @@ function armarMenu(){
   // Ticker con promos reales
   var tk = (TO.promos||[]).filter(function(p){return p.en_ticker;}).map(function(p){return p.titulo;});
   PROMOS = tk.length ? tk : ['Pedí y retirá en el local','Sumá TequePuntos en cada compra','Conductores: el 6º Mix Pa\' la Pista es gratis'];
+  pintarCintillo();
   buildTicker(); buildCats(); buildSubs(); renderProds(); updateBadge();
 }
 
@@ -2985,6 +2986,18 @@ buildExtras = function(p){
 // Favoritos se recuerdan en el celular
 var _toggleFavIdx = window.toggleFavIdx;
 if(_toggleFavIdx) window.toggleFavIdx = function(){ _toggleFavIdx.apply(this,arguments); lsSet('to_favs',JSON.stringify(favs)); };
+
+/* ---------- COLOR DEL CINTILLO (se cambia desde el panel) ---------- */
+function pintarCintillo(){
+  var c = TO.cintillo; if(!c || !/^#[0-9a-fA-F]{6}$/.test(c)) return;
+  var n=parseInt(c.slice(1),16), claro=((n>>16)*299+(n>>8&255)*587+(n&255)*114)/1000>150;
+  var w=document.querySelector('.ticker-wrap'); if(!w) return;
+  w.style.background=c; w.style.transition='background .4s';
+  var st=document.getElementById('toTickCss')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'toTickCss'}));
+  st.textContent='.tick-seg{color:'+(claro?'#111':'#fff')+'!important}.tick-sep{background:'+(claro?'rgba(0,0,0,.25)':'rgba(255,255,255,.4)')+'!important}'
+    +'@keyframes toFlash{0%,100%{filter:none}50%{filter:brightness(1.35) saturate(1.3)}}.ticker-wrap.nuevo{animation:toFlash .7s ease-in-out 4}';
+  if(lsGet('to_cint')!==c){ w.classList.remove('nuevo'); void w.offsetWidth; w.classList.add('nuevo'); lsSet('to_cint',c); }
+}
 
 /* ---------- PUNTOS, SELLOS Y BENEFICIOS ---------- */
 function armarBeneficios(){

@@ -270,8 +270,9 @@ function vCategorias(){
 /* ---------- PROMOS ---------- */
 const DIAS=['lun','mar','mie','jue','vie','sab','dom'];
 function vPromos(){
-  $('#view').innerHTML=`<div class="toolbar"><span class="muted" style="flex:1">Promos con días y horarios. Las marcadas "En ticker" aparecen en la barra de promos de la app.</span><button class="btn gold" id="np">+ Promo</button></div><div id="pl"></div>`;
+  $('#view').innerHTML=`<div class="toolbar"><span class="muted" style="flex:1">Promos con días y horarios. Las marcadas "En ticker" aparecen en la barra de promos de la app.</span><button class="btn gold" id="np">+ Promo</button></div><div id="cint"></div><div id="pl"></div>`;
   $('#np').onclick=()=>editPromo({activa:true,en_ticker:true,dias:DIAS.slice()});
+  cintillo();
   $('#pl').innerHTML=S.promos.map(p=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
     <div><span class="dot ${p.activa?'':'red'}"></span> <b>${esc(p.titulo)}</b> ${p.precio_promo?money(p.precio_promo):''}
     <div class="muted">${esc(p.descripcion||'')}</div>
@@ -298,6 +299,32 @@ function editPromo(p){
     const d=chk(p.id?await sb.from('promos').update(row).eq('id',p.id).select().single():await sb.from('promos').insert(row).select().single());
     S.promos=S.promos.filter(x=>x.id!==d.id).concat(d).sort((a,b)=>a.id-b.id);toast('Promo guardada');vPromos();
   };
+}
+
+/* ---------- COLOR DEL CINTILLO ---------- */
+const COLORES=[['#F7B500','Amarillo Teque'],['#00a82d','Verde'],['#d62828','Rojo'],['#111111','Negro'],['#ff6b00','Naranja'],['#1d4ed8','Azul'],['#7c3aed','Violeta'],['#e11d74','Fucsia']];
+function txtSobre(hex){const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return (r*299+g*587+b*114)/1000>150?'#111':'#fff'}
+function cintillo(){
+  const actual=(S.textos.find(t=>t.clave==='cintillo_color')||{}).valor||'#F7B500';
+  let elegido=actual;
+  const tk=S.promos.filter(p=>p.activa&&p.en_ticker).map(p=>p.titulo);
+  const muestra=(tk.length?tk:['Pedí y retirá en el local','Sumá TequePuntos en cada compra']).join('  ★  ');
+  $('#cint').innerHTML=`<div class="card"><h2 style="margin-top:0">Color del cintillo</h2>
+    <p class="muted">La barra de promos de la app. Cambiala cada tanto: cuando cambia, la app la hace destellar para que el cliente note la novedad.</p>
+    <div id="cPrev" style="border-radius:8px;padding:9px 12px;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:10px">★ ${esc(muestra)}</div>
+    <div class="chips" id="cSw">${COLORES.map(([c,n])=>`<button title="${n}" data-c="${c}" style="width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line);background:${c};cursor:pointer"></button>`).join('')}
+      <label class="chip" title="Otro color"><input type="color" id="cOtro" value="${actual}" style="width:34px;height:26px;padding:0;border:0"> Otro</label></div><br>
+    <button class="btn gold" id="cOk">Guardar color</button> <span class="muted" id="cMsg"></span></div>`;
+  const pinta=c=>{elegido=c;$('#cPrev').style.background=c;$('#cPrev').style.color=txtSobre(c);
+    $('#cSw').querySelectorAll('[data-c]').forEach(b=>b.style.boxShadow=b.dataset.c.toLowerCase()===c.toLowerCase()?'0 0 0 3px var(--ink)':'0 0 0 1px var(--line)');
+    $('#cMsg').textContent=c.toLowerCase()===actual.toLowerCase()?'Color actual':'Sin guardar'};
+  $('#cSw').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>pinta(b.dataset.c));
+  $('#cOtro').oninput=e=>pinta(e.target.value);
+  $('#cOk').onclick=async()=>{
+    const d=chk(await sb.from('textos_app').upsert({clave:'cintillo_color',valor:elegido}).select().single());
+    S.textos=S.textos.filter(t=>t.clave!=='cintillo_color').concat(d);toast('Cintillo actualizado: ya se ve en la app');cintillo();
+  };
+  pinta(actual);
 }
 
 /* ---------- SUCURSALES ---------- */
@@ -328,11 +355,11 @@ function vSucursales(){
 /* ---------- TEXTOS ---------- */
 function vTextos(){
   $('#view').innerHTML=`<p class="muted">Textos que muestra la app (avisos, ticker, mensajes). La clave es el nombre interno.</p>
-   <div class="card" id="tl">${S.textos.map(t=>`<div style="margin-bottom:12px"><b class="code" style="max-width:none">${esc(t.clave)}</b><textarea data-tx="${esc(t.clave)}">${esc(t.valor||'')}</textarea></div>`).join('')||'<p class="muted">Sin textos todavía.</p>'}</div>
+   <div class="card" id="tl">${S.textos.filter(t=>!['cintillo_color','modo_pago'].includes(t.clave)).map(t=>`<div style="margin-bottom:12px"><b class="code" style="max-width:none">${esc(t.clave)}</b><textarea data-tx="${esc(t.clave)}">${esc(t.valor||'')}</textarea></div>`).join('')||'<p class="muted">Sin textos todavía.</p>'}</div>
    <div class="card"><div class="grid2"><input id="t-k" placeholder="Nueva clave (ej: aviso_home)"><input id="t-v" placeholder="Texto"></div><br><button class="btn" id="t-add">Agregar texto</button></div>
    <button class="btn gold" id="t-save">Guardar todos</button>`;
   $('#t-add').onclick=async()=>{const k=$('#t-k').value.trim();if(!k)return;const d=chk(await sb.from('textos_app').upsert({clave:k,valor:$('#t-v').value}).select().single());S.textos=S.textos.filter(x=>x.clave!==k).concat(d);toast('Texto agregado');vTextos()};
-  $('#t-save').onclick=async()=>{const rows=[...document.querySelectorAll('[data-tx]')].map(t=>({clave:t.dataset.tx,valor:t.value}));if(!rows.length)return;chk(await sb.from('textos_app').upsert(rows));S.textos=rows;toast('Textos guardados')};
+  $('#t-save').onclick=async()=>{const rows=[...document.querySelectorAll('[data-tx]')].map(t=>({clave:t.dataset.tx,valor:t.value}));if(!rows.length)return;chk(await sb.from('textos_app').upsert(rows));S.textos=S.textos.filter(t=>!rows.some(r=>r.clave===t.clave)).concat(rows);toast('Textos guardados')};
 }
 
 /* ---------- PEDIDOS HOY ---------- */
