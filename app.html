@@ -2815,6 +2815,33 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 #prodList .pcard-img-badge{top:8px;left:8px;font-size:8.5px}
 #prodList .heart-btn{transform:scale(.85)}
 #toSellos{margin:4px 0 14px!important}
+/* 4. Carrito destacado cuando tiene productos */
+.cart-ico.to-lleno{background:#F7B500!important;border-color:#F7B500!important}
+.cart-ico.to-lleno svg{stroke:#111!important}
+.cart-ico.to-lleno .cart-badge{background:#111!important;color:#F7B500!important}
+#nav-carrito.to-lleno{color:#F7B500!important}
+#nav-carrito.to-lleno svg{stroke:#F7B500!important}
+@keyframes toPop{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+.to-pop{animation:toPop .45s ease}
+/* 5. Sucursal elegida en amarillo */
+.to-suc button.on{background:#F7B500;border-color:#F7B500;color:#111;box-shadow:0 0 0 3px rgba(247,181,0,.25)}
+.to-suc button.on small{color:rgba(0,0,0,.7)!important}
+.to-suc button.on .ab{color:#0a6b1f!important;font-weight:800}
+.to-suc button.on .cerr{color:#8b0000!important;font-weight:800}
+.to-suc .aca{display:none;font:900 11px Barlow,sans-serif;background:#111;color:#F7B500;border-radius:6px;padding:2px 6px;margin-top:4px;width:max-content}
+.to-suc button.on .aca{display:block}
+/* 3. Celebración de puntos */
+.to-fiesta{position:absolute;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);overflow:hidden}
+.to-fiesta.on{display:flex}
+.to-fiesta .card{position:relative;z-index:2;background:linear-gradient(160deg,#2a1c00,#111 70%);border:2px solid #F7B500;border-radius:24px;padding:26px 22px;width:86%;text-align:center;color:#fff;font-family:Barlow,sans-serif;animation:toZoom .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes toZoom{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.to-fiesta .t1{font-size:18px;font-weight:900}
+.to-fiesta .num{font-size:78px;font-weight:900;color:#F7B500;line-height:1;margin:8px 0 0;text-shadow:0 0 30px rgba(247,181,0,.6)}
+.to-fiesta .t2{font-size:16px;font-weight:800;color:#F7B500;letter-spacing:1px;text-transform:uppercase}
+.to-fiesta .t3{font-size:14px;color:rgba(255,255,255,.75);margin:14px 0 6px;font-weight:600}
+.to-fiesta .sello{display:inline-block;background:#F7B500;color:#111;border-radius:10px;padding:6px 10px;font-weight:900;font-size:14px;margin-top:6px}
+.to-fiesta .estrella{position:absolute;top:-40px;z-index:1;animation:toCae linear forwards;pointer-events:none}
+@keyframes toCae{to{transform:translateY(110vh) rotate(540deg)}}
 .nav-bar{height:auto;min-height:60px;padding-bottom:env(safe-area-inset-bottom,0px)}
 .nav-bar .nav-btn{min-height:60px}
 /* Cartel de instalación */
@@ -2866,6 +2893,14 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 
 <div id="toLoading" class="to-loading">🧀<div>Cargando el menú…</div></div>
 
+<div id="toFiesta" class="to-fiesta"><div class="card">
+  <div class="t1">🎉 ¡Gracias por tu compra!</div>
+  <div class="num" id="fNum">+0</div>
+  <div class="t2">TequePuntos ganados</div>
+  <div class="t3" id="fTot"></div>
+  <div id="fSello"></div>
+  <button class="to-btn" style="margin-top:16px" id="fOk">¡Genial!</button>
+</div></div>
 <div id="toInst" class="to-inst">
   <img src="/favicon-192.png" alt="">
   <div style="flex:1;min-width:0"><b>Instalá Teque Onda</b><small>Pedí más rápido y recibí avisos de tu pedido</small></div>
@@ -2936,7 +2971,7 @@ async function miId(){
   }
   return u.id;
 }
-var ph=document.querySelector('.phone'); if(ph){ ['toLoading','toReg','toInst','toIOS','toAndroid'].forEach(function(i){ ph.appendChild(document.getElementById(i)); }); }
+var ph=document.querySelector('.phone'); if(ph){ ['toLoading','toReg','toInst','toIOS','toAndroid','toFiesta'].forEach(function(i){ ph.appendChild(document.getElementById(i)); }); }
 async function boot(){
   try{
     var uid = await miId();
@@ -2971,6 +3006,7 @@ async function boot(){
     document.getElementById('toLoading').style.display='none';
     registrarSW();
     volverDePago();
+    celebrarPendiente();
   }catch(e){
     console.error(e);
     document.getElementById('toLoading').innerHTML='😕<div>No pudimos cargar el menú.<br><span style="font-size:14px;color:#aaa">Revisá tu conexión y tocá para reintentar.</span></div>';
@@ -3133,7 +3169,7 @@ function pintarSellos(){
   if(!(TO.cliente && (TO.cliente.es_conductor || TO.sellos>0))) return;
   var n=TO.cfg.sellos_para_premio, h='<div class="to-sellos" id="toSellos" onclick="pickCat(\'combo\')"><div style="display:flex;justify-content:space-between;font-weight:900"><span>🚗 Tarjeta Pa\' la Pista</span><span style="color:#F7B500">'+Math.min(TO.sellos,n)+'/'+n+'</span></div><div class="row">';
   for(var i=0;i<n;i++) h+='<div class="s'+(i<TO.sellos?' on':'')+'">'+(i<TO.sellos?'🔥':(i===n-1?'🎁':''))+'</div>';
-  h+='</div><div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:8px">'+(TO.sellos>=n?'¡Tu próximo Mix Pa\' la Pista es gratis! Elegilo en el carrito.':'Cada Mix Pa\' la Pista suma un sello. El '+n+'º es gratis.')+'</div></div>';
+  h+='</div><div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:8px">'+(TO.sellos>=n?'¡Tu próximo Mix Pa\' la Pista es gratis! Elegilo en el carrito.':'Solo el Mix Pa\' la Pista suma sellos (1 por compra). El '+n+'º es gratis.')+'</div></div>';
   var pl=G('prodList'); if(pl) pl.insertAdjacentHTML('afterend',h);
 }
 
@@ -3143,7 +3179,7 @@ getModeAlertHTML = function(){
   var h='<div class="cart-sec-title">¿Dónde retirás?</div><div class="to-suc">';
   TO.sucs.forEach(function(s){
     var ab=TO.abiertas[s.id];
-    h+='<button class="'+(s.id===TO.suc?'on':'')+'" onclick="TO.elegirSuc(\''+s.id+'\')"><b>'+esc(s.nombre)+'</b><small>'+esc(s.direccion)+'</small><br><small class="'+(ab?'ab':'cerr')+'">'+(ab?'● Abierto':(s.pausada?'● Pausado':'● Cerrado'))+'</small></button>';
+    h+='<button class="'+(s.id===TO.suc?'on':'')+'" onclick="TO.elegirSuc(\''+s.id+'\')"><b>'+esc(s.nombre)+'</b><small>'+esc(s.direccion)+'</small><br><small class="'+(ab?'ab':'cerr')+'">'+(ab?'● Abierto':(s.pausada?'● Pausado':'● Cerrado'))+'</small><span class="aca">✓ RETIRÁS ACÁ</span></button>';
   });
   return h+'</div>';
 };
@@ -3289,7 +3325,8 @@ function avisar(p){
   var msg={pagado:'¡Pago confirmado! Tu pedido ya llegó al local 🎉',cancelado:'Tu pedido se canceló porque no se completó el pago',aceptado:'¡El local aceptó tu pedido! Ya lo están preparando 🔥',listo:'¡Tu pedido está listo para retirar! ✅',rechazado:'El local no pudo tomar tu pedido',retirado:'¡Gracias! Sumaste TequePuntos'}[p.estado];
   if(msg){ showToast(msg,0); if(navigator.vibrate) navigator.vibrate([200,100,200]);
     try{ if(document.hidden && window.Notification && Notification.permission==='granted') new Notification('Teque Onda',{body:msg}); }catch(e){} }
-  if(p.estado==='retirado'||p.estado==='rechazado'||p.estado==='cancelado') refrescarCliente();
+  if(p.estado==='retirado') celebrar(p.id);
+  if(p.estado==='rechazado'||p.estado==='cancelado') refrescarCliente();
   pintarBanner(['retirado','rechazado','cancelado'].indexOf(p.estado)<0?p:null);
   if(G('s-seguimiento').classList.contains('active')) pintarSeguimiento(p);
 }
@@ -3469,6 +3506,51 @@ document.getElementById('toIOS').onclick=function(e){ if(e.target===this) this.c
 // En iPhone (Safari) no hay evento automático: mostramos el cartel con instrucciones
 if((esIOS || desdeQR) && !instalada) programarCartel();
 
+/* ---------- CARRITO DESTACADO ---------- */
+var _updateBadge = updateBadge, _cantPrev = 0;
+updateBadge = function(){
+  _updateBadge();
+  var t=0; cart.forEach(function(c){ t+=c.qty; });
+  var ci=document.querySelector('.hero-header .cart-ico'), nc=G('nav-carrito');
+  [ci,nc].forEach(function(el){ if(!el) return; el.classList.toggle('to-lleno', t>0); });
+  if(t>_cantPrev){ [ci,nc].forEach(function(el){ if(!el) return; el.classList.remove('to-pop'); void el.offsetWidth; el.classList.add('to-pop'); }); }
+  _cantPrev=t;
+};
+
+/* ---------- CELEBRACIÓN DE PUNTOS ---------- */
+async function celebrar(pedidoId){
+  if(!pedidoId || lsGet('to_fiesta_'+pedidoId)) return;
+  lsSet('to_fiesta_'+pedidoId,'1');
+  var mv=await sb.from('movimientos_puntos').select('puntos').eq('pedido_id',pedidoId);
+  var ganados=(mv.data||[]).filter(function(m){return m.puntos>0;}).reduce(function(a,m){return a+m.puntos;},0);
+  var se=await sb.from('sellos').select('id',{count:'exact',head:true}).eq('pedido_id',pedidoId);
+  await refrescarCliente();
+  if(!ganados && !se.count) return;
+  G('fNum').textContent='+'+ganados.toLocaleString('es-AR');
+  G('fTot').textContent='Ahora tenés '+pts.toLocaleString('es-AR')+' TequePuntos';
+  G('fSello').innerHTML=se.count?'<div class="sello">🚗 +1 sello · Tarjeta Pa\' la Pista '+Math.min(TO.sellos,TO.cfg.sellos_para_premio)+'/'+TO.cfg.sellos_para_premio+'</div>':'';
+  var f=document.getElementById('toFiesta'); f.querySelectorAll('.estrella').forEach(function(e){e.remove();});
+  var simb=['⭐','🌟','✨','⭐','🧀'];
+  for(var i=0;i<45;i++){ var e=document.createElement('span'); e.className='estrella'; e.textContent=simb[i%simb.length];
+    e.style.left=(Math.random()*100)+'%'; e.style.fontSize=(16+Math.random()*22)+'px';
+    e.style.animationDuration=(2.2+Math.random()*2.5)+'s'; e.style.animationDelay=(Math.random()*1.8)+'s'; f.appendChild(e); }
+  f.classList.add('on'); if(navigator.vibrate) navigator.vibrate([80,60,80,60,200]);
+  var n=G('fNum'), fin=ganados, t0=null;
+  function anim(ts){ if(!t0) t0=ts; var k=Math.min(1,(ts-t0)/1200); n.textContent='+'+Math.round(fin*k).toLocaleString('es-AR'); if(k<1) requestAnimationFrame(anim); }
+  requestAnimationFrame(anim);
+}
+TO.celebrar=celebrar;
+G('fOk').onclick=function(){ document.getElementById('toFiesta').classList.remove('on'); goInicio(); };
+// Al abrir la app: celebrar la última compra entregada que todavía no vio
+async function celebrarPendiente(){
+  try{
+    var uid=await miId();
+    var r=await sb.from('pedidos').select('id,retirado_en').eq('cliente_id',uid).eq('estado','retirado').order('retirado_en',{ascending:false}).limit(1);
+    var p=r.data&&r.data[0]; if(!p) return;
+    if(Date.now()-new Date(p.retirado_en).getTime() < 3*24*3600*1000) celebrar(p.id);
+  }catch(e){}
+}
+
 /* ---------- PANTALLAS DEL PROTOTIPO QUE TODAVÍA NO ESTÁN ACTIVAS ---------- */
 var _goTo = goTo;
 goTo = function(s){
@@ -3477,7 +3559,7 @@ goTo = function(s){
   if(s==='perfil') updateProfScreen();
 };
 // Al volver a la app, actualizar estado
-document.addEventListener('visibilitychange',function(){ if(!document.hidden && TO.sucs.length){ buscarPedidoActivo(); refrescarCliente(); } });
+document.addEventListener('visibilitychange',function(){ if(!document.hidden && TO.sucs.length){ buscarPedidoActivo(); refrescarCliente(); celebrarPendiente(); } });
 
 boot();
 })();

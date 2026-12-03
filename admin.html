@@ -120,13 +120,13 @@ async function load(){
 }
 
 const TABS=()=>me.rol==='admin'
-  ?[['productos','Productos'],['destacados','⭐ Destacados'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
+  ?[['productos','Productos'],['destacados','⭐ Destacados'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['clientes','👥 Clientes'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
   :[['productos','Agotados'],['sucursales','Sucursal'],['pedidos','Pedidos de hoy']];
 
 function render(){
   $('#tabs').innerHTML=TABS().map(([k,l])=>`<button class="${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
-  ({productos:vProductos,destacados:vDestacados,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
+  ({productos:vProductos,destacados:vDestacados,clientes:vClientes,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
 }
 
 /* ---------- PRODUCTOS ---------- */
@@ -252,6 +252,34 @@ function nuevoProducto(){
     const d=chk(await sb.from('productos').insert(row).select().single());
     S.prods.push(d);$('#nuevoBox').innerHTML='';toast('Producto creado');lista();
   };
+}
+
+/* ---------- CLIENTES Y PUNTOS ---------- */
+let filtroCli='';
+async function vClientes(){
+  $('#view').innerHTML='<p class="muted">Cargando clientes…</p>';
+  const [c,se,pe]=await Promise.all([
+    sb.from('clientes').select('*').order('puntos_historicos',{ascending:false}),
+    sb.from('sellos').select('cliente_id,canjeado'),
+    sb.from('pedidos').select('cliente_id,estado,total,creado').in('estado',['retirado'])
+  ]);
+  const cl=chk(c), sellos=chk(se)||[], peds=chk(pe)||[];
+  const info=id=>{const p=peds.filter(x=>x.cliente_id===id);return {n:p.length,gasto:p.reduce((a,x)=>a+Number(x.total),0),ult:p.map(x=>x.creado).sort().pop(),sel:sellos.filter(x=>x.cliente_id===id&&!x.canjeado).length}};
+  const pinta=()=>{
+    const q=filtroCli.toLowerCase();
+    const L=cl.filter(x=>!q||(x.nombre||'').toLowerCase().includes(q)||(x.telefono||'').includes(q));
+    $('#cl').innerHTML=L.map(x=>{const i=info(x.id);return `<tr>
+      <td><b>${esc(x.nombre)}</b>${x.es_conductor?` <span class="chip" style="font-size:11px">🚗 ${esc(x.app_conductor||'conductor')}</span>`:''}<div class="muted">${esc(x.telefono||'')}</div></td>
+      <td style="text-align:right"><b style="font-family:'Bebas Neue';font-size:24px">${x.puntos}</b><div class="muted">${x.puntos_historicos} históricos</div></td>
+      <td style="text-align:center">${i.sel}/6</td>
+      <td style="text-align:right">${i.n}<div class="muted">${money(i.gasto)}</div></td>
+      <td class="muted">${i.ult?new Date(i.ult).toLocaleDateString('es-AR'):'—'}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">Sin clientes.</td></tr>';
+  };
+  $('#view').innerHTML=`<div class="toolbar"><input id="cq" placeholder="Buscar por nombre o teléfono" value="${esc(filtroCli)}"><span class="muted">${cl.length} clientes · ${cl.reduce((a,x)=>a+x.puntos,0).toLocaleString('es-AR')} puntos en circulación</span></div>
+   <div class="card" style="overflow-x:auto"><table><tr><th>Cliente</th><th style="text-align:right">Puntos</th><th style="text-align:center">Sellos</th><th style="text-align:right">Compras</th><th>Última</th></tr><tbody id="cl"></tbody></table></div>
+   <p class="muted">Los puntos se suman cuando el local marca el pedido como <b>Entregado</b> (1 punto cada $100). Los sellos solo los da el Mix Pa' la Pista.</p>`;
+  $('#cq').oninput=e=>{filtroCli=e.target.value;pinta()};
+  pinta();
 }
 
 /* ---------- DESTACADOS (orden y portada) ---------- */

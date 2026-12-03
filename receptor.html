@@ -121,8 +121,15 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
   <h3>Retiro del pedido</h3>
   <video id="vid" playsinline muted></video>
   <p style="font-size:14px;color:var(--muted)" id="scanMsg">Apuntá al QR que muestra el cliente en la app.</p>
-  <input id="codigoMan" placeholder="O escribí el código del pedido" autocapitalize="characters"><br><br>
-  <div class="acts"><button class="b sm" id="sNo">Cerrar</button><button class="b dark" id="sOk">Buscar</button></div>
+  <input id="codigoMan" placeholder="O escribí el código que muestra el cliente" autocapitalize="characters"><br><br>
+  <div class="acts"><button class="b sm" id="sNo">Cerrar</button><button class="b dark" id="sOk">Validar</button></div>
+  <div id="telBox" style="margin-top:12px;display:none">
+    <button class="b sm" id="sinQR" style="width:100%">📵 El cliente no tiene el celular</button>
+    <div id="telVal" style="display:none;margin-top:10px">
+      <p style="font-size:14px;margin:0 0 6px">Pedile los <b>últimos 4 números de su teléfono</b>:</p>
+      <div class="acts"><input id="tel4" inputmode="numeric" maxlength="4" placeholder="0000"><button class="b dark" id="telOk">Validar</button></div>
+    </div>
+  </div>
 </div></div>
 
 <!-- Confirmar retiro -->
@@ -325,7 +332,7 @@ function pintar(){
   document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>estado(+b.dataset.l,'listo'));
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rechId=+b.dataset.r;show('#ovRech')});
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>ticket(peds.get(+b.dataset.t)));
-  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>confirmarRetiro(peds.get(+b.dataset.e)));
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>abrirScan(peds.get(+b.dataset.e)));
   document.title=(g.N.length?`(${g.N.length}) `:'')+'Teque Onda · Receptor';
   alarma(); tick();
 }
@@ -368,17 +375,21 @@ function ticket(p){
 
 /* ---------- QR / RETIRO ---------- */
 let stream=null,scanLoop=null;
-$('#bScan').onclick=abrirScan;
-async function abrirScan(){
-  show('#ovScan');$('#codigoMan').value='';$('#scanMsg').textContent='Apuntá al QR que muestra el cliente en la app.';
-  if(!('BarcodeDetector' in window)){$('#vid').style.display='none';$('#scanMsg').textContent='Esta tablet no lee QR con la cámara: escribí el código del pedido.';return}
+let esperado=null;
+$('#bScan').onclick=()=>abrirScan(null);
+async function abrirScan(p){
+  esperado=p||null;
+  show('#ovScan');$('#codigoMan').value='';$('#tel4').value='';$('#telVal').style.display='none';
+  $('#telBox').style.display=esperado&&esperado.clientes&&esperado.clientes.telefono?'block':'none';
+  $('#scanMsg').innerHTML=esperado?`Para entregar <b>#${esc(esperado.codigo)}</b>${esperado.clientes?' a <b>'+esc(esperado.clientes.nombre)+'</b>':''}, escaneá el QR que muestra el cliente en su app.`:'Apuntá al QR que muestra el cliente en la app.';
+  if(!('BarcodeDetector' in window)){$('#vid').style.display='none';$('#scanMsg').innerHTML+=' <br><b>Esta tablet no lee QR con la cámara:</b> escribí el código que muestra el cliente.';return}
   try{
     $('#vid').style.display='block';
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
     $('#vid').srcObject=stream;await $('#vid').play();
     const det=new BarcodeDetector({formats:['qr_code']});
     scanLoop=setInterval(async()=>{try{const r=await det.detect($('#vid'));if(r[0]){cerrarScan();buscar(r[0].rawValue)}}catch(e){}},400);
-  }catch(e){$('#vid').style.display='none';$('#scanMsg').textContent='No se pudo abrir la cámara: escribí el código del pedido.'}
+  }catch(e){$('#vid').style.display='none';$('#scanMsg').innerHTML+=' <br><b>No se pudo abrir la cámara:</b> escribí el código que muestra el cliente.'}
 }
 function cerrarScan(){clearInterval(scanLoop);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;show('#ovScan',false)}
 $('#sNo').onclick=cerrarScan;
@@ -388,19 +399,27 @@ async function buscar(raw){
   let cod=String(raw).trim(); try{const u=new URL(cod);cod=u.searchParams.get('p')||u.pathname.split('/').pop()}catch(e){}
   cod=cod.replace(/^#/,'').toUpperCase();
   const {data}=await sb.from('pedidos').select(SEL).eq('sucursal_id',suc).eq('codigo',cod).maybeSingle();
-  if(!data){toast('No hay un pedido '+cod+' en este local',true);return}
-  confirmarRetiro(data);
+  if(!data){toast('No hay un pedido '+cod+' en este local',true);if(esperado)abrirScan(esperado);return}
+  if(esperado&&data.id!==esperado.id){toast('Ese QR es del pedido #'+data.codigo+', no del #'+esperado.codigo,true);abrirScan(esperado);return}
+  confirmarRetiro(data,'QR / código del cliente');
 }
-function confirmarRetiro(p){
+function confirmarRetiro(p,como){
   retId=p.id;
   const ok=p.estado==='listo';
   $('#retInfo').innerHTML=`<p class="cod">#${esc(p.codigo||p.id)}</p><p>${esc(p.clientes?p.clientes.nombre:'')}</p>
    <p>${(p.pedido_items||[]).map(i=>i.cantidad+'× '+esc(prods[i.producto_id]||i.producto_id)).join('<br>')}</p>
-   ${ok?'<p>Al confirmar se le suman los puntos y, si corresponde, el sello del Mix Pa\' la Pista.</p>':`<p style="color:var(--red);font-weight:700">Este pedido está "${esc(p.estado)}": solo se puede entregar cuando está Listo.</p>`}`;
+   ${como?`<p style="color:var(--green);font-weight:700">✓ Cliente validado (${esc(como)})</p>`:''}${ok?'<p>Al confirmar se le suman los puntos y, si corresponde, el sello del Mix Pa\' la Pista.</p>':`<p style="color:var(--red);font-weight:700">Este pedido está "${esc(p.estado)}": solo se puede entregar cuando está Listo.</p>`}`;
   $('#retOk').disabled=!ok;$('#retOk').style.opacity=ok?1:.4;
   show('#ovRet');
 }
 $('#retNo').onclick=()=>show('#ovRet',false);
+$('#sinQR').onclick=()=>{$('#telVal').style.display='block';$('#tel4').focus()};
+$('#telOk').onclick=()=>{
+  if(!esperado)return; const t=String(esperado.clientes&&esperado.clientes.telefono||'').replace(/\D/g,'');
+  if($('#tel4').value.replace(/\D/g,'')===t.slice(-4)&&t.length>=4){cerrarScan();confirmarRetiro(esperado,'últimos 4 del teléfono')}
+  else toast('Los números no coinciden con el teléfono del cliente',true);
+};
+$('#tel4').addEventListener('keydown',e=>{if(e.key==='Enter')$('#telOk').click()});
 $('#retOk').onclick=async()=>{show('#ovRet',false);await estado(retId,'retirado')};
 
 /* ---------- HISTORIAL ---------- */
