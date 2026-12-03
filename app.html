@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#111111">
+<script>try{if(localStorage.getItem("to_tema")==="claro")document.documentElement.classList.add("claro")}catch(e){}</script>
 <link rel="manifest" href="/manifest-app.json">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -983,15 +984,15 @@ body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;m
                 </div>
               </div>
             </div>
-            <div class="prof-item">
+            <div class="prof-item" onclick="TO.cambiarTema()" style="cursor:pointer">
               <div class="prof-item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 19.07l1.41-1.41M4.93 4.93l1.41 1.41M19.07 19.07l-1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></div>
               <div class="prof-item-body">
                 <div class="prof-item-label">Modo oscuro</div>
-                <div class="prof-item-sub">Siempre activo</div>
+                <div class="prof-item-sub" id="temaSub">Activado · tocá para pasar a claro</div>
               </div>
               <div class="prof-item-right">
-                <div style="width:42px;height:24px;border-radius:12px;background:#F7B500;position:relative;flex:none">
-                  <div style="position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#111"></div>
+                <div id="temaTog" class="to-tog" style="width:42px;height:24px;border-radius:12px;background:#F7B500;position:relative;flex:none">
+                  <div class="to-tog-th" style="position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#111"></div>
                 </div>
               </div>
             </div>
@@ -3586,5 +3587,103 @@ boot();
 })();
 </script>
 
+<script>
+/* ── Modo claro (opcional, se elige en Perfil) ───────────────────────── */
+(function(){
+  var EXCL=/hero|fiesta|toLoading|splash|to-aviso|\.cart-ico|#nav-carrito|to-lleno|badge/i;
+  var TOK=/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\bwhite\b/g;
+  function parse(c){
+    if(c==='white') return [255,255,255,1];
+    if(c[0]==='#'){var h=c.slice(1);if(h.length===3||h.length===4)h=h.split('').map(function(x){return x+x}).join('');
+      return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16),h.length===8?parseInt(h.substr(6,2),16)/255:1];}
+    var n=c.replace(/rgba?\(|\)/g,'').split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+    return [n[0],n[1],n[2],n.length>3?n[3]:1];
+  }
+  function hsl(r,g,b){r/=255;g/=255;b/=255;var mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,h=0,s=0,d=mx-mn;
+    if(d){s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;}return [h,s,l];}
+  function css(h,s,l,a){return 'hsla('+Math.round(h)+','+Math.round(s*100)+'%,'+Math.round(l*100)+'%,'+(+a.toFixed(3))+')';}
+  function map(c,prop){
+    var v=parse(c);if(v.some(isNaN))return c;
+    var r=v[0],g=v[1],b=v[2],a=v[3],H=hsl(r,g,b),lum=(.299*r+.587*g+.114*b)/255;
+    var txt=/^(color|fill|stroke|caret-color|-webkit-text-fill-color|text-decoration-color)$/.test(prop);
+    var bord=/^(border|outline)/.test(prop);
+    if(r>=235&&g>=235&&b>=235){ // blanco
+      if(a<1) return 'rgba(0,0,0,'+(+(txt?Math.min(.85,a*1.2+.12):Math.min(.6,a*1.1)).toFixed(3))+')';
+      return txt?'#1a1a1a':c;
+    }
+    if(r<12&&g<12&&b<12) return c; // negro (sombras, velos, texto sobre amarillo)
+    if(lum<.3){ // oscuros
+      if(txt) return c;
+      if(H[1]>.25) return css(H[0],Math.min(1,H[1]),.92,a); // tinte cálido -> crema
+      if(bord) return css(0,0,.84,a);
+      var L=H[2]<.085?.955:H[2]<.17?1:.9;
+      return css(H[0],H[1]*.3,L,a);
+    }
+    if(txt&&H[1]>.35&&H[2]>.35) return css(H[0],H[1],Math.min(H[2],.33),a); // amarillos/verdes/rojos legibles
+    return c;
+  }
+  function mapVal(val,prop){return val.replace(TOK,function(t){return map(t,prop)});}
+  var hoja=null;
+  function generar(){
+    var out=[];
+    function walk(rules,wrap){
+      for(var i=0;i<rules.length;i++){var R=rules[i];
+        if(R.media){var sub=[];walk(R.cssRules,sub);if(sub.length)wrap.push('@media '+R.media.mediaText+'{'+sub.join('')+'}');continue;}
+        if(!R.selectorText||!R.style||EXCL.test(R.selectorText))continue;
+        var decl='';
+        for(var j=0;j<R.style.length;j++){var p=R.style[j],v=R.style.getPropertyValue(p);
+          if(!v||!TOK.test(v)){TOK.lastIndex=0;continue;}TOK.lastIndex=0;
+          var m=mapVal(v,p);if(m!==v)decl+=p+':'+m+(R.style.getPropertyPriority(p)?' !important':'')+';';}
+        if(!decl)continue;
+        var sel=R.selectorText.split(',').map(function(x){x=x.trim();
+          if(/^:root/.test(x))return null;
+          try{var els=document.querySelectorAll(x.replace(/::?(before|after|placeholder|hover|active|focus)\b.*$/,'')||'*');for(var q=0;q<els.length;q++)if(els[q].closest('.hero,#toFiesta,#toLoading'))return null;}catch(e){}
+          if(/^html/.test(x))return x.replace(/^html/,'html.claro');
+          return 'html.claro '+x;}).filter(Boolean).join(',');
+        if(sel)wrap.push(sel+'{'+decl+'}');
+      }
+    }
+    for(var k=0;k<document.styleSheets.length;k++){var sh=document.styleSheets[k];if(sh.ownerNode&&sh.ownerNode.id==='toTemaCSS')continue;try{walk(sh.cssRules,out);}catch(e){}}
+    out.push('html.claro body{background:#f3f2ee}html.claro .to-tog{background:#d5d3cc!important}html.claro .to-tog-th{background:#fff!important;left:3px!important;right:auto!important;box-shadow:0 1px 3px rgba(0,0,0,.3)}');
+    out.push('html.claro .pcard,html.claro .cart-item,html.claro .prof-list{box-shadow:0 1px 4px rgba(0,0,0,.08)}');
+    if(!hoja){hoja=document.createElement('style');hoja.id='toTemaCSS';document.head.appendChild(hoja);}
+    hoja.textContent=out.join('\n');
+  }
+  // estilos escritos dentro del HTML generado
+  function dentroExcl(el){for(var e=el;e&&e!==document.body;e=e.parentElement){if(e.id==='toFiesta'||e.id==='toLoading'||/\b(hero|to-aviso)/.test(e.className||''))return true;}return false;}
+  function pintar(el){
+    if(!el.getAttribute)return;var st=el.getAttribute('style');if(!st)return;
+    if(!claro()){if(el.__toOut!=null&&st===el.__toOut)el.setAttribute('style',el.__toOrig);el.__toOut=el.__toOrig=null;return;}
+    if(st===el.__toOut||dentroExcl(el))return;
+    var m=st.replace(/([a-z-]+)\s*:\s*([^;]+)/gi,function(all,p,v){return p+':'+mapVal(v,p.toLowerCase());});
+    el.__toOrig=st;el.__toOut=m;if(m!==st)el.setAttribute('style',m);
+  }
+  function pintarTodo(root){var l=(root||document).querySelectorAll('[style]');for(var i=0;i<l.length;i++)pintar(l[i]);}
+  function claro(){return document.documentElement.classList.contains('claro');}
+  var obs=new MutationObserver(function(ms){if(!claro())return;ms.forEach(function(m){
+    if(m.type==='attributes')pintar(m.target);
+    else m.addedNodes.forEach(function(n){if(n.nodeType===1){pintar(n);pintarTodo(n);}});});});
+  function etiquetas(){
+    var c=claro(),s=document.getElementById('temaSub'),lbl=s&&s.previousElementSibling;
+    if(lbl)lbl.textContent=c?'Modo claro':'Modo oscuro';
+    if(s)s.textContent=c?'Activado · tocá para volver a oscuro':'Activado · tocá para pasar a claro';
+    var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=c?'#f3f2ee':'#111111';
+  }
+  function aplicar(c){
+    document.documentElement.classList.toggle('claro',c);
+    try{localStorage.setItem('to_tema',c?'claro':'oscuro')}catch(e){}
+    if(c){generar();pintarTodo();}else{location.reload();return;}
+    etiquetas();
+  }
+  function iniciar(){
+    obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style']});
+    if(claro()){generar();pintarTodo();}
+    etiquetas();
+  }
+  window.TO=window.TO||{};
+  TO.cambiarTema=function(){aplicar(!claro());if(window.showToast)try{showToast(claro()?'Modo claro activado':'Modo oscuro activado',1)}catch(e){}};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+})();
+</script>
 </body>
 </html>
