@@ -3169,7 +3169,7 @@ function pintarSellos(){
   if(!(TO.cliente && (TO.cliente.es_conductor || TO.sellos>0))) return;
   var n=TO.cfg.sellos_para_premio, h='<div class="to-sellos" id="toSellos" onclick="pickCat(\'combo\')"><div style="display:flex;justify-content:space-between;font-weight:900"><span>🚗 Tarjeta Pa\' la Pista</span><span style="color:#F7B500">'+Math.min(TO.sellos,n)+'/'+n+'</span></div><div class="row">';
   for(var i=0;i<n;i++) h+='<div class="s'+(i<TO.sellos?' on':'')+'">'+(i<TO.sellos?'🔥':(i===n-1?'🎁':''))+'</div>';
-  h+='</div><div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:8px">'+(TO.sellos>=n?'¡Tu próximo Mix Pa\' la Pista es gratis! Elegilo en el carrito.':'Solo el Mix Pa\' la Pista suma sellos (1 por compra). El '+n+'º es gratis.')+'</div></div>';
+  h+='</div><div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:8px">'+(TO.sellos>=n?'¡Tu próximo Mix Pa\' la Pista es gratis! Elegilo en el carrito.':'Exclusivo conductores: cada compra con un combo 🚗 suma 1 sello. Juntá '+n+' y tu próximo Mix Pa\' la Pista es gratis.')+'</div></div>';
   var pl=G('prodList'); if(pl) pl.insertAdjacentHTML('afterend',h);
 }
 
