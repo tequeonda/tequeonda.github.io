@@ -2889,6 +2889,23 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 .track-retiro-sub{font-size:13px;color:rgba(255,255,255,.55);line-height:1.45;font-weight:600}
 .track-retiro-address{display:flex;align-items:center;gap:10px;text-align:left;background:#111;border-radius:14px;padding:12px;margin-top:14px}
 .track-retiro-steps{background:#161616;border-radius:18px;padding:16px;font-family:Barlow,sans-serif}
+
+/* v2: sucursal elegida y pago bien visibles */
+.phone .to-suc button.on{background:#F7B500!important;border:2px solid #fff!important;color:#111!important;box-shadow:0 0 0 3px rgba(247,181,0,.35)}
+.phone .to-suc button.on b{color:#111!important;font-size:16px}
+.phone .to-suc button.on small{color:#111!important;font-weight:700}
+.phone .to-suc button.on .ab{color:#0a5c1a!important;font-weight:900}
+.phone .to-suc button.on .cerr{color:#8b0000!important;font-weight:900}
+.phone .to-suc button.on .aca{display:block;background:#111;color:#F7B500;font-size:12px;padding:4px 8px}
+.phone .to-suc button:not(.on){opacity:.75}
+.to-aviso{border-radius:16px;padding:14px 16px;margin:-4px 0 16px;display:flex;gap:12px;align-items:center;font-family:Barlow,sans-serif}
+.to-aviso .ic{font-size:30px;line-height:1;flex:none}
+.to-aviso .t1{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.5px}
+.to-aviso .t2{font-size:20px;font-weight:900;line-height:1.15;margin-top:2px}
+.to-aviso .t3{font-size:14px;font-weight:700;margin-top:3px}
+.to-aviso.suc{background:#F7B500;color:#111}
+.to-aviso.pago{background:#fff;color:#111;margin-top:0}
+.to-aviso.pago.mp{background:#00b1ea;color:#fff}
 </style>
 
 <div id="toLoading" class="to-loading">🧀<div>Cargando el menú…</div></div>
@@ -3181,7 +3198,10 @@ getModeAlertHTML = function(){
     var ab=TO.abiertas[s.id];
     h+='<button class="'+(s.id===TO.suc?'on':'')+'" onclick="TO.elegirSuc(\''+s.id+'\')"><b>'+esc(s.nombre)+'</b><small>'+esc(s.direccion)+'</small><br><small class="'+(ab?'ab':'cerr')+'">'+(ab?'● Abierto':(s.pausada?'● Pausado':'● Cerrado'))+'</small><span class="aca">✓ RETIRÁS ACÁ</span></button>';
   });
-  return h+'</div>';
+  h+='</div>';
+  var sel=TO.sucs.filter(function(s){return s.id===TO.suc;})[0];
+  if(sel) h+='<div class="to-aviso suc"><span class="ic">📍</span><div><div class="t1">Tu pedido se prepara en</div><div class="t2">'+esc(sel.nombre)+'</div><div class="t3">'+esc(sel.direccion)+' · Retirás ahí</div></div></div>';
+  return h;
 };
 TO.elegirSuc = function(id){
   TO.suc=id; lsSet('to_suc',id);
@@ -3191,7 +3211,8 @@ TO.elegirSuc = function(id){
 };
 buildPagoHTML = function(){
   var txt = TO.modo==='en_local' ? 'Pagás al retirar en el local: efectivo, tarjeta o MercadoPago.' : 'Pagás con MercadoPago al confirmar.';
-  return '<div style="margin-bottom:14px"><div class="cart-sec-title">Pago</div><div class="pago-extra" style="font-size:13px;font-weight:700;color:#fff">💳 '+txt+'</div></div>';
+  var local = TO.modo==='en_local';
+  return '<div class="cart-sec-title">Pago</div><div class="to-aviso pago'+(local?'':' mp')+'"><span class="ic">'+(local?'💵':'💳')+'</span><div><div class="t1">Forma de pago</div><div class="t2">'+(local?'Pagás al retirar':'Pagás ahora con MercadoPago')+'</div><div class="t3">'+(local?'En el local: efectivo, tarjeta o MercadoPago':'Te llevamos a MercadoPago al confirmar')+'</div></div></div>';
 };
 var _buildResumenHTML = buildResumenHTML;
 buildResumenHTML = function(c){
