@@ -45,6 +45,7 @@
         .sucursal-card .sucursales-info{flex-direction:column;align-items:flex-start;gap:12px;margin-bottom:20px}
         .sucursal-card .map-wrapper{width:100%;margin:0 0 20px}
         .sucursal-card .map-wrapper iframe{height:250px}
+        .sucursal-card h3 a{color:inherit;text-decoration:none}.sucursal-card h3 a:hover{color:#b8860b}
         .sucursal-btns{margin-top:auto;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
         .btn-outline-dark{border:2px solid #111;color:#111;background:transparent}
         .btn-outline-dark:hover{background:#111;color:#fff}
@@ -52,11 +53,11 @@
 
     <script type="application/ld+json">
     [
-      {"@context":"https://schema.org","@type":"Restaurant","name":"Teque Onda Bonpland","servesCuisine":"Venezolana","telephone":"+54 11 7666-2770","url":"https://tequeonda.com.ar/",
+      {"@context":"https://schema.org","@type":"Restaurant","name":"Teque Onda Bonpland","servesCuisine":"Venezolana","telephone":"+54 11 7666-2770","url":"https://tequeonda.com.ar/bonpland",
        "address":{"@type":"PostalAddress","streetAddress":"Bonpland 1708","addressLocality":"Palermo, Ciudad Autónoma de Buenos Aires","addressCountry":"AR"},
        "openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday"],"opens":"11:00","closes":"23:00"},{"@type":"OpeningHoursSpecification","dayOfWeek":["Thursday","Friday","Saturday"],"opens":"11:00","closes":"23:50"}]},
-      {"@context":"https://schema.org","@type":"Restaurant","name":"Teque Onda Humberto Primo","servesCuisine":"Venezolana","telephone":"+54 11 2797-3000","url":"https://tequeonda.com.ar/",
-       "address":{"@type":"PostalAddress","streetAddress":"Humberto Primo 1750","addressLocality":"Ciudad Autónoma de Buenos Aires","addressCountry":"AR"},
+      {"@context":"https://schema.org","@type":"Restaurant","name":"Teque Onda Humberto Primo","servesCuisine":"Venezolana","telephone":"+54 11 2797-3000","url":"https://tequeonda.com.ar/humberto-primo",
+       "address":{"@type":"PostalAddress","streetAddress":"Humberto Primo 1750","addressLocality":"Constitución, Ciudad Autónoma de Buenos Aires","addressCountry":"AR"},
        "openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"opens":"18:00","closes":"23:59"}]}
     ]
     </script>
@@ -311,7 +312,7 @@
         <div class="sucursales-grid">
             <!-- Bonpland -->
             <article class="sucursal-card">
-                <h3>Teque Onda Bonpland</h3>
+                <h3><a href="/bonpland">Teque Onda Bonpland</a></h3>
                 <div class="sucursales-info">
                     <div class="sucursales-info-item">
                         <span class="icon-badge"><i class="fas fa-map-marker-alt"></i></span>
@@ -336,6 +337,7 @@
                     </iframe>
                 </div>
                 <div class="sucursal-btns">
+                    <a href="/bonpland" class="btn btn-outline-dark">🏠 Ver el local</a>
                     <a href="https://www.google.com/maps/place/Teque+Onda+Bonpland/@-34.5832112,-58.4372087,16z/data=!4m6!3m5!1s0x95bcb5ff03eab05b:0x6986657a1e0e5b72!8m2!3d-34.583116!4d-58.4372576!16s%2Fg%2F11sszl5wkl?entry=ttu&g_ep=EgoyMDI2MDMwMi4wIKXMDSoASAFQAw%3D%3D" class="btn btn-gold" target="_blank" rel="noopener">📍 Cómo llegar</a>
                     <a href="https://menu.fu.do/tequeonda" class="btn btn-outline-dark" target="_blank" rel="noopener">🛵 Pedir Online</a>
                 </div>
@@ -343,11 +345,11 @@
 
             <!-- Humberto Primo -->
             <article class="sucursal-card">
-                <h3>Teque Onda Humberto Primo <span class="sucursal-badge">¡Nuevo!</span></h3>
+                <h3><a href="/humberto-primo">Teque Onda Humberto Primo</a> <span class="sucursal-badge">¡Nuevo!</span></h3>
                 <div class="sucursales-info">
                     <div class="sucursales-info-item">
                         <span class="icon-badge"><i class="fas fa-map-marker-alt"></i></span>
-                        <span>Humberto Primo 1750, CABA</span>
+                        <span>Humberto Primo 1750, Constitución, CABA</span>
                     </div>
                     <div class="sucursales-info-item">
                         <span class="icon-badge"><i class="fas fa-clock"></i></span>
@@ -372,6 +374,7 @@
                     </iframe>
                 </div>
                 <div class="sucursal-btns">
+                    <a href="/humberto-primo" class="btn btn-outline-dark">🏠 Ver el local</a>
                     <a href="https://www.google.com/maps/search/?api=1&amp;query=Humberto+Primo+1750+CABA" class="btn btn-gold" target="_blank" rel="noopener">📍 Cómo llegar</a>
                     <a href="https://ganapan.com.ar/cartatienda/TequeOnda" class="btn btn-outline-dark" target="_blank" rel="noopener">🛒 Pedir para retirar</a>
                 </div>
