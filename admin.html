@@ -120,13 +120,13 @@ async function load(){
 }
 
 const TABS=()=>me.rol==='admin'
-  ?[['productos','Productos'],['destacados','⭐ Destacados'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['clientes','👥 Clientes'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
+  ?[['productos','Productos'],['destacados','⭐ Destacados'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['clientes','👥 Clientes'],['canjes','🎁 Puntos y canjes'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
   :[['productos','Agotados'],['sucursales','Sucursal'],['pedidos','Pedidos de hoy']];
 
 function render(){
   $('#tabs').innerHTML=TABS().map(([k,l])=>`<button class="${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
-  ({productos:vProductos,destacados:vDestacados,clientes:vClientes,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
+  ({productos:vProductos,destacados:vDestacados,clientes:vClientes,canjes:vCanjes,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
 }
 
 /* ---------- PRODUCTOS ---------- */
@@ -256,6 +256,30 @@ function nuevoProducto(){
 
 /* ---------- CLIENTES Y PUNTOS ---------- */
 let filtroCli='';
+async function vCanjes(){
+  $('#view').innerHTML='<p class="muted">Cargando…</p>';
+  const [c,f]=await Promise.all([sb.from('canjes').select('*').order('orden'),sb.from('config_fidelizacion').select('*').order('id').limit(1)]);
+  const can=chk(c)||[], cfg=(chk(f)||[])[0]||{};
+  const desc={off15:'Descuenta 15% del total del pedido',salsa:'El local agrega una salsa sin cargo',teq4:'El local agrega 4 tequeños sin cargo'};
+  $('#view').innerHTML=`<div class="card"><h2 style="margin-top:0">Cómo se ganan</h2>
+    <div class="grid2"><label class="muted">Pesos de compra por cada punto<input id="f-pp" type="number" min="1" value="${cfg.pesos_por_punto??100}"></label>
+    <label class="muted">Sellos para el Mix Pa' la Pista gratis<input id="f-sp" type="number" min="1" value="${cfg.sellos_para_premio??6}"></label></div>
+    <p class="muted" id="f-ej"></p><button class="btn gold" id="f-ok">Guardar</button></div>
+    <div class="card"><h2 style="margin-top:0">Canjes en el carrito</h2><p class="muted">Lo que cuesta cada canje en TequePuntos. Si lo desactivás, deja de aparecer en la app.</p>
+    ${can.map(x=>`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid #eee">
+      <div style="flex:1;min-width:180px"><input data-n="${esc(x.id)}" value="${esc(x.nombre)}"><div class="muted">${desc[x.id]||''}</div></div>
+      <label class="muted" style="width:120px">Puntos<input data-p="${esc(x.id)}" type="number" min="0" value="${x.puntos}"></label>
+      <label class="chip"><input type="checkbox" data-a="${esc(x.id)}" ${x.activo?'checked':''}> Activo</label></div>`).join('')}
+    <br><button class="btn gold" id="c-ok">Guardar canjes</button></div>`;
+  const ej=()=>{const pp=Number($('#f-pp').value)||100;$('#f-ej').textContent=`Ejemplo: una compra de $13.000 suma ${Math.floor(13000/pp)} puntos.`};ej();$('#f-pp').oninput=ej;
+  $('#f-ok').onclick=async()=>{const pp=Number($('#f-pp').value),sp=Number($('#f-sp').value);
+    if(!(pp>=1&&sp>=1)){toast('Revisá los números',true);return}
+    chk(await sb.from('config_fidelizacion').update({pesos_por_punto:pp,sellos_para_premio:sp}).eq('id',cfg.id).select());toast('Guardado');};
+  $('#c-ok').onclick=async()=>{
+    for(const x of can){const row={nombre:document.querySelector(`[data-n="${x.id}"]`).value.trim()||x.nombre,puntos:Math.max(0,Math.round(Number(document.querySelector(`[data-p="${x.id}"]`).value)||0)),activo:document.querySelector(`[data-a="${x.id}"]`).checked};
+      chk(await sb.from('canjes').update(row).eq('id',x.id).select());}
+    toast('Canjes guardados');vCanjes();};
+}
 async function vClientes(){
   $('#view').innerHTML='<p class="muted">Cargando clientes…</p>';
   const [c,se,pe]=await Promise.all([

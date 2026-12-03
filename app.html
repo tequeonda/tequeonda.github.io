@@ -2891,6 +2891,24 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 .track-retiro-address{display:flex;align-items:center;gap:10px;text-align:left;background:#111;border-radius:14px;padding:12px;margin-top:14px}
 .track-retiro-steps{background:#161616;border-radius:18px;padding:16px;font-family:Barlow,sans-serif}
 
+
+/* v3: canjes y textos del carrito más legibles */
+.ben-item.insuf{opacity:1!important}
+.ben-item.insuf .ben-name{color:rgba(255,255,255,.6)}
+.ben-item.insuf .ben-ico{opacity:.55}
+.ben-name{font-size:15px!important}
+.ben-cost{font-size:13px!important;color:#F7B500!important}
+.ben-nopt{font-size:13px!important;color:#ff9b8f!important;font-weight:800!important}
+.cart-sec-title{font-size:13px!important;color:rgba(255,255,255,.7)!important}
+.cart-sec-pts{font-size:13px!important;color:#F7B500!important}
+.ben-chk{border-color:rgba(255,255,255,.35)!important}
+.res-lbl{font-size:15px!important;color:rgba(255,255,255,.75)!important}
+html.claro .ben-item.insuf .ben-name{color:rgba(0,0,0,.55)}
+html.claro .ben-nopt{color:#c62828!important}
+html.claro .ben-cost,html.claro .cart-sec-pts{color:#8a6300!important}
+html.claro .cart-sec-title{color:rgba(0,0,0,.65)!important}
+html.claro .res-lbl{color:rgba(0,0,0,.7)!important}
+html.claro .ben-chk{border-color:rgba(0,0,0,.3)!important}
 /* v2: sucursal elegida y pago bien visibles */
 .phone .to-suc button.on{background:#F7B500!important;border:2px solid #fff!important;color:#111!important;box-shadow:0 0 0 3px rgba(247,181,0,.35)}
 .phone .to-suc button.on b{color:#111!important;font-size:16px}
@@ -3002,7 +3020,8 @@ async function boot(){
       sb.from('textos_app').select('*'),
       sb.from('promos').select('*').eq('activa',true),
       sb.from('clientes').select('*').eq('id',uid).maybeSingle(),
-      sb.from('bebidas_combo').select('*').eq('activo',true).order('orden')
+      sb.from('bebidas_combo').select('*').eq('activo',true).order('orden'),
+      sb.from('canjes').select('*').eq('activo',true).order('orden')
     ]);
     q.forEach(function(x){ if(x.error) throw x.error; });
     TO.cats=q[0].data; TO.prods=q[1].data; TO.sucs=q[2].data;
@@ -3010,6 +3029,7 @@ async function boot(){
     if(q[4].data[0]) TO.cfg=q[4].data[0];
     q[5].data.forEach(function(t){ if(t.clave==='modo_pago') TO.modo=t.valor; if(t.clave==='cintillo_color') TO.cintillo=t.valor; if(t.clave==='vapid_publica') TO.vapid=t.valor; });
     TO.promos=q[6].data; TO.cliente=q[7].data;
+    TO.canjes=q[9].data||null;
     TO.recargos={}; (q[8].data||[]).forEach(function(b){ TO.recargos[b.nombre]=Number(b.recargo)||0; });
     if(q[8].data && q[8].data.length) BEBIDAS = q[8].data.map(function(b){ return b.nombre; });
     TO.prods.forEach(function(p){ TO.byName[p.nombre]=p.id; });
@@ -3175,11 +3195,10 @@ function pintarCintillo(){
 
 /* ---------- PUNTOS, SELLOS Y BENEFICIOS ---------- */
 function armarBeneficios(){
-  BENS = [
-    {id:'off15', ico:'&#x1F3F7;', name:'15% OFF', cost:250, tipo:'pct'},
-    {id:'salsa', ico:'&#x1F336;', name:'Salsa gratis', cost:80, tipo:'salsa'},
-    {id:'teq4',  ico:'&#x1F9C0;', name:'4 Tequeños gratis', cost:300, tipo:'teq4'}
-  ];
+  var ICO={off15:'&#x1F3F7;',salsa:'&#x1F336;',teq4:'&#x1F9C0;'}, TIPO={off15:'pct',salsa:'salsa',teq4:'teq4'};
+  BENS = (TO.canjes||[{id:'off15',nombre:'15% OFF',puntos:250},{id:'salsa',nombre:'Salsa gratis',puntos:80},{id:'teq4',nombre:'4 Tequeños gratis',puntos:300}])
+    .filter(function(c){return TIPO[c.id];})
+    .map(function(c){return {id:c.id, ico:ICO[c.id], name:c.nombre, cost:Number(c.puntos)||0, tipo:TIPO[c.id]};});
   if(TO.sellos >= TO.cfg.sellos_para_premio) BENS.unshift({id:'pista_gratis', ico:'&#x1F697;', name:'Mix Pa\' la Pista gratis', cost:0, tipo:'pista'});
 }
 function pintarSellos(){
