@@ -260,24 +260,38 @@ async function vCanjes(){
   $('#view').innerHTML='<p class="muted">Cargando…</p>';
   const [c,f]=await Promise.all([sb.from('canjes').select('*').order('orden'),sb.from('config_fidelizacion').select('*').order('id').limit(1)]);
   const can=chk(c)||[], cfg=(chk(f)||[])[0]||{};
-  const desc={off15:'Descuenta 15% del total del pedido',salsa:'El local agrega una salsa sin cargo',teq4:'El local agrega 4 tequeños sin cargo'};
+  const pr=id=>S.prods.find(x=>x.id===id);
+  const opts=sel=>'<option value="">Elegí el producto que se regala</option>'+S.prods.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(x=>`<option value="${esc(x.id)}" ${x.id===sel?'selected':''}>${esc(x.nombre)} · ${money(x.precio)}</option>`).join('');
+  const valPunto=x=>{const p=pr(x.producto_id);return p&&x.puntos?'1 punto ≈ '+money(Math.round(p.precio/x.puntos))+' · devuelve '+(100*p.precio/x.puntos/(cfg.pesos_por_punto||100)).toFixed(1)+'% de lo gastado':''};
   $('#view').innerHTML=`<div class="card"><h2 style="margin-top:0">Cómo se ganan</h2>
     <div class="grid2"><label class="muted">Pesos de compra por cada punto<input id="f-pp" type="number" min="1" value="${cfg.pesos_por_punto??100}"></label>
     <label class="muted">Sellos para el Mix Pa' la Pista gratis<input id="f-sp" type="number" min="1" value="${cfg.sellos_para_premio??6}"></label></div>
     <p class="muted" id="f-ej"></p><button class="btn gold" id="f-ok">Guardar</button></div>
-    <div class="card"><h2 style="margin-top:0">Canjes en el carrito</h2><p class="muted">Lo que cuesta cada canje en TequePuntos. Si lo desactivás, deja de aparecer en la app.</p>
-    ${can.map(x=>`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid #eee">
-      <div style="flex:1;min-width:180px"><input data-n="${esc(x.id)}" value="${esc(x.nombre)}"><div class="muted">${desc[x.id]||''}</div></div>
-      <label class="muted" style="width:120px">Puntos<input data-p="${esc(x.id)}" type="number" min="0" value="${x.puntos}"></label>
-      <label class="chip"><input type="checkbox" data-a="${esc(x.id)}" ${x.activo?'checked':''}> Activo</label></div>`).join('')}
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Canjes: producto gratis</h2><button class="btn sm" id="c-new">+ Nuevo canje</button></div>
+    <p class="muted">El cliente elige el canje en el carrito y el producto se agrega a su pedido sin cargo. Guía: 1 punto ≈ $6 (devuelve ~6%).</p>
+    <div id="c-list">${can.map(x=>fila(x)).join('')}</div>
     <br><button class="btn gold" id="c-ok">Guardar canjes</button></div>`;
+  function fila(x){return `<div class="c-row" data-id="${esc(x.id)}" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:12px 0;border-top:1px solid #eee">
+      <label class="muted" style="flex:1;min-width:170px">Nombre en la app<input class="c-n" value="${esc(x.nombre||'')}"></label>
+      <label class="muted" style="flex:1;min-width:200px">Producto<select class="c-p">${opts(x.producto_id)}</select></label>
+      <label class="muted" style="width:110px">Puntos<input class="c-pt" type="number" min="1" value="${x.puntos||''}"></label>
+      <label class="chip"><input type="checkbox" class="c-a" ${x.activo!==false?'checked':''}> Activo</label>
+      <button class="btn sm c-del" title="Quitar">🗑</button>
+      <div class="muted" style="width:100%">${valPunto(x)}</div></div>`}
   const ej=()=>{const pp=Number($('#f-pp').value)||100;$('#f-ej').textContent=`Ejemplo: una compra de $13.000 suma ${Math.floor(13000/pp)} puntos.`};ej();$('#f-pp').oninput=ej;
   $('#f-ok').onclick=async()=>{const pp=Number($('#f-pp').value),sp=Number($('#f-sp').value);
     if(!(pp>=1&&sp>=1)){toast('Revisá los números',true);return}
     chk(await sb.from('config_fidelizacion').update({pesos_por_punto:pp,sellos_para_premio:sp}).eq('id',cfg.id).select());toast('Guardado');};
+  const borrados=[];
+  const bindDel=()=>document.querySelectorAll('.c-del').forEach(b=>b.onclick=()=>{const r=b.closest('.c-row');if(!confirm('¿Quitar este canje? Deja de aparecer en la app.'))return;if(!r.dataset.id.startsWith('nuevo'))borrados.push(r.dataset.id);r.remove();});
+  bindDel();
+  $('#c-new').onclick=()=>{$('#c-list').insertAdjacentHTML('beforeend',fila({id:'nuevo'+Date.now(),nombre:'',puntos:'',activo:true}));bindDel();};
   $('#c-ok').onclick=async()=>{
-    for(const x of can){const row={nombre:document.querySelector(`[data-n="${x.id}"]`).value.trim()||x.nombre,puntos:Math.max(0,Math.round(Number(document.querySelector(`[data-p="${x.id}"]`).value)||0)),activo:document.querySelector(`[data-a="${x.id}"]`).checked};
-      chk(await sb.from('canjes').update(row).eq('id',x.id).select());}
+    const rows=[...document.querySelectorAll('.c-row')].map((r,i)=>({id:r.dataset.id.startsWith('nuevo')?'c'+Date.now().toString(36)+i:r.dataset.id,
+      nombre:r.querySelector('.c-n').value.trim(),producto_id:r.querySelector('.c-p').value||null,puntos:Math.round(Number(r.querySelector('.c-pt').value)||0),activo:r.querySelector('.c-a').checked,orden:i+1}));
+    const mal=rows.find(x=>!x.nombre||!x.producto_id||x.puntos<1); if(mal){toast('Cada canje necesita nombre, producto y puntos',true);return}
+    if(borrados.length) chk(await sb.from('canjes').delete().in('id',borrados).select());
+    if(rows.length) chk(await sb.from('canjes').upsert(rows).select());
     toast('Canjes guardados');vCanjes();};
 }
 async function vClientes(){
