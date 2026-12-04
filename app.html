@@ -885,7 +885,7 @@ body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;m
             <div class="prof-stat-lbl">TequePuntos</div>
           </div>
           <div class="prof-stat">
-            <div class="prof-stat-num" id="profOrders">12</div>
+            <div class="prof-stat-num" id="profOrders">0</div>
             <div class="prof-stat-lbl">Pedidos</div>
           </div>
           <div class="prof-stat">
@@ -943,7 +943,7 @@ body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;m
               <div class="prof-item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.9 6.3 6.9.7-5.1 4.6 1.4 6.8L12 17.8 5.9 20.4l1.4-6.8L2.2 9l6.9-.7z"/></svg></div>
               <div class="prof-item-body">
                 <div class="prof-item-label">TequePuntos</div>
-                <div class="prof-item-sub">420 puntos disponibles</div>
+                <div class="prof-item-sub" id="profPtsSub">0 puntos disponibles</div>
               </div>
               <div class="prof-item-right">
                 <div class="prof-item-badge">Nivel Plata</div>
@@ -954,7 +954,7 @@ body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;m
               <div class="prof-item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/></svg></div>
               <div class="prof-item-body">
                 <div class="prof-item-label">Historial de pedidos</div>
-                <div class="prof-item-sub">12 pedidos realizados</div>
+                <div class="prof-item-sub" id="profPedSub">Todavía no hiciste pedidos</div>
               </div>
               <div class="prof-item-right"><div class="prof-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></div></div>
             </div>
@@ -2378,6 +2378,10 @@ function updateProfScreen() {
   var favCount = Object.values(favs).filter(Boolean).length;
   G('profFavs').textContent = favCount;
   G('profFavSub').textContent = favCount + ' producto' + (favCount !== 1 ? 's' : '') + ' guardado' + (favCount !== 1 ? 's' : '');
+  var nP = (window.TO && TO.nPedidos) || 0;
+  G('profOrders').textContent = nP;
+  var ps=G('profPedSub'); if(ps) ps.textContent = nP ? nP+' pedido'+(nP!==1?'s':'')+' retirado'+(nP!==1?'s':'') : 'Todavía no hiciste pedidos';
+  var pt=G('profPtsSub'); if(pt) pt.textContent = pts+' puntos disponibles';
 }
 
 var PROF_LABELS = {nombre:'nombre', telefono:'telefono', direccion:'direccion'};
@@ -2540,10 +2544,13 @@ function renderFavs() {
     el.appendChild(wrap);
     return;
   }
-  var favItems = [];
+  var favItems = [], visto = {};
   CATS.forEach(function(k){
     MENU[k].items.forEach(function(p){
-      if(favs[p.n]) favItems.push({p:p, cat:k});
+      var key = p.id || p.n;
+      if(!favs[p.n]) return;
+      if(visto[key]){ if(visto[key].cat==='fav' && k!=='fav') visto[key].cat=k; return; }
+      visto[key] = {p:p, cat:k}; favItems.push(visto[key]);
     });
   });
   window._favItems = favItems;
@@ -2553,7 +2560,8 @@ function renderFavs() {
     var pi = gpi(p.n);
     h += '<div class="pcard">';
     h += '<div class="pcard-img-wrap" onclick="openFavItem('+i+')">';
-    if(pi){ h += '<img src="data:image/jpeg;base64,'+pi+'" style="width:100%;height:100%;object-fit:cover" alt="">'; }
+    if(p.foto){ h += '<img src="'+p.foto+'" loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="">'; }
+    else if(pi){ h += '<img src="data:image/jpeg;base64,'+pi+'" style="width:100%;height:100%;object-fit:cover" alt="">'; }
     else { h += '<span class="pcard-img-emoji">'+(CAT_EMOJIS[cat]||'&#x1F37D;')+'</span>'; }
     if(p.b){ h += '<div class="pcard-badge">'+p.b+'</div>'; }
     h += '<button class="heart-btn on" onclick="event.stopPropagation();removeFavIdx('+i+')">';
@@ -2580,6 +2588,7 @@ function openFavItem(i) {
 
 function removeFav(name) {
   favs[name] = false;
+  try{ localStorage.setItem('to_favs',JSON.stringify(favs)); }catch(e){}
   renderFavs();
   updateProfScreen();
   var items = getItems();
@@ -3021,7 +3030,8 @@ async function boot(){
       sb.from('promos').select('*').eq('activa',true),
       sb.from('clientes').select('*').eq('id',uid).maybeSingle(),
       sb.from('bebidas_combo').select('*').eq('activo',true).order('orden'),
-      sb.from('canjes').select('*').eq('activo',true).order('orden')
+      sb.from('canjes').select('*').eq('activo',true).order('orden'),
+      sb.from('pedidos').select('id',{count:'exact',head:true}).eq('cliente_id',uid).eq('estado','retirado')
     ]);
     q.forEach(function(x){ if(x.error) throw x.error; });
     TO.cats=q[0].data; TO.prods=q[1].data; TO.sucs=q[2].data;
@@ -3029,7 +3039,7 @@ async function boot(){
     if(q[4].data[0]) TO.cfg=q[4].data[0];
     q[5].data.forEach(function(t){ if(t.clave==='modo_pago') TO.modo=t.valor; if(t.clave==='cintillo_color') TO.cintillo=t.valor; if(t.clave==='vapid_publica') TO.vapid=t.valor; });
     TO.promos=q[6].data; TO.cliente=q[7].data;
-    TO.canjes=q[9].data||null;
+    TO.canjes=q[9].data||null; TO.nPedidos=q[10].count||0;
     TO.recargos={}; (q[8].data||[]).forEach(function(b){ TO.recargos[b.nombre]=Number(b.recargo)||0; });
     if(q[8].data && q[8].data.length) BEBIDAS = q[8].data.map(function(b){ return b.nombre; });
     TO.prods.forEach(function(p){ TO.byName[p.nombre]=p.id; });
