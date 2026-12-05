@@ -843,9 +843,7 @@ body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;m
         </div>
       </div>
 
-      <button onclick="simulateNext()" style="width:100%;padding:14px;border-radius:14px;background:#1c1c1c;color:#F7B500;font-weight:800;font-size:13px;border:1px solid rgba(247,181,0,.2);cursor:pointer;font-family:'Barlow',sans-serif">
-        Simular siguiente estado →
-      </button>
+
     </div>
   </div>
 
@@ -2890,6 +2888,26 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 
 
 
+
+/* v7: tarjeta de sellos y etiqueta de conductores */
+.to-cond{display:inline-block;background:#1e88ff;color:#fff;border-radius:6px;padding:1px 7px;font-weight:900}
+.pcard-img-badge:has(.to-cond),.pcard-badge:has(.to-cond){background:#1e88ff!important;color:#fff!important;padding:0!important;box-shadow:0 2px 8px rgba(30,136,255,.5)}
+.pcard-img-badge .to-cond,.pcard-badge .to-cond{padding:4px 9px}
+.to-sellos{margin:14px 16px 0!important;padding:16px!important;border-radius:18px!important;background:linear-gradient(135deg,#0b3d91,#1e88ff)!important;border:0!important;color:#fff;cursor:pointer;box-shadow:0 6px 20px rgba(30,136,255,.35)}
+.to-sellos .ts-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.to-sellos .ts-t{font-size:17px;font-weight:900}
+.to-sellos .ts-s{font-size:13px;font-weight:600;opacity:.85;margin-top:2px}
+.to-sellos .ts-n{font-size:34px;font-weight:900;line-height:1}.to-sellos .ts-n small{font-size:16px;opacity:.8}
+.to-sellos .row{display:flex;gap:6px;margin-top:12px}
+.to-sellos .s{flex:1;height:38px;border-radius:10px;background:rgba(255,255,255,.18)!important;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:rgba(255,255,255,.7)}
+.to-sellos .s.on{background:#F7B500!important;color:#111}
+.to-sellos .s.last:not(.on){background:rgba(247,181,0,.35)!important}
+.to-sellos .ts-msg{font-size:14px;font-weight:700;margin-top:12px;line-height:1.4}
+.to-sellos .ts-msg .to-cond{background:#fff;color:#1e88ff;font-size:13px}
+.to-sellos .ts-cta{margin-top:10px;font-size:14px;font-weight:900;color:#FFD84D}
+/* v6: banner de pedido en curso más visible */
+.to-banner{font-size:15px!important;padding:16px!important;background:#F7B500!important;color:#111!important;border:0!important;font-weight:900!important}
+
 /* v5: sin niveles, ruleta ni beneficios de ejemplo */
 #toBenCard .ben-item:last-child{border-bottom:1.5px solid rgba(255,255,255,.06)!important;margin-bottom:0}
 #ptRingMsg{font-size:15px!important;color:rgba(255,255,255,.75)!important;font-weight:700!important}
@@ -3151,6 +3169,10 @@ async function pintarActividad(){
   }catch(e){ el.innerHTML='<div class="to-act-vacio">No se pudo cargar la actividad.</div>'; }
 }
 TO._pa=pintarActividad;
+TO.abrirPedido = async function(id){
+  var r=await sb.from('pedidos').select('*').eq('id',id).maybeSingle();
+  if(r.data){ var h=G('toHist'); if(h) h.classList.remove('on'); seguirPedido(r.data); }
+};
 TO.verHistorial = async function(){
   var ov=G('toHist');
   if(!ov){ ov=document.createElement('div'); ov.id='toHist'; ov.className='to-hist';
@@ -3170,7 +3192,8 @@ TO.verHistorial = async function(){
     var ESt={pendiente_pago:['Esperando pago','cur'],pagado:['Recibido','cur'],aceptado:['En preparación','cur'],listo:['Listo para retirar','cur'],retirado:['Retirado','ok'],rechazado:['Cancelado','no'],cancelado:['Cancelado','no']};
     var sucN={}; (TO.sucs||[]).forEach(function(s){ sucN[s.id]=s.nombre; });
     body.innerHTML='<div class="to-act">'+ps.map(function(p){ var e=ESt[p.estado]||[p.estado,''];
-      return '<div class="to-act-row"><div class="to-act-ico">🧾</div><div style="flex:1;min-width:0"><div class="to-act-t">Pedido #'+esc(p.codigo||p.id)+' · '+fmtP(Number(p.total)||0)+'</div><div class="to-act-s">'+esc((sucN[p.sucursal_id]||p.sucursal_id||'')+' · '+haceCuanto(fechaDe(p)))+'</div><span class="to-hist-est '+e[1]+'">'+esc(e[0])+'</span></div>'+(ptsP[p.id]?'<div class="to-act-n">+'+ptsP[p.id]+'</div>':'')+'</div>';
+      var activo=['pendiente_pago','pagado','aceptado','listo'].indexOf(p.estado)>=0;
+      return '<div class="to-act-row"'+(activo?' style="cursor:pointer" onclick="TO.abrirPedido('+p.id+')"':'')+'><div class="to-act-ico">'+(p.estado==='listo'?'📱':'🧾')+'</div><div style="flex:1;min-width:0"><div class="to-act-t">Pedido #'+esc(p.codigo||p.id)+' · '+fmtP(Number(p.total)||0)+'</div><div class="to-act-s">'+esc((sucN[p.sucursal_id]||p.sucursal_id||'')+' · '+haceCuanto(fechaDe(p)))+'</div><span class="to-hist-est '+e[1]+'">'+esc(e[0])+(p.estado==='listo'?' · tocá para ver el QR':(activo?' · ver':''))+'</span></div>'+(ptsP[p.id]?'<div class="to-act-n">+'+ptsP[p.id]+'</div>':'')+'</div>';
     }).join('')+'</div>';
   }catch(e){ body.innerHTML='<div class="to-act"><div class="to-act-vacio">No se pudo cargar el historial.</div></div>'; }
 };
@@ -3185,7 +3208,7 @@ function armarMenu(){
     var items = TO.prods.filter(function(p){ return p.categoria_id===c.id && !ago[p.id]; }).map(function(p){
       var m = (p.opciones&&p.opciones.modal)||'simple';
       var it = {id:p.id, n:p.nombre, d:p.descripcion||'', p:Number(p.precio), m:m, foto:p.foto_url||null, od:(p.orden_destacado==null?100:p.orden_destacado), t:SIN_ESPERA[k]?'Sin espera':'15-25 min',
-        b: p.solo_conductores||p.id==='MIXPLP' ? '🚗 Conductores' : (p.destacado?'Popular':null)};
+        b: p.solo_conductores||p.id==='MIXPLP' ? '<span class="to-cond">🚗 '+(TO.cliente&&TO.cliente.es_conductor?'Suma sello':'Conductores')+'</span>' : (p.destacado?'Popular':null)};
       if(p.destacado) MENU.fav.items.push(Object.assign({},it,{_cat:k}));
       return it;
     });
@@ -3305,11 +3328,17 @@ function armarBeneficios(){
 function pintarSellos(){
   var old=document.getElementById('toSellos'); if(old) old.remove();
   if(!(TO.cliente && (TO.cliente.es_conductor || TO.sellos>0))) return;
-  var n=TO.cfg.sellos_para_premio, h='<div class="to-sellos" id="toSellos" onclick="pickCat(\'combo\')"><div style="display:flex;justify-content:space-between;font-weight:900"><span>🚗 Tarjeta Pa\' la Pista</span><span style="color:#F7B500">'+Math.min(TO.sellos,n)+'/'+n+'</span></div><div class="row">';
-  for(var i=0;i<n;i++) h+='<div class="s'+(i<TO.sellos?' on':'')+'">'+(i<TO.sellos?'🔥':(i===n-1?'🎁':''))+'</div>';
-  h+='</div><div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:8px">'+(TO.sellos>=n?'¡Tu próximo Mix Pa\' la Pista es gratis! Elegilo en el carrito.':'Exclusivo conductores: cada compra con un combo 🚗 suma 1 sello. Juntá '+n+' y tu próximo Mix Pa\' la Pista es gratis.')+'</div></div>';
-  var pl=G('prodList'); if(pl) pl.insertAdjacentHTML('afterend',h);
+  var n=TO.cfg.sellos_para_premio, k=Math.min(TO.sellos,n), lleno=TO.sellos>=n;
+  var h='<div class="to-sellos" id="toSellos" onclick="TO.verPista()">'
+    +'<div class="ts-top"><div><div class="ts-t">🚗 Tarjeta de sellos Pa\' la Pista</div><div class="ts-s">Exclusiva para conductores de apps</div></div><div class="ts-n">'+k+'<small>/'+n+'</small></div></div><div class="row">';
+  for(var i=0;i<n;i++) h+='<div class="s'+(i<k?' on':'')+(i===n-1?' last':'')+'">'+(i<k?'🔥':(i===n-1?'🎁':(i+1)))+'</div>';
+  h+='</div><div class="ts-msg">'+(lleno?'🎉 ¡Completaste la tarjeta! Tu próximo Mix Pa\' la Pista es GRATIS: elegilo en el carrito.'
+      :'Comprá un combo con la etiqueta <span class="to-cond">🚗 Suma sello</span> y sumás 1 sello por compra. '+(n-k===1?'¡Te falta 1 para el gratis!':'Te faltan '+(n-k)+' para tu Mix Pa\' la Pista gratis.'))+'</div>'
+    +'<div class="ts-cta">Ver combos que suman sello →</div></div>';
+  var cw=document.querySelector('.cats-wrap'); if(cw) cw.insertAdjacentHTML('beforebegin',h);
 }
+TO._ps=pintarSellos;
+TO.verPista=function(){ pickCat('combo'); var pl=G('prodList'); if(pl) setTimeout(function(){ var c=[].slice.call(document.querySelectorAll('.to-cond')).filter(function(x){return x.closest('#prodList');})[0]; (c?c.closest('.pcard')||c:pl).scrollIntoView({behavior:'smooth',block:'center'}); },150); };
 
 /* ---------- CARRITO ---------- */
 getModeAlertHTML = function(){
@@ -3446,8 +3475,12 @@ var PASOS = [
 async function buscarPedidoActivo(){
   var uid=await miId();
   var r = await sb.from('pedidos').select('*').eq('cliente_id',uid).in('estado',['pendiente_pago','pagado','aceptado','listo']).order('creado',{ascending:false}).limit(1);
-  pintarBanner(r.data&&r.data[0]);
-  if(r.data&&r.data[0]) escuchar(r.data[0]);
+  var p=r.data&&r.data[0];
+  pintarBanner(p);
+  if(p){ escuchar(p);
+    // Si ya está listo, mostramos el QR directo (una vez por apertura)
+    if(p.estado==='listo' && TO._qrAuto!==p.id && !G('s-seguimiento').classList.contains('active')){ TO._qrAuto=p.id; seguirPedido(p); }
+  }
 }
 function pintarBanner(p){
   var old=document.getElementById('toBanner'); if(old) old.remove();
@@ -3711,7 +3744,7 @@ boot();
 <script>
 /* ── Modo claro (opcional, se elige en Perfil) ───────────────────────── */
 (function(){
-  var EXCL=/hero|fiesta|toLoading|splash|to-aviso|\.cart-ico|#nav-carrito|to-lleno|badge/i;
+  var EXCL=/hero|fiesta|toLoading|splash|to-aviso|to-sellos|to-cond|\.cart-ico|#nav-carrito|to-lleno|badge/i;
   var TOK=/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\bwhite\b/g;
   function parse(c){
     if(c==='white') return [255,255,255,1];
