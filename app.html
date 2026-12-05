@@ -1429,7 +1429,7 @@ body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;m
   <!-- DRAWER -->
   <div class="overlay" id="overlay" onclick="if(event.target===this)closeD()">
     <div class="drawer" onclick="event.stopPropagation()">
-      <div class="d-handle"></div>
+      <div class="d-top"><button class="d-back" onclick="closeD()" aria-label="Volver">‹ Volver</button><button class="d-x" onclick="closeD()" aria-label="Cerrar">✕</button></div>
       <div id="dImgWrap" style="width:100%;height:160px;border-radius:16px;overflow:hidden;margin-bottom:14px;display:none"><img id="dProdImg" src="" alt="" style="width:100%;height:100%;object-fit:cover;object-position:center"></div>
       <div class="d-title" id="dTitle"></div>
       <div class="d-desc" id="dDesc"></div>
@@ -2890,6 +2890,17 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 
 
 
+
+/* v9: corazón visible y botón para salir del producto */
+.heart-btn{top:8px!important;right:8px!important;width:36px!important;height:36px!important;border-radius:50%!important;background:#fff!important;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.heart-btn svg{width:19px!important;height:19px!important}
+.heart-btn:not(.on) svg{fill:none!important;stroke:#333!important;stroke-width:2.4}
+#prodList .heart-btn{transform:none!important}
+.pcard-img-badge{max-width:calc(100% - 58px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d-top{position:sticky;top:-14px;z-index:6;display:flex;justify-content:space-between;align-items:center;margin:-14px -18px 10px;padding:12px 14px;background:inherit;border-radius:24px 24px 0 0}
+.d-back{border:0;background:rgba(255,255,255,.1);color:#fff;font:800 16px Barlow,sans-serif;padding:9px 14px;border-radius:12px;cursor:pointer}
+.d-x{border:0;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:18px;font-weight:900;cursor:pointer}
+html.claro .d-back,html.claro .d-x{background:rgba(0,0,0,.07)!important;color:#111!important}
 /* v8: letra más grande (como un zoom suave de toda la pantalla) */
 .phone .screen{zoom:1.15}
 .phone .to-hist,.phone .to-fiesta{zoom:1.1}
@@ -3848,6 +3859,15 @@ boot();
   window.TO=window.TO||{};
   TO.cambiarTema=function(){aplicar(!claro());if(window.showToast)try{showToast(claro()?'Modo claro activado':'Modo oscuro activado',1)}catch(e){}};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+})();
+</script>
+<script>
+/* Botón "atrás" del celular cierra la ficha del producto en vez de salir de la app */
+(function(){
+  var _close=closeD, _open=openItem;
+  openItem=function(){ var r=_open.apply(this,arguments); try{ if(G('overlay').classList.contains('open') && !(history.state&&history.state.toFicha)) history.pushState({toFicha:1},''); }catch(e){} return r; };
+  closeD=function(){ if(history.state&&history.state.toFicha){ history.back(); } else _close(); };
+  window.addEventListener('popstate',function(){ if(G('overlay').classList.contains('open')) _close(); });
 })();
 </script>
 </body>
