@@ -2901,6 +2901,13 @@ buildTicker();buildCats();buildSubs();renderProds();updatePtsUI();drawRuleta();
 .d-back{border:0;background:rgba(255,255,255,.1);color:#fff;font:800 16px Barlow,sans-serif;padding:9px 14px;border-radius:12px;cursor:pointer}
 .d-x{border:0;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:18px;font-weight:900;cursor:pointer}
 html.claro .d-back,html.claro .d-x{background:rgba(0,0,0,.07)!important;color:#111!important}
+/* v10: corazón intermedio y sin "tirar para recargar" */
+.heart-btn{width:32px!important;height:32px!important;background:rgba(0,0,0,.45)!important;box-shadow:none!important;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.heart-btn svg{width:17px!important;height:17px!important}
+.heart-btn:not(.on) svg{stroke:#fff!important;stroke-width:2.2}
+html,body{overscroll-behavior-y:none}
+.screen,.drawer,.to-hist-body{overscroll-behavior-y:contain}
+
 /* v8: letra más grande (como un zoom suave de toda la pantalla) */
 .phone .screen{zoom:1.15}
 .phone .to-hist,.phone .to-fiesta{zoom:1.1}
@@ -3766,7 +3773,7 @@ boot();
 <script>
 /* ── Modo claro (opcional, se elige en Perfil) ───────────────────────── */
 (function(){
-  var EXCL=/hero|fiesta|toLoading|splash|to-aviso|to-sellos|to-cond|\.cart-ico|#nav-carrito|to-lleno|badge/i;
+  var EXCL=/hero|fiesta|toLoading|splash|to-aviso|to-sellos|to-cond|heart-btn|\.cart-ico|#nav-carrito|to-lleno|badge/i;
   var TOK=/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\bwhite\b/g;
   function parse(c){
     if(c==='white') return [255,255,255,1];
@@ -3868,6 +3875,20 @@ boot();
   openItem=function(){ var r=_open.apply(this,arguments); try{ if(G('overlay').classList.contains('open') && !(history.state&&history.state.toFicha)) history.pushState({toFicha:1},''); }catch(e){} return r; };
   closeD=function(){ if(history.state&&history.state.toFicha){ history.back(); } else _close(); };
   window.addEventListener('popstate',function(){ if(G('overlay').classList.contains('open')) _close(); });
+})();
+</script>
+<script>
+/* El carrito se guarda en el teléfono: si la app se recarga, no se pierde */
+(function(){
+  var KEY='to_carrito';
+  try{
+    var g=JSON.parse(localStorage.getItem(KEY)||'null');
+    if(g && Array.isArray(g.items) && g.items.length && Date.now()-g.t < 6*3600*1000 && typeof cart!=='undefined' && !cart.length){
+      g.items.forEach(function(x){ cart.push(x); }); setTimeout(function(){ try{ updateBadge(); }catch(e){} }, 0);
+    }
+  }catch(e){}
+  var _ub=updateBadge;
+  updateBadge=function(){ var r=_ub.apply(this,arguments); try{ localStorage.setItem(KEY, JSON.stringify({t:Date.now(), items:cart})); }catch(e){} return r; };
 })();
 </script>
 </body>
