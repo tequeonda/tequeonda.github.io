@@ -61,7 +61,7 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
 @media print{
   body *{visibility:hidden}
   #ticket,#ticket *{visibility:visible}
-  #ticket{display:block;position:absolute;left:0;top:0;width:72mm;font:12px monospace;color:#000}
+  #ticket{display:block;position:absolute;left:0;top:0;width:72mm;font:16px/1.3 Arial,Helvetica,sans-serif;color:#000}
   @page{size:80mm auto;margin:3mm}
 }
 </style>
@@ -373,14 +373,33 @@ $('#bPausa').onclick=async()=>{
 };
 function pintarPausa(){$('#pausaBar').style.display=sucData&&sucData.pausada?'block':'none';$('#bPausa').textContent=sucData&&sucData.pausada?'▶ Reanudar pedidos':'⏸ Pausar pedidos';$('#bPausa').className='hb'+(sucData&&sucData.pausada?' red':'')}
 
-/* ---------- TICKET ---------- */
+/* ---------- TICKET (grande, 80 mm) ---------- */
 function ticket(p){
-  if(!p)return;
-  const l=(p.pedido_items||[]).map(i=>`${i.cantidad} x ${esc(prods[i.producto_id]||i.producto_id)}${detalle(i.detalle).replace(/<[^>]+>/g,'')?'<br>&nbsp;&nbsp;'+esc(detalle(i.detalle).replace(/<[^>]+>/g,'')):''}`).join('<br>');
-  $('#ticket').innerHTML=`<div style="text-align:center"><b style="font-size:16px">TEQUE ONDA</b><br>${esc(sucData?sucData.nombre:'')}<br>--------------------------------<br><b style="font-size:22px">#${esc(p.codigo||p.id)}</b><br>${new Date(p.creado).toLocaleString('es-AR')}</div>
-   --------------------------------<br>${esc(p.clientes?p.clientes.nombre:'')}<br>--------------------------------<br>${l}<br>--------------------------------<br>
-   TOTAL ${money(p.total)} · ${p.metodo_pago==='en_local'?'COBRAR AL RETIRAR':'PAGADO MP'}${p.beneficio?'<br>Beneficio: '+esc(p.beneficio):''}<br><br><div style="text-align:center">¡Gracias por tu compra!</div>`;
-  setTimeout(()=>window.print(),50);
+if(!p)return;
+const pag=p.metodo_pago!=='en_local';
+const tel=String(p.clientes&&p.clientes.telefono||'').replace(/\D/g,'');
+const op=p.mp_payment_id||p.mp_id||p.pago_id||'';
+const hr=d=>new Date(d).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false});
+const neg='-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#000;color:#fff;';
+const items=(p.pedido_items||[]).map(i=>{
+const t=detalle(i.detalle).replace(/<[^>]+>/g,'').trim();
+const ls=t?t.split(/ - | · /).filter(Boolean):[];
+return `<div style="font-size:21px;font-weight:900;line-height:1.15;margin-top:4px">${i.cantidad} x ${esc(prods[i.producto_id]||i.producto_id)}${Number(i.precio_unit)===0?' (GRATIS)':''}</div>`+ls.map(x=>`<div style="font-size:16px;padding-left:12px;line-height:1.3">${x}</div>`).join('');
+}).join('');
+$('#ticket').innerHTML=`<div style="text-align:center;border-bottom:2px dashed #000;padding-bottom:6px"><div style="font-size:30px;font-weight:900;letter-spacing:2px">TEQUE ONDA</div><div style="font-size:17px;font-weight:700">${esc((sucData?sucData.nombre:'').toUpperCase())} · APP</div></div>
+<div style="${neg}text-align:center;font-size:46px;font-weight:900;margin-top:8px;padding:4px 0;line-height:1.1">#${esc(p.codigo||p.id)}</div>
+<div style="display:flex;justify-content:space-between;font-size:16px;font-weight:700;margin-top:6px"><span>Entró ${hr(p.creado)}</span><span>${new Date(p.creado).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})}</span></div>
+${p.retira_hora?`<div style="border:3px solid #000;text-align:center;font-size:24px;font-weight:900;padding:4px;margin-top:6px">RETIRA ${esc(String(p.retira_hora).slice(0,5))}</div>`:''}
+<div style="font-size:20px;font-weight:700;margin-top:8px">${esc(p.clientes?p.clientes.nombre:'Cliente')}${p.clientes&&p.clientes.es_conductor?' (conductor)':''}</div>
+${tel.length>=4?`<div style="font-size:15px">Tel. termina en ${tel.slice(-4)}</div>`:''}
+<div style="border-top:2px dashed #000;border-bottom:2px dashed #000;padding:6px 0 8px;margin-top:8px">${items}</div>
+${p.nota?`<div style="border:2px dashed #000;padding:6px;font-size:17px;margin-top:8px"><b>NOTA DEL CLIENTE:</b><br>${esc(p.nota)}</div>`:''}
+${p.beneficio?`<div style="font-size:16px;margin-top:6px">Beneficio: ${esc(p.beneficio)}</div>`:''}
+<div style="display:flex;justify-content:space-between;font-size:26px;font-weight:900;margin-top:8px"><span>TOTAL</span><span>${money(p.total)}</span></div>
+<div style="${neg}text-align:center;padding:8px 2px;margin-top:6px"><div style="font-size:21px;font-weight:900">${pag?'PAGADO · NO COBRAR':'COBRAR AL RETIRAR'}</div><div style="font-size:14px;font-weight:700">${pag?'Mercado Pago'+(op?' · Op. '+esc(op):''):'No está pago · efectivo o tarjeta'}</div></div>
+<div style="border-top:2px dashed #000;margin-top:10px;padding-top:6px;font-size:16px;line-height:1.7">[&nbsp;&nbsp;] Cargado en Fudo / Ganapan<br>Quién: ____________________</div>
+<div style="height:12mm"></div>`;
+setTimeout(()=>window.print(),50);
 }
 
 /* ---------- QR / RETIRO ---------- */
