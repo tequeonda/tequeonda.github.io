@@ -3634,6 +3634,25 @@ sb.rpc = function(nombre, args){
   });
 };
 
+// Canjes de TequePuntos en el carrito: desplegable para que no ocupe toda la pantalla
+TO.bensOpen = TO.bensOpen || false;
+var _bensBase = buildBensHTML;
+buildBensHTML = function(sub){
+  var h = _bensBase(sub);
+  if(typeof BENS === 'undefined' || !BENS || !BENS.length) return h;
+  var inner = h.replace(/^<div style="margin-bottom:14px">/, '').replace(/<\/div>$/, '')
+    .replace(/<div class="cart-sec-title">[\s\S]*?<\/span><\/div>/, '');
+  var disp = BENS.filter(function(b){ return pts >= b.cost; }).length;
+  var sel = BENS.filter(function(b){ return b.id === cartBeneficio; })[0];
+  var sub2 = sel ? 'Elegido: ' + sel.name : 'Tenés ' + pts + ' pts · ' + (disp ? disp + ' canje' + (disp === 1 ? '' : 's') + ' disponible' + (disp === 1 ? '' : 's') : 'todavía sin canjes disponibles');
+  return '<style>#bensBox summary::-webkit-details-marker{display:none}#bensBox[open] .to-flecha{transform:rotate(180deg)}</style>'+
+    '<details id="bensBox" ' + (TO.bensOpen || sel ? 'open ' : '') + 'ontoggle="TO.bensOpen=this.open" style="margin-bottom:14px">'+
+    '<summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid #F7B500;border-radius:12px;background:rgba(247,181,0,.10)">'+
+    '<span style="font-size:20px">🎁</span><span style="flex:1"><b style="display:block;font-size:15px">Usar TequePuntos</b><span style="font-size:13px;opacity:.85">' + sub2 + '</span></span>'+
+    '<span class="to-flecha" style="font-size:18px;color:#F7B500;transition:transform .2s">▾</span></summary>'+
+    '<div style="margin-top:10px">' + inner + '</div></details>';
+};
+
 /* ---------- MERCADOPAGO ---------- */
 var FN_PAGOS='https://udygwhekniczimieqxgv.supabase.co/functions/v1/pagos';
 async function llamarPagos(datos){
