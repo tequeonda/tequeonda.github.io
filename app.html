@@ -3326,6 +3326,77 @@ buildExtras = function(p){
   _buildExtras(p);
 };
 
+// Combos configurables desde Supabase (productos.opciones con modal "combo"):
+// incluye (lo fijo), grupos de pastelitos/empanadas a elegir, salsas sin cargo y bebidas.
+// La empanada de pabellón no entra en combos surtidos.
+EMP_REL = ['Carne Mechada','Carne Molida','Pollo','Queso','Jamon y Queso','Domino'];
+var SALSAS_BASE = SALSAS.slice();
+function salsasActivas(){
+  var ago = (TO.agotados && TO.agotados[TO.suc]) || {};
+  var l = (TO.prods||[]).filter(function(x){ return x.categoria_id==='salsas' && x.activo!==false && !ago[x.id] && /^salsa /i.test(x.nombre); })
+    .map(function(x){ return x.nombre; });
+  return l.length ? l : SALSAS_BASE;
+}
+function opcionesDe(p){ var x = p && (TO.prods||[]).find(function(q){ return q.id===p.id; }); return (x && x.opciones) || {}; }
+var _chgRLim = chgR;
+chgR = function(key,s,d){
+  var r = dRellenos[key];
+  if(r && r.lim && d>0){
+    for(var i=0;i<r.opts.length;i++) if(slug(r.opts[i])===s){ var o=r.opts[i]; if(r.lim[o]!=null && (r.sel[o]||0)>=r.lim[o]) return; }
+  }
+  _chgRLim(key,s,d);
+};
+var _buildExtrasCombo = buildExtras;
+buildExtras = function(p){
+  if(TO._bebCustom){ BEBIDAS = TO.bebBase; TO._bebCustom = false; }
+  SALSAS = salsasActivas();
+  var o = opcionesDe(p);
+  if(o.modal !== 'combo'){ _buildExtrasCombo(p); return; }
+  var h = '';
+  if(o.incluye) h += '<div class="dsec"><div class="dsec-hd">Incluye</div><div class="dsec-desc" style="font-size:14px;color:inherit">'+o.incluye+'</div></div>';
+  (o.grupos||[]).forEach(function(g,i){
+    var esP = g.k==='past', opts = esP ? PAST_C.concat(PAST_Q) : EMP_REL, n = g.n||1, mx = g.max||n;
+    var nom = esP ? (n>1?'pastelitos':'pastelito') : (n>1?'empanadas':'empanada');
+    var lims = g.lim ? Object.keys(g.lim).map(function(k){ return 'máx. '+g.lim[k]+' de '+k; }).join(' · ') : '';
+    var desc = (n>1 && mx<n ? 'Hasta '+mx+' por relleno' : 'Elegí los rellenos') + (lims ? ' · '+lims : '');
+    h += rSec('g'+i, 'Elegí '+n+' '+nom, desc, opts, n, mx);
+    if(g.lim) dRellenos['g'+i].lim = g.lim;
+  });
+  if(o.salsas) h += sSec(o.salsas).replace(/<div class="dsec-desc">[^<]*<\/div>/, '<div class="dsec-desc">'+(o.salsas>1?o.salsas+' salsas sin cargo':'1 salsa sin cargo')+'. ¿Querés más? Sumalas desde Salsas.</div>');
+  if(o.bebidas){
+    if(o.bebidas_lista && o.bebidas_lista.length){ TO.bebBase = BEBIDAS; BEBIDAS = o.bebidas_lista.slice(); TO._bebCustom = true; }
+    h += bSec(o.bebidas);
+  }
+  G('dExtras').innerHTML = h;
+};
+// Lo fijo del combo ("Incluye: ...") y el nombre de cada grupo viajan en el detalle y salen en el ticket
+var _addIncluye = addToCart;
+addToCart = function(){
+  var o = opcionesDe(curItem), n = curItem.n;
+  if(o.modal!=='combo'){ _addIncluye(); return; }
+  var base = [], nuevo = o.incluye ? ['Incluye: '+o.incluye] : [];
+  Object.keys(dRellenos).forEach(function(k){
+    var r = dRellenos[k], ch = [];
+    Object.keys(r.sel).forEach(function(x){ if(r.sel[x]>0) ch.push(r.sel[x]>1 ? r.sel[x]+'x '+x : x); });
+    if(!ch.length) return;
+    base.push(ch.join(', '));
+    var g = (o.grupos||[])[Number(k.slice(1))] || {};
+    nuevo.push((g.k==='past' ? 'Pastelitos: ' : 'Empanadas: ') + ch.join(', '));
+  });
+  if(dSalsas.length){ base.push('Salsa: '+dSalsas.join(', ')); nuevo.push('Salsa: '+dSalsas.join(', ')); }
+  if(dBebidas.length){ base.push('Bebida: '+dBebidas.join(', ')); nuevo.push('Bebida: '+dBebidas.join(', ')); }
+  var dBase = base.join(' - '), dNuevo = nuevo.join(' - '), antes = cart.length;
+  _addIncluye();
+  cart.forEach(function(c){ if(c.n===n && (c.detail||'')===dBase) c.detail = dNuevo; });
+  for(var i=cart.length-1;i>0;i--){
+    for(var j=0;j<i;j++){
+      var a=cart[j], b=cart[i];
+      if(a.n===b.n && a.detail===b.detail && JSON.stringify(a.bebidas||[])===JSON.stringify(b.bebidas||[])){ a.qty+=b.qty; cart.splice(i,1); break; }
+    }
+  }
+  if(cart.length!==antes && typeof updateBadge==='function') updateBadge();
+};
+
 // Favoritos se recuerdan en el celular
 var _toggleFavIdx = window.toggleFavIdx;
 if(_toggleFavIdx) window.toggleFavIdx = function(){ _toggleFavIdx.apply(this,arguments); lsSet('to_favs',JSON.stringify(favs)); };
