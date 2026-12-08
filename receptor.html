@@ -89,6 +89,7 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
 .kpi b{display:block;font-family:'Bebas Neue';font-size:34px;line-height:1.1}
 .kpi span{font-size:13px;color:var(--muted)}
+@media(min-width:901px){.cols{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body>
@@ -118,6 +119,7 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
   <div class="col"><h2>Nuevos <span class="n" id="nN">0</span></h2><div id="cN"></div></div>
   <div class="col"><h2>En preparación <span class="n" id="nP">0</span></h2><div id="cP"></div></div>
   <div class="col"><h2>Listos para retirar <span class="n" id="nL">0</span></h2><div id="cL"></div></div>
+  <div class="col"><h2>Programados <span class="n" id="nG">0</span></h2><div id="cG"></div></div>
 </div>
 
 <!-- Login -->
@@ -654,6 +656,46 @@ async function pintarHoy(){
     <div class="kpi"><span>En curso / rechazados</span><b>${curso.length} / ${rech.length}</b><span>hoy</span></div></div>
     <div class="card2"><h2>Pedidos de hoy</h2>${L.map(p=>`<div class="mrow"><span class="cd">#${esc(p.codigo||'')}</span><span class="nm">${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})} · ${esc(p.clientes?p.clientes.nombre:'')}</span><span>${est[p.estado]||esc(p.estado)}${p.estado==='rechazado'&&p.motivo_rechazo?': '+esc(p.motivo_rechazo):''}</span><b>${money(p.total)}</b></div>`).join('')||'<p class="vacio">Todavía no hay pedidos hoy.</p>'}</div>`;
 }
+
+/* ---------- PEDIDOS PROGRAMADOS ---------- */
+// Un pedido con hora de retiro queda en "Programados" hasta 20 minutos antes; ahí pasa a Nuevos y suena.
+const PROG_AVISO_MIN=20;
+function minHasta(h){
+  if(!h)return null; const [a,b]=String(h).split(':').map(Number); const t=new Date(); t.setHours(a,b,0,0);
+  return Math.round((t-Date.now())/60000);
+}
+function esFuturo(p){ const m=minHasta(p.retira_hora); return p.estado==='pagado'&&m!==null&&m>PROG_AVISO_MIN; }
+alarma=function(){
+  const hay=[...peds.values()].some(p=>p.estado==='pagado'&&!esFuturo(p));
+  if(!sonAudio)return;
+  if(hay&&sonAudio.paused){sonAudio.loop=true;sonAudio.currentTime=0;sonAudio.play().catch(()=>{})}
+  if(!hay&&!sonAudio.paused&&sonAudio.loop){sonAudio.pause()}
+};
+const _cardProg=card;
+card=function(p){
+  let h=_cardProg(p);
+  if(p.retira_hora){
+    const m=minHasta(p.retira_hora), fut=esFuturo(p);
+    const txt=m===null?'':m>0?`en ${m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min'}`:'ya es la hora';
+    h=h.replace('<div class="cli">',`<div style="background:#1d4ed8;color:#fff;border-radius:10px;padding:6px 10px;margin:4px 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:'Bebas Neue';font-size:24px;letter-spacing:1px">⏰ RETIRA ${esc(String(p.retira_hora).slice(0,5))}</b><span style="font-size:13px;font-weight:700">${txt}</span></div><div class="cli">`);
+    if(fut)h=h.replace(/class="ped([^"]*) nuevo/,'class="ped$1').replace('>Aceptar<','>Empezar ahora<');
+  }
+  return h;
+};
+pintar=function(){
+  const L=[...peds.values()];
+  const g={N:L.filter(p=>p.estado==='pagado'&&!esFuturo(p)),P:L.filter(p=>p.estado==='aceptado'),L:L.filter(p=>p.estado==='listo'),G:L.filter(p=>esFuturo(p)).sort((a,b)=>String(a.retira_hora).localeCompare(String(b.retira_hora)))};
+  for(const k in g){const c=$('#c'+k);if(!c)continue;c.innerHTML=g[k].map(card).join('')||'<div class="vacio">Sin pedidos</div>';$('#n'+k).textContent=g[k].length}
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>estado(+b.dataset.a,'aceptado'));
+  document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>estado(+b.dataset.l,'listo'));
+  document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rechId=+b.dataset.r;show('#ovRech')});
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>ticket(peds.get(+b.dataset.t)));
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>abrirScan(peds.get(+b.dataset.e)));
+  document.title=(g.N.length?`(${g.N.length}) `:'')+'Teque Onda · Receptor';
+  const bd=$('#bdN'); if(bd){bd.textContent=g.N.length;bd.hidden=!g.N.length;}
+  alarma(); tick();
+};
+setInterval(()=>{ if([...peds.values()].some(p=>p.retira_hora&&p.estado==='pagado'))pintar(); },30000);
 
 sb.auth.getSession().then(({data})=>{if(data.session)init()});
 </script>
