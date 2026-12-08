@@ -396,7 +396,7 @@ nota.split(' - ').filter(Boolean).forEach(p=>{
 if(p.startsWith('Incluye: ')){incluye=true;p.slice(9).split(/, | y /).forEach(x=>{const m=x.match(/^(\d+)\s+(.*)$/);add((m?Number(m[1]):1)*q,m?m[2]:x)})}
 else if(p.startsWith('Pastelitos: ')){grupos=true;lista(p.slice(12),'Past. ')}
 else if(p.startsWith('Empanadas: ')){grupos=true;lista(p.slice(11),'Emp. ')}
-else if(p.startsWith('Salsa: '))lista(p.slice(7),'')
+else if(p.startsWith('Salsa: ')){if(/^sin salsa$/i.test(p.slice(7).trim()))L.push({n:0,t:'SIN SALSA',k:'',nota:true,fuerte:true});else lista(p.slice(7),'')}
 else if(p.startsWith('Bebida: '))p.slice(8).split(', ').filter(Boolean).forEach(x=>add(q,x,'beb'))
 else{grupos=true;lista(p,cat==='pastelitos'?'Past. ':cat==='empanadas'?'Emp. ':'')}
 });
@@ -421,7 +421,7 @@ const L=tkLineas(i);
 L.forEach(x=>{if(x.k)tot[x.k]=(tot[x.k]||0)+x.n});
 const nom=esc(String(prods[i.producto_id]||i.producto_id).toUpperCase());
 return `<div style="margin-top:8px"><div style="${neg}padding:3px 6px;font-size:18px;font-weight:900;line-height:1.2">${i.cantidad} x ${nom}${Number(i.precio_unit)===0?' (GRATIS)':''}</div>`+
-`<div style="font-size:17px;line-height:1.45;padding:2px 0 0 2px">${L.map(x=>x.nota?`<div style="font-size:14px;font-style:italic;padding-left:4px">${esc(x.t)}</div>`:`<div>[&nbsp;&nbsp;] <b>${x.n}</b> ${esc(x.t)}</div>`).join('')}</div></div>`;
+`<div style="font-size:17px;line-height:1.45;padding:2px 0 0 2px">${L.map(x=>x.nota?`<div style="${x.fuerte?'font-size:18px;font-weight:900;border:2px solid #000;display:inline-block;padding:0 6px;margin:3px 0':'font-size:14px;font-style:italic;padding-left:4px'}">${esc(x.t)}</div>`:`<div>[&nbsp;&nbsp;] <b>${x.n}</b> ${esc(x.t)}</div>`).join('')}</div></div>`;
 }).join('');
 const resumen=TK_TIPOS.filter(([k])=>tot[k]).map(([k,n])=>`<span>${n}: <b>${tot[k]}</b></span>`).join('');
 $('#ticket').innerHTML=`<div style="text-align:center;border-bottom:2px dashed #000;padding-bottom:6px"><div style="font-size:30px;font-weight:900;letter-spacing:2px">TEQUE ONDA</div><div style="font-size:17px;font-weight:700">${esc((sucData?sucData.nombre:'').toUpperCase())} · APP</div></div>
