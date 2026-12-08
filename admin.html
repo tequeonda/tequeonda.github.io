@@ -138,7 +138,7 @@ function render(){
 }
 
 /* ---------- PRODUCTOS ---------- */
-let filtro={q:'',cat:'',sinFoto:false};
+let filtro={q:'',cat:'',sinFoto:false,vis:''};
 function agotado(pid,sid){return S.stock.some(x=>x.producto_id===pid&&x.sucursal_id===sid&&x.agotado)}
 function mySucs(){return me.rol==='admin'?S.sucs:S.sucs.filter(s=>s.id===me.sucursal_id)}
 function vProductos(){
@@ -147,18 +147,20 @@ function vProductos(){
   <div class="toolbar">
     <input id="q" placeholder="Buscar producto o código" value="${esc(filtro.q)}">
     <select id="cat"><option value="">Todas las categorías</option>${S.cats.map(c=>`<option value="${c.id}" ${filtro.cat===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select>
+    <select id="vis"><option value="">Todos los productos</option><option value="on" ${filtro.vis==='on'?'selected':''}>Visibles en la app (${S.prods.filter(p=>p.activo).length})</option><option value="off" ${filtro.vis==='off'?'selected':''}>Ocultos (${S.prods.filter(p=>!p.activo).length})</option></select>
     ${admin?`<label class="chip"><input type="checkbox" id="sinFoto" ${filtro.sinFoto?'checked':''}> Solo sin foto (${S.prods.filter(p=>!p.foto_url).length})</label><button class="btn gold" id="nuevo">+ Producto</button>`:''}
   </div>
   <div id="nuevoBox"></div>
   <div id="lista"></div>`;
   $('#q').oninput=e=>{filtro.q=e.target.value;lista()};
   $('#cat').onchange=e=>{filtro.cat=e.target.value;lista()};
+  $('#vis').onchange=e=>{filtro.vis=e.target.value;lista()};
   if(admin){$('#nuevo').onclick=nuevoProducto;$('#sinFoto').onchange=e=>{filtro.sinFoto=e.target.checked;lista()}}
   lista();
 }
 function lista(){
   const admin=me.rol==='admin', q=filtro.q.toLowerCase();
-  const ps=S.prods.filter(p=>(!filtro.cat||p.categoria_id===filtro.cat)&&(!filtro.sinFoto||!p.foto_url)&&(!q||p.nombre.toLowerCase().includes(q)||p.id.toLowerCase().includes(q)));
+  const ps=S.prods.filter(p=>(!filtro.cat||p.categoria_id===filtro.cat)&&(!filtro.sinFoto||!p.foto_url)&&(!filtro.vis||(filtro.vis==='on'?!!p.activo:!p.activo))&&(!q||p.nombre.toLowerCase().includes(q)||p.id.toLowerCase().includes(q)));
   const byCat=S.cats.map(c=>[c,ps.filter(p=>p.categoria_id===c.id)]).filter(([,l])=>l.length);
   $('#lista').innerHTML=byCat.map(([c,l])=>`<h2>${esc(c.nombre)} <span class="muted">(${l.length})${c.activa===false?' · categoría apagada':''}</span></h2><div class="card">${l.map(p=>rowProd(p,admin)).join('')}</div>`).join('')||'<p class="muted">Sin resultados.</p>';
   $('#lista').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('#e-'+CSS.escape(b.dataset.open)).classList.toggle('open'));
