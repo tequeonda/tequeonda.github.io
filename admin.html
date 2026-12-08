@@ -530,6 +530,53 @@ async function vPedidos(){
    ${ps.map(p=>`<tr><td>${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(p.codigo||p.id)}</td><td>${esc(p.sucursal_id)}</td><td>${esc(p.estado)}</td><td>${money(p.total)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Todavía no hay pedidos hoy.</td></tr>'}</table></div>`;
 }
 
+/* ---------- ENVÍO POR BARRIO y PAGO EN EL LOCAL (solo admin) ---------- */
+const _vSucPE=vSucursales;
+vSucursales=async function(){
+  _vSucPE();
+  if(me.rol!=='admin')return;
+  const box=document.createElement('div'); box.id='peBox'; box.innerHTML='<p class="muted">Cargando envíos…</p>'; $('#view').prepend(box);
+  const [z,t,b]=await Promise.all([
+    sb.from('zonas_envio').select('*').order('orden').order('barrio'),
+    sb.from('textos_app').select('valor').eq('clave','min_retiros_pago_local').maybeSingle(),
+    sb.from('clientes').select('id,nombre,telefono').eq('pago_local_bloqueado',true)
+  ]);
+  if(z.error){box.innerHTML=`<div class="card"><p class="muted">No se pudieron cargar las zonas: ${esc(z.error.message)}</p></div>`;return}
+  let zonas=z.data||[]; const borrar=[];
+  const minimo=t.data?t.data.valor:'2', bloq=b.data||[];
+  const fila=(x,i)=>`<div class="row" style="grid-template-columns:1fr 130px auto auto" data-i="${i}">
+    <input data-zb value="${esc(x.barrio||'')}" placeholder="Barrio">
+    <label class="muted" style="display:flex;align-items:center;gap:4px">$<input type="number" min="0" step="100" data-zc value="${x.costo??''}"></label>
+    <label class="chip ${x.activo===false?'off':''}"><input type="checkbox" data-za ${x.activo===false?'':'checked'}> Activo</label>
+    <button class="btn sm" data-zx title="Quitar">🗑</button></div>`;
+  const pinta=()=>{
+    box.innerHTML=`<div class="card"><h2 style="margin-top:0">Pago en el local para clientes fijos</h2>
+      <p class="muted">Con el cobro por Mercado Pago activado, el cliente puede elegir "pagar en el local" (solo retiro) a partir de esta cantidad de pedidos retirados. Si alguien no retira, desde el receptor se marca "No retiró" y pierde la opción.</p>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="muted">Pedidos retirados necesarios <input type="number" min="0" id="peMin" value="${esc(minimo)}" style="width:90px"></label><button class="btn gold" id="peMinOk">Guardar</button></div>
+      ${bloq.length?`<p style="margin:12px 0 4px"><b>Clientes sin pago en el local</b></p>${bloq.map(c=>`<div class="row" style="grid-template-columns:1fr auto"><span>${esc(c.nombre||'')} <span class="muted">${esc(c.telefono||'')}</span></span><button class="btn sm gold" data-desb="${c.id}">Volver a habilitar</button></div>`).join('')}`:''}</div>
+      ${S.sucs.map(s=>`<div class="card"><h2 style="margin-top:0">Envío por barrio · ${esc(s.nombre)}</h2>
+        <p class="muted">El cliente elige su barrio en la app y el costo se cobra junto con el pedido por Mercado Pago. Sin barrios cargados, ese local no ofrece envío.</p>
+        ${zonas.map((x,i)=>x.sucursal_id===s.id?fila(x,i):'').join('')||'<p class="muted">Todavía no hay barrios.</p>'}
+        <button class="btn sm" data-zadd="${s.id}">+ Agregar barrio</button></div>`).join('')}
+      <button class="btn gold" id="peZOk" style="margin-bottom:16px">Guardar barrios y costos</button>`;
+    const lee=()=>box.querySelectorAll('[data-i]').forEach(r=>{const x=zonas[+r.dataset.i];x.barrio=r.querySelector('[data-zb]').value.trim();x.costo=Number(r.querySelector('[data-zc]').value||0);x.activo=r.querySelector('[data-za]').checked;});
+    box.querySelectorAll('[data-zadd]').forEach(bt=>bt.onclick=()=>{lee();zonas.push({sucursal_id:bt.dataset.zadd,barrio:'',costo:'',activo:true});pinta();});
+    box.querySelectorAll('[data-zx]').forEach(bt=>bt.onclick=()=>{lee();const i=+bt.closest('[data-i]').dataset.i;if(zonas[i].id)borrar.push(zonas[i].id);zonas.splice(i,1);pinta();});
+    $('#peZOk').onclick=async()=>{
+      lee(); const mal=zonas.find(x=>!x.barrio); if(mal){toast('Cada fila necesita el barrio',true);return}
+      if(borrar.length) chk(await sb.from('zonas_envio').delete().in('id',borrar).select());
+      const rows=zonas.map((x,i)=>Object.assign(x.id?{id:x.id}:{},{sucursal_id:x.sucursal_id,barrio:x.barrio,costo:Number(x.costo)||0,activo:x.activo!==false,orden:i}));
+      const nuevos=rows.filter(r=>!r.id), viejos=rows.filter(r=>r.id);
+      if(viejos.length) chk(await sb.from('zonas_envio').upsert(viejos).select());
+      if(nuevos.length) chk(await sb.from('zonas_envio').insert(nuevos).select());
+      toast('Barrios guardados'); vSucursales();
+    };
+    $('#peMinOk').onclick=async()=>{const v=String(Math.max(0,Math.round(Number($('#peMin').value)||0)));chk(await sb.from('textos_app').upsert({clave:'min_retiros_pago_local',valor:v}).select());toast('Guardado: desde '+v+' pedidos retirados');};
+    box.querySelectorAll('[data-desb]').forEach(bt=>bt.onclick=async()=>{const r=await sb.rpc('cliente_pago_local',{p_cliente:bt.dataset.desb,p_bloqueado:false});if(r.error){toast(r.error.message,true);return}toast('Cliente habilitado');vSucursales();});
+  };
+  pinta();
+};
+
 sb.auth.getSession().then(({data})=>{if(data.session)start()});
 </script>
 </body>
