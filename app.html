@@ -3353,7 +3353,7 @@ buildExtras = function(p){
   var o = opcionesDe(p);
   if(o.modal !== 'combo'){ _buildExtrasCombo(p); return; }
   var h = '';
-  if(o.incluye) h += '<div class="dsec"><div class="dsec-hd">Incluye</div><div class="dsec-desc" style="font-size:14px;color:inherit">'+o.incluye+'</div></div>';
+  if(o.incluye) h += '<div class="dsec"><div class="dsec-hd">Incluye</div>'+String(o.incluye).split(/, | y /).map(function(t){ return '<div class="citem" style="cursor:default"><span class="citem-name">'+t+'</span><span style="color:#F7B500;font-weight:800">✓</span></div>'; }).join('')+'</div>';
   (o.grupos||[]).forEach(function(g,i){
     var esP = g.k==='past', opts = esP ? PAST_C.concat(PAST_Q) : EMP_REL, n = g.n||1, mx = g.max||n;
     var nom = esP ? (n>1?'pastelitos':'pastelito') : (n>1?'empanadas':'empanada');
