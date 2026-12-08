@@ -79,6 +79,14 @@ const SUPABASE_URL='https://udygwhekniczimieqxgv.supabase.co';
 const SUPABASE_KEY='sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=s=>document.querySelector(s);
+/* Pasar la cuenta de un cliente a su celular nuevo (teléfono ya registrado) */
+async function pasarCuenta(){
+  const tel=prompt('Teléfono del cliente (el que dice que ya está registrado):'); if(!tel) return;
+  const cod=prompt('Código de 6 letras/números que le aparece al cliente en la app:'); if(!cod) return;
+  const r=await sb.rpc('pasar_cuenta',{p_telefono:tel,p_codigo:cod});
+  alert(r.error ? '⚠️ '+r.error.message : '✅ '+r.data+'\n\nDecile al cliente que cierre y vuelva a abrir la app.');
+}
+
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:0});
 let me=null, S={cats:[],prods:[],sucs:[],stock:[],promos:[],textos:[]}, tab='productos';
@@ -313,10 +321,11 @@ async function vClientes(){
       <td style="text-align:right">${i.n}<div class="muted">${money(i.gasto)}</div></td>
       <td class="muted">${i.ult?new Date(i.ult).toLocaleDateString('es-AR'):'—'}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">Sin clientes.</td></tr>';
   };
-  $('#view').innerHTML=`<div class="toolbar"><input id="cq" placeholder="Buscar por nombre o teléfono" value="${esc(filtroCli)}"><span class="muted">${cl.length} clientes · ${cl.reduce((a,x)=>a+x.puntos,0).toLocaleString('es-AR')} puntos en circulación</span></div>
+  $('#view').innerHTML=`<div class="toolbar"><input id="cq" placeholder="Buscar por nombre o teléfono" value="${esc(filtroCli)}"><button class="btn sm" id="bPasar">📲 Pasar cuenta a otro celular</button><span class="muted">${cl.length} clientes · ${cl.reduce((a,x)=>a+x.puntos,0).toLocaleString('es-AR')} puntos en circulación</span></div>
    <div class="card" style="overflow-x:auto"><table><tr><th>Cliente</th><th style="text-align:right">Puntos</th><th style="text-align:center">Sellos</th><th style="text-align:right">Compras</th><th>Última</th></tr><tbody id="cl"></tbody></table></div>
    <p class="muted">Los puntos se suman cuando el local marca el pedido como <b>Entregado</b> (1 punto cada $100). Los sellos solo los da el Mix Pa' la Pista.</p>`;
   $('#cq').oninput=e=>{filtroCli=e.target.value;pinta()};
+  $('#bPasar').onclick=async()=>{await pasarCuenta();vClientes();};
   pinta();
 }
 
