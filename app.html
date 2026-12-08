@@ -3761,7 +3761,7 @@ TO.pintarVence = function(){
   if(!v) return;
   var txt = v.pronto
     ? '⏰ <b>Tus '+pts.toLocaleString('es-AR')+' TequePuntos vencen '+(v.dias <= 1 ? 'mañana' : 'el '+v.fecha)+'.</b> Canjealos en tu próximo pedido 🎁'
-    : 'Tus puntos vencen el '+v.fecha+'. Cada compra los renueva por 60 días más.';
+    : 'Tus puntos vencen el '+v.fecha+'. Cada compra los renueva por 30 días más.';
   var est = v.pronto
     ? 'margin:12px 16px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#1E5EFF,#7B2FF7);color:#fff;font-size:14px;line-height:1.35'
     : 'margin:10px 0 0;font-size:12px;color:rgba(255,255,255,.6);text-align:center';
@@ -3783,6 +3783,36 @@ var _bensVence = buildBensHTML;
 buildBensHTML = function(sub){
   var h = _bensVence(sub), v = TO.venceInfo();
   if(v && v.pronto) h = h.replace('<span style="font-size:13px;color:#fff!important;opacity:.95">', '<span style="font-size:13px;color:#fff!important;opacity:.95">⏰ Vencen '+(v.dias <= 1 ? 'mañana' : 'el '+v.fecha)+' · ');
+  return h;
+};
+// Puntos dobles (martes y miércoles; días configurables en textos_app 'puntos_dobles_dias')
+TO.diasDobles = [2,3];
+TO.diaAR = function(){
+  var d = new Intl.DateTimeFormat('en-US',{timeZone:'America/Argentina/Buenos_Aires',weekday:'short'}).format(new Date());
+  return {Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[d];
+};
+TO.hoyDoble = function(){ return TO.diasDobles.indexOf(TO.diaAR()) >= 0; };
+TO.pintarDobles = function(){
+  var old = document.getElementById('toDobles'); if(old) old.remove();
+  if(!TO.hoyDoble()) return;
+  var cw = document.querySelector('#s-inicio .cats-wrap') || document.querySelector('.cats-wrap'); if(!cw) return;
+  var dia = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][TO.diaAR()];
+  var d = document.createElement('div'); d.id = 'toDobles';
+  d.style.cssText = 'margin:12px 16px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#FF3D00,#FF9100);color:#fff;font-size:14px;line-height:1.35;box-shadow:0 6px 18px rgba(255,61,0,.3)';
+  d.innerHTML = '🔥 <b>Hoy ' + dia + ': TequePuntos dobles</b> en todos tus pedidos de la app';
+  cw.parentNode.insertBefore(d, cw);
+};
+(async function(){
+  try{
+    var t = await sb.from('textos_app').select('valor').eq('clave','puntos_dobles_dias').maybeSingle();
+    if(t.data && t.data.valor) TO.diasDobles = String(t.data.valor).split(',').map(function(x){ return parseInt(x,10); }).filter(function(x){ return !isNaN(x); });
+  }catch(e){}
+  try{ TO.pintarDobles(); }catch(e){}
+})();
+var _resDobles = buildResumenHTML;
+buildResumenHTML = function(c){
+  var h = _resDobles(c);
+  if(TO.hoyDoble()) h = h.replace(/Ganas \+(\d+) TequePuntos/, function(_, n){ return 'Ganás +' + (2*n) + ' TequePuntos 🔥 ¡doble hoy!'; });
   return h;
 };
 
