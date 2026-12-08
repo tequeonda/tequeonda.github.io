@@ -3742,9 +3742,10 @@ buildBensHTML = function(sub){
   var sub2 = sel ? 'Elegido: ' + sel.name : 'Tenés ' + pts + ' pts · ' + (disp ? disp + ' canje' + (disp === 1 ? '' : 's') + ' disponible' + (disp === 1 ? '' : 's') : 'todavía sin canjes disponibles');
   return '<style>#bensBox summary::-webkit-details-marker{display:none}#bensBox[open] .to-flecha{transform:rotate(180deg)}</style>'+
     '<details id="bensBox" ' + (TO.bensOpen || sel ? 'open ' : '') + 'ontoggle="TO.bensOpen=this.open" style="margin-bottom:14px">'+
-    '<summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid #F7B500;border-radius:12px;background:rgba(247,181,0,.10)">'+
-    '<span style="font-size:20px">🎁</span><span style="flex:1"><b style="display:block;font-size:15px">Usar TequePuntos</b><span style="font-size:13px;opacity:.85">' + sub2 + '</span></span>'+
-    '<span class="to-flecha" style="font-size:18px;color:#F7B500;transition:transform .2s">▾</span></summary>'+
+    '<summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 16px;border:0;border-radius:14px;background:linear-gradient(135deg,#1E5EFF,#7B2FF7);box-shadow:0 6px 18px rgba(30,94,255,.35)">'+
+    '<span style="font-size:24px">🎁</span><span style="flex:1;color:#fff!important;-webkit-text-fill-color:#fff"><b style="display:block;font-size:16px;color:#fff!important">Usar TequePuntos</b><span style="font-size:13px;color:#fff!important;opacity:.95">' + sub2 + '</span></span>'+
+    (disp && !sel ? '<span style="background:#fff;color:#1E5EFF;-webkit-text-fill-color:#1E5EFF;font-weight:800;font-size:12px;padding:5px 10px;border-radius:999px;white-space:nowrap">¡Canjeá!</span>' : '')+
+    '<span class="to-flecha" style="font-size:18px;color:#fff;transition:transform .2s">▾</span></summary>'+
     '<div style="margin-top:10px">' + inner + '</div></details>';
 };
 
