@@ -3416,8 +3416,8 @@ sSec = function(n){
   var rows = SALSAS.map(function(s){ var k = slug(s);
     return '<div class="ritem" id="sr_'+k+'"><span class="ritem-name">'+s+'</span><div class="rctr"><button class="rbtn rm" onclick="chgS(\''+k+'\',-1)">-</button><span class="rv" id="sv_'+k+'">0</span><button class="rbtn rp" onclick="chgS(\''+k+'\',1)">+</button></div></div>'; }).join('');
   setTimeout(salsasSync, 0); salsasSync();
-  return '<div class="dsec"><div class="dsec-hd">'+(n>1 ? n+' salsas incluidas' : 'Salsa incluida')+'</div><div class="dsec-desc">Podés repetir, elegir menos o ninguna.</div><div class="sel-disp" id="sd_sal"></div>'+rows+
-    '<div class="citem" id="btnSinSalsa" onclick="sinSalsa()"><span class="citem-name">No quiero salsa</span></div></div>';
+  return '<div class="dsec"><div class="dsec-hd">'+(n>1 ? n+' salsas incluidas' : 'Salsa incluida')+'</div><div class="dsec-desc">Podés repetir, elegir menos o ninguna.</div><div class="sel-disp" id="sd_sal"></div>'+
+    '<div class="citem" id="btnSinSalsa" onclick="sinSalsa()"><span class="citem-name">No quiero salsa</span></div>'+rows+'</div>';
 };
 window.chgS = function(k,d){
   var s = SALSAS.filter(function(x){ return slug(x)===k; })[0]; if(!s) return;
