@@ -3748,6 +3748,43 @@ buildBensHTML = function(sub){
     '<span class="to-flecha" style="font-size:18px;color:#fff;transition:transform .2s">▾</span></summary>'+
     '<div style="margin-top:10px">' + inner + '</div></details>';
 };
+// Vencimiento de TequePuntos: duran 60 días desde la última compra; aviso desde 7 días antes
+TO.venceInfo = function(){
+  var c = TO.cliente;
+  if(!c || !(c.puntos > 0) || !c.puntos_vence) return null;
+  var f = new Date(c.puntos_vence), dias = Math.ceil((f - Date.now()) / 86400000);
+  return { fecha: ('0'+f.getDate()).slice(-2)+'/'+('0'+(f.getMonth()+1)).slice(-2), dias: dias, pronto: dias <= 7 };
+};
+TO.pintarVence = function(){
+  var v = TO.venceInfo();
+  document.querySelectorAll('.to-vence').forEach(function(e){ e.remove(); });
+  if(!v) return;
+  var txt = v.pronto
+    ? '⏰ <b>Tus '+pts.toLocaleString('es-AR')+' TequePuntos vencen '+(v.dias <= 1 ? 'mañana' : 'el '+v.fecha)+'.</b> Canjealos en tu próximo pedido 🎁'
+    : 'Tus puntos vencen el '+v.fecha+'. Cada compra los renueva por 60 días más.';
+  var est = v.pronto
+    ? 'margin:12px 16px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#1E5EFF,#7B2FF7);color:#fff;font-size:14px;line-height:1.35'
+    : 'margin:10px 0 0;font-size:12px;color:rgba(255,255,255,.6);text-align:center';
+  var mk = function(){ var d = document.createElement('div'); d.className = 'to-vence'; d.style.cssText = est; d.innerHTML = txt; return d; };
+  var ps = document.querySelector('#s-puntos .pts-ring-card');
+  if(ps){ var d1 = mk(); if(v.pronto) d1.style.margin = '0 0 14px'; ps.parentNode.insertBefore(d1, ps); }
+  var cw = document.querySelector('#s-inicio .cats-wrap') || document.querySelector('.cats-wrap');
+  if(cw && v.pronto) cw.parentNode.insertBefore(mk(), cw);
+};
+if(typeof refrescarCliente === 'function'){
+var _refrVence = refrescarCliente;
+refrescarCliente = async function(){
+  var r = await _refrVence.apply(this, arguments);
+  try{ TO.pintarVence(); }catch(e){}
+  return r;
+};
+}
+var _bensVence = buildBensHTML;
+buildBensHTML = function(sub){
+  var h = _bensVence(sub), v = TO.venceInfo();
+  if(v && v.pronto) h = h.replace('<span style="font-size:13px;color:#fff!important;opacity:.95">', '<span style="font-size:13px;color:#fff!important;opacity:.95">⏰ Vencen '+(v.dias <= 1 ? 'mañana' : 'el '+v.fecha)+' · ');
+  return h;
+};
 
 /* ---------- MERCADOPAGO ---------- */
 var FN_PAGOS='https://udygwhekniczimieqxgv.supabase.co/functions/v1/pagos';
