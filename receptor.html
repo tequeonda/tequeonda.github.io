@@ -331,7 +331,7 @@ function card(p){
     :est==='aceptado'?`<div class="acts"><button class="b sm" data-t="${p.id}">🖨 Ticket</button><button class="b gold" data-l="${p.id}">Listo</button></div>`
     :`<div class="acts"><button class="b sm" data-t="${p.id}">🖨 Ticket</button><button class="b dark" data-e="${p.id}">Entregar</button></div>`;
   return `<div class="ped ${est==='pagado'?'nuevo':''}"><div class="top"><span class="cod">#${esc(p.codigo||p.id)}</span><span class="timer" data-since="${base}" data-est="${est}">${fmt(base)}</span></div>
-   <div class="cli">${cli}${p.beneficio?' · 🎁 '+esc(p.beneficio):''}</div><ul class="items">${items}</ul>
+   <div class="cli">${cli}</div>${p.nota?`<div style="background:#fff3cd;color:#5a3a00;border-radius:8px;padding:6px 8px;margin:-4px 0 8px;font-weight:600">📝 ${esc(p.nota)}</div>`:''}<ul class="items">${items}</ul>
    <div class="tot"><span>${p.metodo_pago==='en_local'?'💵 Cobrar al retirar':'Pagado (MercadoPago)'}</span><span>${money(p.total)}</span></div>${acts}</div>`;
 }
 function pintar(){
@@ -405,7 +405,7 @@ const m=nom.match(/(\d+)\s+(Teque[ñn]os?[^+(]*)/i);
 if(m)L.unshift({n:Number(m[1])*q,t:m[2].trim(),k:'teque'});
 else if(!L.length||nota)L.unshift({n:q,t:nom,k:tkTipo(nom,cat)});
 }
-if(d&&d.premio)L.push({n:0,t:String(d.premio),k:'',nota:true});
+if(d&&d.premio)L.push({n:0,t:String(d.premio)+(cat==='bebidas'?' · o bebida equivalente':''),k:'',nota:true});
 return L;
 }
 function ticket(p){
