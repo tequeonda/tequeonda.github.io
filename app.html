@@ -3603,6 +3603,37 @@ sb.rpc = function(nombre, args){
   });
 };
 
+// Saldo a favor: se muestra en el carrito y se descuenta solo al confirmar el pedido
+TO.saldoVigente = function(){
+  var c = TO.cliente; if(!c || !(Number(c.saldo) > 0) || !c.saldo_vence) return 0;
+  return new Date(c.saldo_vence) > new Date() ? Number(c.saldo) : 0;
+};
+var _resumenSaldo = buildResumenHTML;
+buildResumenHTML = function(c){
+  var h = _resumenSaldo(c), s = TO.saldoVigente();
+  if(!s) return h;
+  var vence = new Date(TO.cliente.saldo_vence).toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit'});
+  var usa = Math.min(s, Number(c.total)||0);
+  var box = '<div style="background:rgba(0,168,45,.15);border:2px solid #00a82d;border-radius:12px;padding:10px 12px;margin:0 0 12px">'+
+    '<div style="font-weight:800;font-size:15px">💰 Tenés '+fmtP(s)+' de saldo a favor</div>'+
+    '<div style="font-size:13px;margin-top:2px">Al confirmar se descuentan '+fmtP(usa)+' y pagás '+fmtP(Math.max(0,(Number(c.total)||0)-usa))+'. Vence el '+vence+'.</div></div>';
+  var marcas = ['⏰ ¿Cuándo lo retirás?', '📝 Nota para el local'], ancla = -1;
+  for(var i=0;i<marcas.length && ancla<0;i++){ var k = h.indexOf(marcas[i]); if(k >= 0) ancla = h.lastIndexOf('<div class="cart-sec-title"', k); }
+  if(ancla < 0) ancla = h.indexOf('<button class="cbtn" id="toConfirm"');
+  return ancla < 0 ? h : h.slice(0, ancla) + box + h.slice(ancla);
+};
+var _rpcSaldo = sb.rpc;
+sb.rpc = function(nombre, args){
+  var q = _rpcSaldo.call(sb, nombre, args);
+  if(nombre !== 'crear_pedido' || !TO.saldoVigente()) return q;
+  return Promise.resolve(q).then(async function(r){
+    if(!r.error && r.data && r.data.id){
+      try{ var rr = await sb.rpc('pedido_usar_saldo', {p_pedido:r.data.id}); if(rr && rr.data) Object.assign(r.data, rr.data, {nota:r.data.nota, retira_hora:r.data.retira_hora}); }catch(e){}
+    }
+    return r;
+  });
+};
+
 /* ---------- MERCADOPAGO ---------- */
 var FN_PAGOS='https://udygwhekniczimieqxgv.supabase.co/functions/v1/pagos';
 async function llamarPagos(datos){
