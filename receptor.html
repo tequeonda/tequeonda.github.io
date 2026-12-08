@@ -64,6 +64,31 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
   #ticket{display:block;position:absolute;left:0;top:0;width:72mm;font:16px/1.3 Arial,Helvetica,sans-serif;color:#000}
   @page{size:80mm auto;margin:3mm}
 }
+/* Panel unificado: pestañas, pago, WhatsApp, menú */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line);padding:8px 12px}
+.tabs button{border:0;background:transparent;border-radius:22px;padding:10px 18px;font:700 16px 'Fira Sans';cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}
+.tabs button.on{background:var(--gold)}
+.tabs .bd{background:var(--red);color:#fff;border-radius:10px;padding:0 8px;font-size:13px}
+.vista{padding:12px;max-width:1000px;margin:0 auto}
+.pagob{border-radius:10px;padding:8px 10px;margin:0 0 8px;color:#fff;display:flex;flex-direction:column;gap:2px}
+.pagob b{font-family:'Bebas Neue';font-size:26px;letter-spacing:1px;line-height:1}
+.pagob span{font-size:13px;font-weight:600}
+.pagob.pag{background:#0b7a2a}.pagob.cob{background:var(--red)}
+.ped.cobrar{border-color:var(--red)}
+.wa{display:flex;align-items:center;justify-content:center;gap:6px;background:#e3f5e8;color:#0b6b25;border-radius:10px;padding:10px;font-weight:700;text-decoration:none;margin-bottom:8px;min-height:44px}
+.card2{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card2 h2{font-family:'Bebas Neue';font-size:26px;margin:0 0 8px}
+.mrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eeece5}
+.mrow .nm{flex:1;font-weight:600}
+.mrow .cd{font-family:'Oswald';background:var(--ink);color:var(--gold);border-radius:4px;padding:2px 6px;font-size:12px}
+.tg{min-width:118px;min-height:44px;border-radius:22px;font:700 14px 'Fira Sans';cursor:pointer}
+.tg.si{background:#e3f5e8;color:#0b6b25;border:1px solid #9fd5ae}.tg.no{background:#fde8e8;color:#a11d1d;border:1px solid #f3b4b4}
+.chipf{border:1px solid var(--line);background:#fff;border-radius:18px;padding:8px 14px;font:600 14px 'Fira Sans';cursor:pointer}
+.chipf.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font-family:'Bebas Neue';font-size:34px;line-height:1.1}
+.kpi span{font-size:13px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -80,6 +105,15 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
 </header>
 <div class="pausa" id="pausaBar">PEDIDOS PAUSADOS · la app no recibe pedidos para este local</div>
 
+<nav class="tabs" id="tabs" hidden>
+  <button data-tab="ped" class="on">Pedidos <span class="bd" id="bdN" hidden>0</span></button>
+  <button data-tab="menu">Menú</button>
+  <button data-tab="local">Local</button>
+  <button data-tab="hoy">Hoy</button>
+</nav>
+<div class="vista" id="vMenu" hidden></div>
+<div class="vista" id="vLocal" hidden></div>
+<div class="vista" id="vHoy" hidden></div>
 <div class="cols" id="tablero" hidden>
   <div class="col"><h2>Nuevos <span class="n" id="nN">0</span></h2><div id="cN"></div></div>
   <div class="col"><h2>En preparación <span class="n" id="nP">0</span></h2><div id="cP"></div></div>
@@ -499,6 +533,127 @@ $('#bHist').onclick=async()=>{
   show('#ovHist');
 };
 $('#hNo').onclick=()=>show('#ovHist',false);
+
+/* ---------- PANEL UNIFICADO: pestañas Pedidos · Menú · Local · Hoy ---------- */
+let tabAct='ped', menuData=null, menuFiltro={q:'',solo:''};
+const DIAS_N={lun:'Lunes',mar:'Martes',mie:'Miércoles',jue:'Jueves',vie:'Viernes',sab:'Sábado',dom:'Domingo'};
+function telWa(t){
+  let d=String(t||'').replace(/\D/g,'');
+  if(!d)return'';
+  d=d.replace(/^0+/,'');
+  if(d.startsWith('54')){ if(!d.startsWith('549')&&d.length===12)d='549'+d.slice(2); return d; }
+  if(d.length===10)return'549'+d;
+  return d;
+}
+function waLink(p){
+  const n=telWa(p.clientes&&p.clientes.telefono); if(!n)return'';
+  const nom=(p.clientes&&p.clientes.nombre||'').split(' ')[0];
+  const loc=sucData?sucData.nombre:'';
+  const cobrar=p.metodo_pago==='en_local'?` Total a pagar al retirar: ${money(p.total)}.`:'';
+  const msg=p.estado==='listo'
+    ?`¡Hola ${nom}! Tu pedido #${p.codigo||p.id} ya está listo para retirar en Teque Onda ${loc}${sucData&&sucData.direccion?' ('+sucData.direccion+')':''}.${cobrar}`
+    :`¡Hola ${nom}! Te escribimos de Teque Onda ${loc}. Recibimos tu pedido #${p.codigo||p.id} y ya lo estamos preparando.${cobrar}`;
+  return `<a class="wa" href="https://wa.me/${n}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 WhatsApp al cliente</a>`;
+}
+const _cardBase=card;
+card=function(p){
+  const loc=p.metodo_pago==='en_local';
+  const pago=`<div class="pagob ${loc?'cob':'pag'}"><b>${loc?'COBRAR '+money(p.total):'PAGADO · NO COBRAR'}</b><span>${loc?'No está pago: efectivo o tarjeta al retirar':'Mercado Pago'+(p.mp_payment_id?' · Op. '+esc(p.mp_payment_id):'')}</span></div>`;
+  let h=_cardBase(p).replace(/<div class="tot">[\s\S]*?<\/div>/,`${pago}<div class="tot"><span>Total</span><span>${money(p.total)}</span></div>${waLink(p)}`);
+  if(loc)h=h.replace('<div class="ped ','<div class="ped cobrar ');
+  return h;
+};
+const _pintarBase=pintar;
+pintar=function(){
+  _pintarBase();
+  const n=[...peds.values()].filter(p=>p.estado==='pagado').length;
+  const bd=$('#bdN'); if(bd){bd.textContent=n;bd.hidden=!n;}
+};
+const _retiroBase=confirmarRetiro;
+confirmarRetiro=function(p,como){
+  _retiroBase(p,como);
+  const cobra=p.metodo_pago==='en_local'&&p.estado==='listo';
+  if(cobra)$('#retInfo').insertAdjacentHTML('afterbegin',`<div class="pagob cob" style="margin-bottom:10px"><b>COBRAR ${money(p.total)}</b><span>No está pago. Cobrá antes de entregar.</span></div>`);
+  $('#retOk').textContent=cobra?`✓ Cobré ${money(p.total)} · Entregar`:'✓ Entregado';
+};
+function verTab(k){
+  tabAct=k;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===k));
+  $('#tablero').hidden=k!=='ped'; $('#vMenu').hidden=k!=='menu'; $('#vLocal').hidden=k!=='local'; $('#vHoy').hidden=k!=='hoy';
+  if(k==='menu')cargarMenu(); if(k==='local')pintarLocal(); if(k==='hoy')pintarHoy();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>verTab(b.dataset.tab));
+const _startBase=$('#bStart').onclick;
+$('#bStart').onclick=async()=>{
+  await _startBase();
+  $('#tabs').hidden=false; $('#bPausa').hidden=true; $('#bHist').hidden=true;
+  verTab('ped');
+};
+/* Menú: disponible / agotado en este local */
+async function cargarMenu(){
+  if(!menuData)$('#vMenu').innerHTML='<p>Cargando menú…</p>';
+  const [c,p,s]=await Promise.all([
+    sb.from('categorias').select('id,nombre,orden,activa').order('orden'),
+    sb.from('productos').select('id,nombre,categoria_id,activo,orden').order('orden'),
+    sb.from('stock_sucursal').select('producto_id,agotado').eq('sucursal_id',suc)
+  ]);
+  if(c.error||p.error||s.error){toast((c.error||p.error||s.error).message,true);return}
+  const ago={}; (s.data||[]).forEach(x=>{if(x.agotado)ago[x.producto_id]=1});
+  menuData={cats:(c.data||[]).filter(x=>x.activa!==false),prods:(p.data||[]).filter(x=>x.activo),ago};
+  pintarMenu();
+}
+function pintarMenu(){
+  if(!menuData)return;
+  const q=menuFiltro.q.toLowerCase(), A=menuData.ago;
+  const nAgo=menuData.prods.filter(p=>A[p.id]).length;
+  const lista=menuData.cats.map(c=>{
+    const ps=menuData.prods.filter(p=>p.categoria_id===c.id&&(!q||p.nombre.toLowerCase().includes(q)||p.id.toLowerCase().includes(q))&&(menuFiltro.solo!=='ago'||A[p.id]));
+    if(!ps.length)return'';
+    return `<div class="card2"><h2>${esc(c.nombre)}</h2>${ps.map(p=>`<div class="mrow"><span class="cd">${esc(p.id)}</span><span class="nm">${esc(p.nombre)}</span><button class="tg ${A[p.id]?'no':'si'}" data-ag="${esc(p.id)}">${A[p.id]?'Agotado':'Disponible'}</button></div>`).join('')}</div>`;
+  }).join('')||'<p class="vacio">Sin resultados.</p>';
+  $('#vMenu').innerHTML=`<div class="card2" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <input id="mq" placeholder="Buscar producto o código" value="${esc(menuFiltro.q)}" style="flex:1 1 220px">
+    <button class="chipf ${menuFiltro.solo?'':'on'}" data-solo="">Todos</button>
+    <button class="chipf ${menuFiltro.solo==='ago'?'on':''}" data-solo="ago">Agotados (${nAgo})</button>
+    <span style="font-size:13px;color:var(--muted);width:100%">Lo que marques acá vale solo para ${esc(sucData?sucData.nombre:suc)}. Se ven los productos visibles en la app.</span></div>${lista}`;
+  const mq=$('#mq'); mq.oninput=e=>{menuFiltro.q=e.target.value;const pos=e.target.selectionStart;pintarMenu();const n=$('#mq');n.focus();n.setSelectionRange(pos,pos)};
+  document.querySelectorAll('[data-solo]').forEach(b=>b.onclick=()=>{menuFiltro.solo=b.dataset.solo;pintarMenu()});
+  document.querySelectorAll('[data-ag]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.ag, val=!menuData.ago[id]; b.disabled=true;
+    const r=await sb.from('stock_sucursal').upsert({producto_id:id,sucursal_id:suc,agotado:val},{onConflict:'producto_id,sucursal_id'});
+    if(r.error){toast(r.error.message,true);b.disabled=false;return}
+    if(val)menuData.ago[id]=1;else delete menuData.ago[id];
+    toast(val?'Marcado agotado':'Disponible de nuevo'); pintarMenu();
+  });
+}
+/* Local: pausa y horarios */
+function pintarLocal(){
+  const s=sucData||{}, h=s.horarios||{};
+  $('#vLocal').innerHTML=`<div class="card2"><h2>${esc(s.nombre||suc)}</h2><p style="margin:0 0 10px;color:var(--muted)">${esc(s.direccion||'')}</p>
+    <p style="font-weight:700;margin:0 0 10px">${s.pausada?'<span class="dot bad"></span> Pedidos pausados: la app no deja pedir en este local.':'<span class="dot ok"></span> Recibiendo pedidos.'}</p>
+    <button class="b ${s.pausada?'gold':'dark'}" id="lPausa" style="width:100%">${s.pausada?'▶ Reanudar pedidos':'⏸ Pausar pedidos'}</button></div>
+    <div class="card2"><h2>Horarios</h2>${Object.keys(DIAS_N).map(d=>`<div class="mrow"><span class="nm">${DIAS_N[d]}</span><span>${h[d]?esc(h[d][0])+' a '+esc(h[d][1])+' h':'Cerrado'}</span></div>`).join('')}
+    <p style="font-size:13px;color:var(--muted)">Los horarios se cambian desde el panel de administración.</p></div>`;
+  $('#lPausa').onclick=async()=>{await $('#bPausa').onclick();pintarLocal()};
+}
+/* Hoy: resumen del día */
+async function pintarHoy(){
+  $('#vHoy').innerHTML='<p>Cargando…</p>';
+  const d=new Date();d.setHours(0,0,0,0);
+  const {data,error}=await sb.from('pedidos').select('codigo,estado,total,creado,metodo_pago,motivo_rechazo,clientes(nombre)').eq('sucursal_id',suc).gte('creado',d.toISOString()).order('creado',{ascending:false});
+  if(error){toast(error.message,true);return}
+  const L=data||[], ent=L.filter(p=>p.estado==='retirado'), curso=L.filter(p=>['pagado','aceptado','listo'].includes(p.estado)), rech=L.filter(p=>p.estado==='rechazado');
+  const sum=a=>a.reduce((x,p)=>x+Number(p.total),0);
+  const mp=ent.filter(p=>p.metodo_pago!=='en_local'), loc=ent.filter(p=>p.metodo_pago==='en_local');
+  const est={pagado:'Nuevo',aceptado:'En preparación',listo:'Listo',retirado:'Entregado',rechazado:'Rechazado',pendiente_pago:'Esperando pago',cancelado:'Cancelado'};
+  $('#vHoy').innerHTML=`<div class="kpis">
+    <div class="kpi"><span>Entregados</span><b>${ent.length}</b><span>${money(sum(ent))}</span></div>
+    <div class="kpi"><span>Pagados por Mercado Pago</span><b>${mp.length}</b><span>${money(sum(mp))}</span></div>
+    <div class="kpi"><span>Cobrados en el local</span><b>${loc.length}</b><span>${money(sum(loc))}</span></div>
+    <div class="kpi"><span>En curso / rechazados</span><b>${curso.length} / ${rech.length}</b><span>hoy</span></div></div>
+    <div class="card2"><h2>Pedidos de hoy</h2>${L.map(p=>`<div class="mrow"><span class="cd">#${esc(p.codigo||'')}</span><span class="nm">${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})} · ${esc(p.clientes?p.clientes.nombre:'')}</span><span>${est[p.estado]||esc(p.estado)}${p.estado==='rechazado'&&p.motivo_rechazo?': '+esc(p.motivo_rechazo):''}</span><b>${money(p.total)}</b></div>`).join('')||'<p class="vacio">Todavía no hay pedidos hoy.</p>'}</div>`;
+}
 
 sb.auth.getSession().then(({data})=>{if(data.session)init()});
 </script>
