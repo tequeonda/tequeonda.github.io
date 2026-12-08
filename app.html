@@ -3603,6 +3603,101 @@ sb.rpc = function(nombre, args){
   });
 };
 
+// El botón "Confirmar pedido" ya no queda fijo abajo: aparece al final del carrito, después de la nota y la hora
+(function(){ var st=document.createElement('style'); st.textContent='.cb{position:static!important;background:none!important;padding:16px 0 calc(24px + env(safe-area-inset-bottom,0px))!important}'; document.head.appendChild(st); })();
+// Entrega y pago: Retiro o Envío por barrio (envío siempre con Mercado Pago);
+// pago en el local solo para clientes fijos (desde N pedidos retirados) y para retiro.
+TO.ent = TO.ent || {tipo:'retiro', zona:'', dir:''};
+TO.pagoLocal = false; TO.zonas = []; TO.minLocal = 2;
+TO.cargarZonas = async function(){
+  try{
+    var r = await sb.from('zonas_envio').select('*').eq('activo', true).order('orden').order('barrio');
+    TO.zonas = r.data || [];
+    var t = await sb.from('textos_app').select('valor').eq('clave', 'min_retiros_pago_local').maybeSingle();
+    if(t.data && Number(t.data.valor) >= 0) TO.minLocal = Number(t.data.valor);
+  }catch(e){}
+};
+TO.cargarZonas();
+TO.esMP = function(){ return TO.modo === 'mercadopago'; };
+TO.zonasSuc = function(){ return (TO.zonas||[]).filter(function(z){ return z.sucursal_id === TO.suc; }); };
+TO.zonaSel = function(){ var id = String(TO.ent.zona); return TO.zonasSuc().filter(function(z){ return String(z.id) === id; })[0] || null; };
+TO.puedeLocal = function(){ return TO.esMP() && TO.ent.tipo !== 'envio' && !!TO.cliente && !TO.cliente.pago_local_bloqueado && (TO.nPedidos||0) >= TO.minLocal; };
+TO.setEnt = function(t){ TO.ent.tipo = t; if(t === 'envio') TO.pagoLocal = false; renderCart(); };
+TO.setPagoLocal = function(v){ TO.pagoLocal = !!v && TO.puedeLocal(); renderCart(); };
+var _calcEnt = calcCart;
+calcCart = function(sub){
+  var c = _calcEnt(sub), z = TO.ent.tipo === 'envio' ? TO.zonaSel() : null;
+  c.envioBarrio = z ? Number(z.costo) : 0; c.total += c.envioBarrio;
+  return c;
+};
+var _pagoEnt = buildPagoHTML;
+buildPagoHTML = function(){
+  if(!TO.esMP()) return _pagoEnt();
+  var zs = TO.zonasSuc(), env = TO.ent.tipo === 'envio' && zs.length, z = TO.zonaSel();
+  var tit = function(t){ return '<div class="cart-sec-title" style="opacity:1!important;color:#F7B500!important;font-weight:800;font-size:14px!important">'+t+'</div>'; };
+  var pill = function(on, dis){ return 'flex:1;padding:12px 8px;border-radius:12px;font:inherit;font-weight:800;font-size:14px;cursor:'+(dis?'default':'pointer')+';border:2px solid #F7B500;'+(dis?'opacity:.4;':'')+(on?'background:#F7B500;color:#111':'background:transparent;color:#F7B500'); };
+  var campo = 'width:100%;box-sizing:border-box;padding:12px;border-radius:12px;font:inherit;font-size:15px;background:#fff;color:#111;-webkit-text-fill-color:#111;border:2px solid #F7B500;margin:0 0 10px';
+  var h = '<div style="margin-bottom:14px">';
+  if(zs.length){
+    h += tit('🛵 ¿Cómo lo recibís?')+'<div style="display:flex;gap:8px;margin:0 0 10px">'+
+      '<button type="button" onclick="TO.setEnt(\'retiro\')" style="'+pill(!env)+'">Retiro en el local</button>'+
+      '<button type="button" onclick="TO.setEnt(\'envio\')" style="'+pill(env)+'">Envío a domicilio</button></div>';
+    if(env){
+      h += '<select onchange="TO.ent.zona=this.value;renderCart()" style="'+campo+'"><option value="">Elegí tu barrio</option>'+
+        zs.map(function(x){ return '<option value="'+x.id+'"'+(String(x.id)===String(TO.ent.zona)?' selected':'')+'>'+esc(x.barrio)+' · envío '+fmtP(x.costo)+'</option>'; }).join('')+'</select>'+
+        '<input placeholder="Dirección: calle, número, piso/depto" value="'+esc(TO.ent.dir)+'" oninput="TO.ent.dir=this.value" style="'+campo+'">'+
+        '<div style="font-size:13px;opacity:.85;margin:-2px 0 10px">El envío se paga junto con el pedido por Mercado Pago. Lo hacemos con apps de mensajería.</div>';
+    }
+  }
+  if(!env){
+    var ok = TO.puedeLocal();
+    var faltan = Math.max(0, TO.minLocal - (TO.nPedidos||0));
+    h += tit('💳 ¿Cómo pagás?')+'<div style="display:flex;gap:8px;margin:0 0 6px">'+
+      '<button type="button" onclick="TO.setPagoLocal(false)" style="'+pill(!TO.pagoLocal)+'">Mercado Pago</button>'+
+      '<button type="button" '+(ok?'onclick="TO.setPagoLocal(true)"':'disabled')+' style="'+pill(TO.pagoLocal, !ok)+'">En el local</button></div>'+
+      '<div style="font-size:13px;opacity:.85;margin:0 0 4px">'+(TO.pagoLocal ? 'Pagás al retirar: efectivo o tarjeta.' :
+        ok ? 'Como cliente frecuente podés pagar al retirar.' :
+        (TO.cliente && TO.cliente.pago_local_bloqueado) ? 'El pago en el local no está disponible para tu cuenta.' :
+        'Pagar en el local se habilita después de '+TO.minLocal+' pedidos retirados'+(faltan && TO.nPedidos ? ' (te falta'+(faltan>1?'n ':' ')+faltan+')' : '')+'.')+'</div>';
+  }
+  return h+'</div>';
+};
+var _resumenEnt = buildResumenHTML;
+buildResumenHTML = function(c){
+  var h = _resumenEnt(c);
+  if(TO.esMP() && TO.ent.tipo === 'envio' && TO.zonasSuc().length){
+    var z = TO.zonaSel();
+    h = h.replace('Gratis &middot; Retiro', z ? fmtP(z.costo)+' · '+esc(z.barrio) : 'Elegí tu barrio');
+  }
+  if(TO.esMP() && TO.pagoLocal && TO.ent.tipo !== 'envio') h = h.replace('Pagar con MercadoPago', 'Confirmar pedido');
+  return h;
+};
+var _confEnt = TO.confirmar;
+TO.confirmar = async function(){
+  if(TO.esMP() && TO.ent.tipo === 'envio' && TO.zonasSuc().length){
+    if(!TO.zonaSel()){ showToast('Elegí tu barrio para el envío', 0); return; }
+    if(String(TO.ent.dir||'').trim().length < 5){ showToast('Escribí la dirección de entrega', 0); return; }
+  }
+  return _confEnt.apply(this, arguments);
+};
+var _rpcEnt = sb.rpc;
+sb.rpc = function(nombre, args){
+  var q = _rpcEnt.call(sb, nombre, args);
+  if(nombre !== 'crear_pedido' || !TO.esMP()) return q;
+  var envio = TO.ent.tipo === 'envio' && TO.zonaSel(), local = !envio && TO.pagoLocal && TO.puedeLocal();
+  if(!envio && !local) return q;
+  var zona = envio ? TO.zonaSel().id : null, dir = String(TO.ent.dir||'').trim();
+  return Promise.resolve(q).then(async function(r){
+    if(!r.error && r.data && r.data.id){
+      var rr = envio ? await sb.rpc('pedido_envio', {p_pedido:r.data.id, p_zona:zona, p_direccion:dir})
+                     : await sb.rpc('pedido_pago_local', {p_pedido:r.data.id});
+      if(rr && rr.error) showToast(rr.error.message, 0);
+      else if(rr && rr.data){ Object.assign(r.data, rr.data, {nota:r.data.nota, retira_hora:r.data.retira_hora}); if(envio){ TO.ent = {tipo:'retiro', zona:'', dir:''}; } TO.pagoLocal = false; }
+    }
+    return r;
+  });
+};
+
 // Saldo a favor: se muestra en el carrito y se descuenta solo al confirmar el pedido
 TO.saldoVigente = function(){
   var c = TO.cliente; if(!c || !(Number(c.saldo) > 0) || !c.saldo_vence) return 0;
