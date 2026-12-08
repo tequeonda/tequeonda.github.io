@@ -697,6 +697,43 @@ pintar=function(){
 };
 setInterval(()=>{ if([...peds.values()].some(p=>p.retira_hora&&p.estado==='pagado'))pintar(); },30000);
 
+/* ---------- PASAR A OTRO LOCAL y SALDO A FAVOR ---------- */
+function nomSuc(id){ const s=(window._sucs||[]).find(x=>x.id===id); return s?s.nombre:id; }
+const _cardDS=card;
+card=function(p){
+  let h=_cardDS(p);
+  let extra='';
+  if(p.derivado_de)h=h.replace('<div class="cli">',`<div style="background:#f1e8ff;color:#4c1d95;border-radius:8px;padding:4px 8px;margin:4px 0 6px;font-weight:700;font-size:14px">🔁 Derivado de ${esc(nomSuc(p.derivado_de))}</div><div class="cli">`);
+  if(Number(p.saldo_usado)>0)extra+=`<div style="font-size:13px;color:#0b6b25;font-weight:700;margin:-4px 0 8px">💰 Usó ${money(p.saldo_usado)} de saldo a favor</div>`;
+  if(['pagado','aceptado'].includes(p.estado))(window._sucs||[]).filter(s=>s.id!==suc).forEach(s=>{
+    extra+=`<button class="b sm" style="width:100%;margin-bottom:8px;border-style:dashed" data-dv="${p.id}|${esc(s.id)}">🔁 Pasar a ${esc(s.nombre)}</button>`;
+  });
+  if(['pagado','aceptado','listo'].includes(p.estado)&&(p.metodo_pago!=='en_local'||Number(p.saldo_usado)>0))
+    extra+=`<button class="b sm" style="width:100%;margin-bottom:8px" data-sf="${p.id}">💰 Cancelar con saldo a favor</button>`;
+  return extra?h.replace(/<div class="acts/,extra+'<div class="acts'):h;
+};
+const _pintarDS=pintar;
+pintar=function(){
+  _pintarDS();
+  document.querySelectorAll('[data-dv]').forEach(b=>b.onclick=async()=>{
+    const [id,dest]=b.dataset.dv.split('|'), p=peds.get(+id); if(!p)return;
+    if(!confirm(`¿Pasar el pedido #${p.codigo} a ${nomSuc(dest)}?\n\nSale de este local y a ${nomSuc(dest)} le entra como pedido nuevo (con sonido).`))return;
+    b.disabled=true;
+    const {error}=await sb.rpc('pedido_derivar',{p_pedido:+id,p_sucursal:dest});
+    if(error){toast(error.message,true);b.disabled=false;return}
+    peds.delete(+id); pintar(); toast('Pedido pasado a '+nomSuc(dest));
+  });
+  document.querySelectorAll('[data-sf]').forEach(b=>b.onclick=async()=>{
+    const p=peds.get(+b.dataset.sf); if(!p)return;
+    const monto=(p.metodo_pago!=='en_local'?Number(p.total):0)+Number(p.saldo_usado||0);
+    if(!confirm(`¿Cancelar el pedido #${p.codigo} y dejarle ${money(monto)} de saldo a favor a ${p.clientes?p.clientes.nombre:'el cliente'}?\n\nNo se devuelve dinero. Lo usa en su próxima compra en la app (vence en 30 días).`))return;
+    b.disabled=true;
+    const {error}=await sb.rpc('pedido_saldo',{p_pedido:p.id,p_motivo:'Cancelado con saldo a favor'});
+    if(error){toast(error.message,true);b.disabled=false;return}
+    peds.delete(p.id); pintar(); toast('Pedido cancelado · saldo a favor cargado');
+  });
+};
+
 sb.auth.getSession().then(({data})=>{if(data.session)init()});
 </script>
 </body>
