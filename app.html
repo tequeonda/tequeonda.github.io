@@ -3540,6 +3540,28 @@ TO.confirmar = async function(){
   seguirPedido(r.data);
 };
 
+// Nota del cliente para el local: campo opcional antes de confirmar; se guarda con pedido_nota
+TO.nota = TO.nota || '';
+var _resumenNota = buildResumenHTML;
+buildResumenHTML = function(c){
+  var h = _resumenNota(c);
+  var campo = '<div class="cart-sec-title">Nota para el local (opcional)</div>'+
+    '<textarea id="toNota" maxlength="200" rows="2" placeholder="Ej: sin servilletas, paso a las 22:15, timbre roto…" oninput="TO.nota=this.value" '+
+    'style="width:100%;box-sizing:border-box;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;resize:vertical;background:rgba(128,128,128,.12);color:inherit;border:1px solid rgba(128,128,128,.35);margin:0 0 12px">'+esc(TO.nota)+'</textarea>';
+  return h.replace('<button class="cbtn" id="toConfirm"', campo+'<button class="cbtn" id="toConfirm"');
+};
+var _rpcNota = sb.rpc.bind(sb);
+sb.rpc = function(nombre, args){
+  var q = _rpcNota(nombre, args), nota = String(TO.nota||'').trim();
+  if(nombre !== 'crear_pedido' || !nota) return q;
+  return Promise.resolve(q).then(async function(r){
+    if(!r.error && r.data && r.data.id){
+      try{ await _rpcNota('pedido_nota', {p_pedido:r.data.id, p_nota:nota}); r.data.nota = nota; TO.nota = ''; }catch(e){}
+    }
+    return r;
+  });
+};
+
 /* ---------- MERCADOPAGO ---------- */
 var FN_PAGOS='https://udygwhekniczimieqxgv.supabase.co/functions/v1/pagos';
 async function llamarPagos(datos){
