@@ -463,6 +463,7 @@ const resumen=TK_TIPOS.filter(([k])=>tot[k]).map(([k,n])=>`<span>${n}: <b>${tot[
 $('#ticket').innerHTML=`<div style="text-align:center;border-bottom:2px dashed #000;padding-bottom:6px"><div style="font-size:30px;font-weight:900;letter-spacing:2px">TEQUE ONDA</div><div style="font-size:17px;font-weight:700">${esc((sucData?sucData.nombre:'').toUpperCase())} · APP</div></div>
 <div style="${neg}text-align:center;font-size:46px;font-weight:900;margin-top:8px;padding:4px 0;line-height:1.1">#${esc(p.codigo||p.id)}</div>
 <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:700;margin-top:6px"><span>Entró ${hr(p.creado)}</span><span>${new Date(p.creado).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})}</span></div>
+${p.tipo_entrega==='envio'?`<div style="${neg}padding:6px;margin-top:6px"><div style="font-size:22px;font-weight:900">ENVÍO · ${esc(p.zona||'')}</div><div style="font-size:16px;font-weight:700">${esc(p.direccion||'')}</div></div>`:''}
 ${p.retira_hora?`<div style="border:3px solid #000;text-align:center;font-size:24px;font-weight:900;padding:4px;margin-top:6px">RETIRA ${esc(String(p.retira_hora).slice(0,5))}</div>`:''}
 <div style="font-size:20px;font-weight:700;margin-top:8px">${esc(p.clientes?p.clientes.nombre:'Cliente')}${p.clientes&&p.clientes.es_conductor?' (conductor)':''}</div>
 ${tel.length>=4?`<div style="font-size:15px">Tel. termina en ${tel.slice(-4)}</div>`:''}
@@ -731,6 +732,27 @@ pintar=function(){
     const {error}=await sb.rpc('pedido_saldo',{p_pedido:p.id,p_motivo:'Cancelado con saldo a favor'});
     if(error){toast(error.message,true);b.disabled=false;return}
     peds.delete(p.id); pintar(); toast('Pedido cancelado · saldo a favor cargado');
+  });
+};
+
+/* ---------- ENVÍO y "NO RETIRÓ" ---------- */
+const _cardPE=card;
+card=function(p){
+  let h=_cardPE(p);
+  if(p.tipo_entrega==='envio')h=h.replace('<div class="cli">',`<div style="background:#111;color:#FFC72C;border-radius:10px;padding:6px 10px;margin:4px 0 8px"><b style="font-family:'Bebas Neue';font-size:24px;letter-spacing:1px">🛵 ENVÍO · ${esc(p.zona||'')}</b><div style="color:#fff;font-size:14px;font-weight:600">${esc(p.direccion||'')}</div><div style="color:#bbb;font-size:12px">Incluye envío ${money(p.costo_envio)} · pedir moto por app</div></div><div class="cli">`);
+  if(p.metodo_pago==='en_local'&&p.estado==='listo')h=h.replace(/<div class="acts/,`<button class="b sm" style="width:100%;margin-bottom:8px;color:var(--red);border-color:var(--red)" data-nr="${p.id}">🚫 No retiró</button><div class="acts`);
+  return h;
+};
+const _pintarPE=pintar;
+pintar=function(){
+  _pintarPE();
+  document.querySelectorAll('[data-nr]').forEach(b=>b.onclick=async()=>{
+    const p=peds.get(+b.dataset.nr); if(!p)return;
+    if(!confirm(`¿Marcar que ${p.clientes?p.clientes.nombre:'el cliente'} no retiró el pedido #${p.codigo}?\n\nSe cancela el pedido y ese cliente ya no va a poder elegir "pagar en el local" (vos lo podés volver a habilitar desde el panel).`))return;
+    b.disabled=true;
+    const {error}=await sb.rpc('pedido_no_retiro',{p_pedido:p.id});
+    if(error){toast(error.message,true);b.disabled=false;return}
+    peds.delete(p.id); pintar(); toast('Pedido cancelado: no retiró');
   });
 };
 
