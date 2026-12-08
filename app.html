@@ -3562,6 +3562,47 @@ sb.rpc = function(nombre, args){
   });
 };
 
+// Retiro programado: "Lo antes posible" o una hora de hoy (cada 15 min, desde 30 min en adelante, dentro del horario del local)
+TO.retira = TO.retira || '';
+TO.slots = function(){
+  var s = (TO.sucs||[]).find(function(x){ return x.id===TO.suc; }) || {};
+  var h = (s.horarios||{})[['dom','lun','mar','mie','jue','vie','sab'][new Date().getDay()]];
+  if(!h || !h[0] || !h[1]) return [];
+  var toM = function(t){ var a = String(t).split(':'); return Number(a[0])*60 + Number(a[1]); };
+  var ab = toM(h[0]), ci = toM(h[1]); if(ci <= ab) ci += 24*60;
+  var now = new Date(), n = now.getHours()*60 + now.getMinutes();
+  var start = Math.max(ab, Math.ceil((n+30)/15)*15), out = [];
+  for(var m = start; m <= ci-15 && m < 24*60; m += 15) out.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
+  return out;
+};
+TO.setRetira = function(v){ TO.retira = v || ''; if(typeof renderCart==='function') renderCart(); };
+var _resumenProg = buildResumenHTML;
+buildResumenHTML = function(c){
+  var h = _resumenProg(c), sl = TO.slots();
+  if(TO.retira && sl.indexOf(TO.retira) < 0) TO.retira = '';
+  var pill = function(on){ return 'flex:1;padding:12px 10px;border-radius:12px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;border:2px solid #F7B500;'+(on?'background:#F7B500;color:#111':'background:transparent;color:#F7B500'); };
+  var campo = '<div class="cart-sec-title" style="opacity:1!important;color:#F7B500!important;font-weight:800;font-size:14px!important">⏰ ¿Cuándo lo retirás?</div>'+
+    '<div style="display:flex;gap:8px;margin:0 0 8px"><button type="button" onclick="TO.setRetira(\'\')" style="'+pill(!TO.retira)+'">Lo antes posible</button>'+
+    (sl.length ? '<button type="button" onclick="TO.setRetira(TO.slots()[0])" style="'+pill(!!TO.retira)+'">Programar hora</button>' : '')+'</div>'+
+    (TO.retira ? '<select onchange="TO.retira=this.value" style="width:100%;padding:12px;border-radius:12px;font:inherit;font-size:16px;font-weight:700;background:#fff;color:#111;-webkit-text-fill-color:#111;border:2px solid #F7B500;margin:0 0 12px">'+
+      sl.map(function(x){ return '<option value="'+x+'"'+(x===TO.retira?' selected':'')+'>Hoy a las '+x+' h</option>'; }).join('')+'</select>' :
+      (sl.length ? '' : '<div style="font-size:13px;opacity:.75;margin:0 0 12px">Hoy ya no quedan horarios para programar.</div>'));
+  var iN = h.indexOf('📝 Nota para el local'), ancla = iN >= 0 ? h.lastIndexOf('<div class="cart-sec-title"', iN) : -1;
+  if(ancla < 0) ancla = h.indexOf('<button class="cbtn" id="toConfirm"');
+  return ancla < 0 ? h : h.slice(0, ancla) + campo + h.slice(ancla);
+};
+var _rpcProg = sb.rpc;
+sb.rpc = function(nombre, args){
+  var hora = TO.retira, q = _rpcProg.call(sb, nombre, args);
+  if(nombre !== 'crear_pedido' || !hora) return q;
+  return Promise.resolve(q).then(async function(r){
+    if(!r.error && r.data && r.data.id){
+      try{ await sb.rpc('pedido_programar', {p_pedido:r.data.id, p_hora:hora}); r.data.retira_hora = hora; TO.retira = ''; }catch(e){}
+    }
+    return r;
+  });
+};
+
 /* ---------- MERCADOPAGO ---------- */
 var FN_PAGOS='https://udygwhekniczimieqxgv.supabase.co/functions/v1/pagos';
 async function llamarPagos(datos){
