@@ -3397,6 +3397,40 @@ addToCart = function(){
   if(cart.length!==antes && typeof updateBadge==='function') updateBadge();
 };
 
+// Salsas con contador: se pueden repetir (2 de ajo), elegir menos o ninguna ("No quiero salsa").
+// Por defecto viene la de ajo. Si queda en cero, el pedido dice "Sin salsa".
+var dSalsaCnt = {}, dSalsaMax = 0;
+function salsasSync(){
+  var l = [], tot = 0;
+  SALSAS.forEach(function(s){ var c = dSalsaCnt[s]||0; tot += c; if(c>0) l.push(c>1 ? c+'x '+s : s);
+    var v = G('sv_'+slug(s)); if(v) v.textContent = c;
+    var r = G('sr_'+slug(s)); if(r) r.className = 'ritem'+(c>0?' on':''); });
+  dSalsas = l.length ? l : (dSalsaMax ? ['Sin salsa'] : []);
+  var sd = G('sd_sal'); if(sd) sd.textContent = tot ? tot+' / '+dSalsaMax+' elegida'+(dSalsaMax>1?'s':'') : 'Sin salsa';
+  var b = G('btnSinSalsa'); if(b) b.className = 'citem'+(tot?'':' on');
+}
+sSec = function(n){
+  dSalsaCnt = {}; dSalsaMax = n;
+  var def = SALSAS.filter(function(s){ return /ajo/i.test(s); })[0] || SALSAS[0];
+  if(def) dSalsaCnt[def] = n;
+  var rows = SALSAS.map(function(s){ var k = slug(s);
+    return '<div class="ritem" id="sr_'+k+'"><span class="ritem-name">'+s+'</span><div class="rctr"><button class="rbtn rm" onclick="chgS(\''+k+'\',-1)">-</button><span class="rv" id="sv_'+k+'">0</span><button class="rbtn rp" onclick="chgS(\''+k+'\',1)">+</button></div></div>'; }).join('');
+  setTimeout(salsasSync, 0); salsasSync();
+  return '<div class="dsec"><div class="dsec-hd">'+(n>1 ? n+' salsas incluidas' : 'Salsa incluida')+'</div><div class="dsec-desc">Podés repetir, elegir menos o ninguna.</div><div class="sel-disp" id="sd_sal"></div>'+rows+
+    '<div class="citem" id="btnSinSalsa" onclick="sinSalsa()"><span class="citem-name">No quiero salsa</span></div></div>';
+};
+window.chgS = function(k,d){
+  var s = SALSAS.filter(function(x){ return slug(x)===k; })[0]; if(!s) return;
+  var tot = 0; Object.keys(dSalsaCnt).forEach(function(x){ tot += dSalsaCnt[x]; });
+  var cur = dSalsaCnt[s]||0;
+  if(d>0){
+    if(tot>=dSalsaMax){ if(dSalsaMax===1){ dSalsaCnt = {}; } else return; }
+  } else if(cur<=0) return;
+  dSalsaCnt[s] = (dSalsaCnt[s]||0)+d;
+  salsasSync();
+};
+window.sinSalsa = function(){ dSalsaCnt = {}; salsasSync(); };
+
 // Favoritos se recuerdan en el celular
 var _toggleFavIdx = window.toggleFavIdx;
 if(_toggleFavIdx) window.toggleFavIdx = function(){ _toggleFavIdx.apply(this,arguments); lsSet('to_favs',JSON.stringify(favs)); };
