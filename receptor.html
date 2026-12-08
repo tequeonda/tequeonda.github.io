@@ -214,7 +214,7 @@ $('#bStart').onclick=async()=>{
   ['#bScan','#bPausa','#bHist','#bSalir','#bSon','#bCuenta'].forEach(b=>$(b).hidden=false);
   $('#bCuenta').onclick=pasarCuenta;
   pintarPausa();
-  const {data:pr}=await sb.from('productos').select('id,nombre');(pr||[]).forEach(p=>prods[p.id]=p.nombre);
+  const {data:pr}=await sb.from('productos').select('id,nombre,categoria_id');(pr||[]).forEach(p=>{prods[p.id]=p.nombre;prodCat[p.id]=p.categoria_id});
   await cargar(); suscribir();
   setInterval(tick,1000);
   setInterval(cargar,60000); // respaldo por si se corta el tiempo real
@@ -373,7 +373,41 @@ $('#bPausa').onclick=async()=>{
 };
 function pintarPausa(){$('#pausaBar').style.display=sucData&&sucData.pausada?'block':'none';$('#bPausa').textContent=sucData&&sucData.pausada?'▶ Reanudar pedidos':'⏸ Pausar pedidos';$('#bPausa').className='hb'+(sucData&&sucData.pausada?' red':'')}
 
-/* ---------- TICKET (grande, 80 mm) ---------- */
+/* ---------- TICKET CHECKLIST (80 mm) ---------- */
+const prodCat={};
+const TK_TIPOS=[['teque','Tequeños'],['yoyo','Teque Yoyos'],['emp','Empanadas'],['past','Pastelitos'],['salsa','Salsas'],['beb','Bebidas']];
+function tkTipo(txt,cat){
+const t=String(txt).toLowerCase();
+if(/yoyo/.test(t))return'yoyo';
+if(/^emp\.|empanada/.test(t))return'emp';
+if(/^past\.|pastelito/.test(t))return'past';
+if(/^salsa/.test(t))return'salsa';
+if(/teque[ñn]o/.test(t))return'teque';
+if(/malta|bebida|energiz|coca|rekolita|gaseosa|sprite|fanta|agua|jugo/.test(t))return'beb';
+return({tequenos:'teque',empanadas:'emp',pastelitos:'past',salsas:'salsa',bebidas:'beb'})[cat]||'';
+}
+function tkLineas(i){
+const q=Number(i.cantidad)||1, cat=prodCat[i.producto_id]||'', nom=prods[i.producto_id]||i.producto_id, d=i.detalle||{};
+const nota=(d&&typeof d==='object'&&!Array.isArray(d)&&d.nota)?String(d.nota):'';
+const L=[]; let grupos=false, incluye=false;
+const add=(n,txt,tipo)=>{const e=L.find(x=>x.t===txt);if(e)e.n+=n;else L.push({n,t:txt,k:tipo||tkTipo(txt,cat)})};
+const lista=(s,pre)=>s.split(', ').filter(Boolean).forEach(x=>{const m=x.match(/^(\d+)x\s+(.*)$/);add((m?Number(m[1]):1)*q,pre+(m?m[2]:x))});
+nota.split(' - ').filter(Boolean).forEach(p=>{
+if(p.startsWith('Incluye: ')){incluye=true;p.slice(9).split(/, | y /).forEach(x=>{const m=x.match(/^(\d+)\s+(.*)$/);add((m?Number(m[1]):1)*q,m?m[2]:x)})}
+else if(p.startsWith('Pastelitos: ')){grupos=true;lista(p.slice(12),'Past. ')}
+else if(p.startsWith('Empanadas: ')){grupos=true;lista(p.slice(11),'Emp. ')}
+else if(p.startsWith('Salsa: '))lista(p.slice(7),'')
+else if(p.startsWith('Bebida: '))p.slice(8).split(', ').filter(Boolean).forEach(x=>add(q,x,'beb'))
+else{grupos=true;lista(p,cat==='pastelitos'?'Past. ':cat==='empanadas'?'Emp. ':'')}
+});
+if(!incluye&&!grupos){
+const m=nom.match(/(\d+)\s+(Teque[ñn]os?[^+(]*)/i);
+if(m)L.unshift({n:Number(m[1])*q,t:m[2].trim(),k:'teque'});
+else if(!L.length||nota)L.unshift({n:q,t:nom,k:tkTipo(nom,cat)});
+}
+if(d&&d.premio)L.push({n:1,t:'Premio: '+d.premio,k:''});
+return L;
+}
 function ticket(p){
 if(!p)return;
 const pag=p.metodo_pago!=='en_local';
@@ -381,23 +415,29 @@ const tel=String(p.clientes&&p.clientes.telefono||'').replace(/\D/g,'');
 const op=p.mp_payment_id||p.mp_id||p.pago_id||'';
 const hr=d=>new Date(d).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false});
 const neg='-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#000;color:#fff;';
-const items=(p.pedido_items||[]).map(i=>{
-const t=detalle(i.detalle).replace(/<[^>]+>/g,'').trim();
-const ls=t?t.split(/ - | · /).filter(Boolean):[];
-return `<div style="font-size:21px;font-weight:900;line-height:1.15;margin-top:4px">${i.cantidad} x ${esc(prods[i.producto_id]||i.producto_id)}${Number(i.precio_unit)===0?' (GRATIS)':''}</div>`+ls.map(x=>`<div style="font-size:16px;padding-left:12px;line-height:1.3">${x}</div>`).join('');
+const tot={};
+const bloques=(p.pedido_items||[]).map(i=>{
+const L=tkLineas(i);
+L.forEach(x=>{if(x.k)tot[x.k]=(tot[x.k]||0)+x.n});
+const nom=esc(String(prods[i.producto_id]||i.producto_id).toUpperCase());
+return `<div style="margin-top:8px"><div style="${neg}padding:3px 6px;font-size:18px;font-weight:900;line-height:1.2">${i.cantidad} x ${nom}${Number(i.precio_unit)===0?' (GRATIS)':''}</div>`+
+`<div style="font-size:17px;line-height:1.45;padding:2px 0 0 2px">${L.map(x=>`<div>[&nbsp;&nbsp;] <b>${x.n}</b> ${esc(x.t)}</div>`).join('')}</div></div>`;
 }).join('');
+const resumen=TK_TIPOS.filter(([k])=>tot[k]).map(([k,n])=>`<span>${n}: <b>${tot[k]}</b></span>`).join('');
 $('#ticket').innerHTML=`<div style="text-align:center;border-bottom:2px dashed #000;padding-bottom:6px"><div style="font-size:30px;font-weight:900;letter-spacing:2px">TEQUE ONDA</div><div style="font-size:17px;font-weight:700">${esc((sucData?sucData.nombre:'').toUpperCase())} · APP</div></div>
 <div style="${neg}text-align:center;font-size:46px;font-weight:900;margin-top:8px;padding:4px 0;line-height:1.1">#${esc(p.codigo||p.id)}</div>
 <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:700;margin-top:6px"><span>Entró ${hr(p.creado)}</span><span>${new Date(p.creado).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})}</span></div>
 ${p.retira_hora?`<div style="border:3px solid #000;text-align:center;font-size:24px;font-weight:900;padding:4px;margin-top:6px">RETIRA ${esc(String(p.retira_hora).slice(0,5))}</div>`:''}
 <div style="font-size:20px;font-weight:700;margin-top:8px">${esc(p.clientes?p.clientes.nombre:'Cliente')}${p.clientes&&p.clientes.es_conductor?' (conductor)':''}</div>
 ${tel.length>=4?`<div style="font-size:15px">Tel. termina en ${tel.slice(-4)}</div>`:''}
-<div style="border-top:2px dashed #000;border-bottom:2px dashed #000;padding:6px 0 8px;margin-top:8px">${items}</div>
+<div style="border-top:2px solid #000;margin-top:8px;padding-top:6px;font-size:15px;font-weight:900;letter-spacing:1px">ARMAR EL PEDIDO</div>
+${bloques}
 ${p.nota?`<div style="border:2px dashed #000;padding:6px;font-size:17px;margin-top:8px"><b>NOTA DEL CLIENTE:</b><br>${esc(p.nota)}</div>`:''}
 ${p.beneficio?`<div style="font-size:16px;margin-top:6px">Beneficio: ${esc(p.beneficio)}</div>`:''}
+${resumen?`<div style="border:2px solid #000;padding:6px 8px;margin-top:10px"><div style="font-size:15px;font-weight:900;letter-spacing:1px">TOTAL PARA EMBOLSAR</div><div style="font-size:16px;line-height:1.4;display:grid;grid-template-columns:1fr 1fr;column-gap:6px">${resumen}</div></div>`:''}
 <div style="display:flex;justify-content:space-between;font-size:26px;font-weight:900;margin-top:8px"><span>TOTAL</span><span>${money(p.total)}</span></div>
 <div style="${neg}text-align:center;padding:8px 2px;margin-top:6px"><div style="font-size:21px;font-weight:900">${pag?'PAGADO · NO COBRAR':'COBRAR AL RETIRAR'}</div><div style="font-size:14px;font-weight:700">${pag?'Mercado Pago'+(op?' · Op. '+esc(op):''):'No está pago · efectivo o tarjeta'}</div></div>
-<div style="border-top:2px dashed #000;margin-top:10px;padding-top:6px;font-size:16px;line-height:1.7">[&nbsp;&nbsp;] Cargado en Fudo / Ganapan<br>Quién: ____________________</div>
+<div style="border-top:2px dashed #000;margin-top:10px;padding-top:6px;font-size:16px;line-height:1.7">[&nbsp;&nbsp;] Pedido completo y cerrado<br>[&nbsp;&nbsp;] Cargado en Fudo / Ganapan<br>Armó: ____________________</div>
 <div style="height:12mm"></div>`;
 setTimeout(()=>window.print(),50);
 }
