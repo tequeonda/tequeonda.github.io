@@ -3545,9 +3545,9 @@ TO.nota = TO.nota || '';
 var _resumenNota = buildResumenHTML;
 buildResumenHTML = function(c){
   var h = _resumenNota(c);
-  var campo = '<div class="cart-sec-title">Nota para el local (opcional)</div>'+
+  var campo = '<div class="cart-sec-title" style="opacity:1;color:#F7B500;font-weight:800">📝 Nota para el local (opcional)</div>'+
     '<textarea id="toNota" maxlength="200" rows="2" placeholder="Ej: sin servilletas, paso a las 22:15, timbre roto…" oninput="TO.nota=this.value" '+
-    'style="width:100%;box-sizing:border-box;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;resize:vertical;background:rgba(128,128,128,.12);color:inherit;border:1px solid rgba(128,128,128,.35);margin:0 0 12px">'+esc(TO.nota)+'</textarea>';
+    'style="width:100%;box-sizing:border-box;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;resize:vertical;background:#fff;color:#111;-webkit-text-fill-color:#111;border:2px solid #F7B500;margin:0 0 12px">'+esc(TO.nota)+'</textarea>';
   return h.replace('<button class="cbtn" id="toConfirm"', campo+'<button class="cbtn" id="toConfirm"');
 };
 var _rpcNota = sb.rpc.bind(sb);
