@@ -405,7 +405,7 @@ const m=nom.match(/(\d+)\s+(Teque[ñn]os?[^+(]*)/i);
 if(m)L.unshift({n:Number(m[1])*q,t:m[2].trim(),k:'teque'});
 else if(!L.length||nota)L.unshift({n:q,t:nom,k:tkTipo(nom,cat)});
 }
-if(d&&d.premio)L.push({n:1,t:'Premio: '+d.premio,k:''});
+if(d&&d.premio)L.push({n:0,t:String(d.premio),k:'',nota:true});
 return L;
 }
 function ticket(p){
@@ -421,7 +421,7 @@ const L=tkLineas(i);
 L.forEach(x=>{if(x.k)tot[x.k]=(tot[x.k]||0)+x.n});
 const nom=esc(String(prods[i.producto_id]||i.producto_id).toUpperCase());
 return `<div style="margin-top:8px"><div style="${neg}padding:3px 6px;font-size:18px;font-weight:900;line-height:1.2">${i.cantidad} x ${nom}${Number(i.precio_unit)===0?' (GRATIS)':''}</div>`+
-`<div style="font-size:17px;line-height:1.45;padding:2px 0 0 2px">${L.map(x=>`<div>[&nbsp;&nbsp;] <b>${x.n}</b> ${esc(x.t)}</div>`).join('')}</div></div>`;
+`<div style="font-size:17px;line-height:1.45;padding:2px 0 0 2px">${L.map(x=>x.nota?`<div style="font-size:14px;font-style:italic;padding-left:4px">${esc(x.t)}</div>`:`<div>[&nbsp;&nbsp;] <b>${x.n}</b> ${esc(x.t)}</div>`).join('')}</div></div>`;
 }).join('');
 const resumen=TK_TIPOS.filter(([k])=>tot[k]).map(([k,n])=>`<span>${n}: <b>${tot[k]}</b></span>`).join('');
 $('#ticket').innerHTML=`<div style="text-align:center;border-bottom:2px dashed #000;padding-bottom:6px"><div style="font-size:30px;font-weight:900;letter-spacing:2px">TEQUE ONDA</div><div style="font-size:17px;font-weight:700">${esc((sucData?sucData.nombre:'').toUpperCase())} · APP</div></div>
@@ -433,7 +433,6 @@ ${tel.length>=4?`<div style="font-size:15px">Tel. termina en ${tel.slice(-4)}</d
 <div style="border-top:2px solid #000;margin-top:8px;padding-top:6px;font-size:15px;font-weight:900;letter-spacing:1px">ARMAR EL PEDIDO</div>
 ${bloques}
 ${p.nota?`<div style="border:2px dashed #000;padding:6px;font-size:17px;margin-top:8px"><b>NOTA DEL CLIENTE:</b><br>${esc(p.nota)}</div>`:''}
-${p.beneficio?`<div style="font-size:16px;margin-top:6px">Beneficio: ${esc(p.beneficio)}</div>`:''}
 ${resumen?`<div style="border:2px solid #000;padding:6px 8px;margin-top:10px"><div style="font-size:15px;font-weight:900;letter-spacing:1px">TOTAL PARA EMBOLSAR</div><div style="font-size:16px;line-height:1.4;display:grid;grid-template-columns:1fr 1fr;column-gap:6px">${resumen}</div></div>`:''}
 <div style="display:flex;justify-content:space-between;font-size:26px;font-weight:900;margin-top:8px"><span>TOTAL</span><span>${money(p.total)}</span></div>
 <div style="${neg}text-align:center;padding:8px 2px;margin-top:6px"><div style="font-size:21px;font-weight:900">${pag?'PAGADO · NO COBRAR':'COBRAR AL RETIRAR'}</div><div style="font-size:14px;font-weight:700">${pag?'Mercado Pago'+(op?' · Op. '+esc(op):''):'No está pago · efectivo o tarjeta'}</div></div>
