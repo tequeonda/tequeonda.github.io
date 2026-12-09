@@ -3815,6 +3815,127 @@ buildResumenHTML = function(c){
   if(TO.hoyDoble()) h = h.replace(/Ganas \+(\d+) TequePuntos/, function(_, n){ return 'Ganás +' + (2*n) + ' TequePuntos 🔥 ¡doble hoy!'; });
   return h;
 };
+// Pedido en curso siempre a mano: en la pestaña "Pedido", con globito en la barra,
+// QR visible apenas está listo y estado que se actualiza aunque se corte la conexión en vivo
+TO.pedAct = null;
+TO.ESTADOS_ACT = ['pendiente_pago','pagado','aceptado','listo'];
+TO.txtEstado = function(e){ return {pendiente_pago:'Falta el pago 💳',pagado:'Enviado al local',aceptado:'En preparación 🔥',listo:'¡Listo para retirar! ✅'}[e] || e; };
+TO.qrSvg = function(code){ var q = qrcode(0,'M'); q.addData(code); q.make(); return q.createSvgTag({cellSize:6,margin:0,scalable:true}); };
+
+// Globito en la pestaña "Pedido" de la barra de abajo
+TO.pintarNavPed = function(){
+  var b = document.getElementById('nav-carrito'); if(!b) return;
+  var d = document.getElementById('toNavPed'); var p = TO.pedAct;
+  if(!p){ if(d) d.remove(); return; }
+  if(!d){ d = document.createElement('span'); d.id = 'toNavPed'; b.appendChild(d); }
+  var listo = p.estado === 'listo';
+  d.textContent = listo ? 'QR' : '●';
+  d.style.cssText = 'position:absolute;top:2px;left:50%;margin-left:10px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:'+(listo?'10px':'12px')+';font-weight:900;line-height:18px;text-align:center;color:'+(listo?'#fff':'#111')+';background:'+(listo?'#22c55e':'#F7B500')+';box-shadow:0 0 0 2px #111;pointer-events:none';
+};
+
+// Tarjeta del pedido en curso, arriba del carrito
+TO.cardPedido = function(p){
+  var listo = p.estado === 'listo';
+  var s = (TO.sucs||[]).find(function(x){ return x.id === p.sucursal_id; }) || {};
+  var h = '<div id="toPedCard" style="margin:0 0 18px;padding:18px;border-radius:18px;'+(listo?'background:#0d1a0d;border:2px solid #22c55e':'background:#1c1c1c;border:2px solid #F7B500')+'">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div style="font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:rgba(255,255,255,.55)">Tu pedido en curso</div>'
+    + '<div style="font-size:20px;font-weight:900;color:'+(listo?'#4ade80':'#F7B500')+';margin-top:2px">'+TO.txtEstado(p.estado)+'</div></div>'
+    + '<div style="font-size:15px;font-weight:900;color:#fff">#'+esc(p.codigo)+'</div></div>';
+  if(listo){
+    h += '<div style="margin:14px 0 6px;font-size:14px;color:rgba(255,255,255,.8);text-align:center">Mostrá este código en el mostrador</div>'
+      + '<div style="background:#fff;padding:14px;border-radius:14px;width:220px;margin:0 auto">'+TO.qrSvg(p.codigo)+'</div>'
+      + '<div style="text-align:center;font-size:26px;font-weight:900;letter-spacing:3px;color:#fff;margin-top:8px">'+esc(p.codigo)+'</div>';
+  } else {
+    h += '<div style="margin-top:8px;font-size:13px;color:rgba(255,255,255,.6)">Cuando esté listo, el QR para retirar aparece acá mismo.</div>';
+  }
+  h += '<div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,.55)">📍 '+esc(s.nombre||'')+(p.metodo_pago==='en_local'?' · se paga al retirar':'')+'</div>'
+    + '<div style="display:flex;gap:8px;margin-top:12px">'
+    + '<button type="button" onclick="TO.verPedido()" style="flex:1;padding:12px;border-radius:12px;border:0;font:inherit;font-weight:900;font-size:14px;cursor:pointer;background:'+(listo?'#22c55e':'#F7B500')+';color:'+(listo?'#fff':'#111')+'">'+(p.estado==='pendiente_pago'?'💳 Pagar':'Ver detalle')+'</button>'
+    + '<button type="button" onclick="TO.actualizarPed(this)" style="padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font:inherit;font-weight:800;font-size:14px;cursor:pointer">🔄 Actualizar</button></div></div>';
+  return h;
+};
+var _renderCartPA = renderCart;
+renderCart = function(){
+  var r = _renderCartPA.apply(this, arguments);
+  var el = G('cartBody'), p = TO.pedAct;
+  if(el && p){
+    if(!cart.length){
+      el.innerHTML = TO.cardPedido(p) + '<div style="text-align:center;padding:10px 20px 30px"><div style="font-size:14px;color:rgba(255,255,255,.5)">¿Querés pedir algo más?</div>'
+        + '<button onclick="goTo(\'inicio\')" style="margin-top:12px;padding:12px 24px;border-radius:12px;background:#222;color:#fff;font-weight:800;font-size:14px;border:1px solid rgba(255,255,255,.15);cursor:pointer;font-family:Barlow,sans-serif">Ver menú</button></div>';
+    } else el.insertAdjacentHTML('afterbegin', TO.cardPedido(p));
+  }
+  return r;
+};
+TO.pintarPedidoTab = function(){
+  TO.pintarNavPed();
+  var sc = G('s-carrito');
+  if(sc && sc.classList.contains('active') && !(document.activeElement && /TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName))) renderCart();
+};
+
+// Franja del inicio: en verde con "Mostrar QR" cuando está listo
+var _bannerPA = pintarBanner;
+pintarBanner = function(p){
+  _bannerPA(p);
+  var b = document.getElementById('toBanner');
+  if(b && p && p.estado === 'listo'){
+    b.style.setProperty('background', '#22c55e', 'important'); b.style.setProperty('color', '#fff', 'important');
+    b.innerHTML = '<span>Pedido #'+esc(p.codigo)+' · ¡Listo para retirar! ✅</span><span style="background:#fff;color:#15803d;border-radius:999px;padding:4px 12px;white-space:nowrap">📱 Mostrar QR</span>';
+  }
+};
+
+// Cada vez que se escucha un pedido, queda como pedido en curso
+var _escucharPA = escuchar;
+escuchar = function(p){ _escucharPA(p); TO.pedAct = TO.ESTADOS_ACT.indexOf(p.estado) >= 0 ? p : null; TO.pintarPedidoTab(); };
+var _avisarPA = avisar;
+avisar = function(p){ _avisarPA(p); TO.pedAct = TO.ESTADOS_ACT.indexOf(p.estado) >= 0 ? p : null; TO.pintarPedidoTab(); };
+
+// Búsqueda del pedido activo, corregida: redibuja la pantalla del pedido, avisa los cambios
+// que se perdieron con la conexión cortada y rearma la conexión en vivo si se cayó
+buscarPedidoActivo = async function(){
+  var uid = await miId(); if(!uid) return;
+  var r = await sb.from('pedidos').select('*').eq('cliente_id', uid).in('estado', TO.ESTADOS_ACT).order('creado', {ascending:false}).limit(1);
+  if(r.error) return;
+  var p = r.data && r.data[0], antes = TO.pedido, enSeg = G('s-seguimiento').classList.contains('active');
+  if(p){
+    var mismo = antes && antes.id === p.id, cambio = mismo && antes.estado !== p.estado;
+    var caido = !TO.canalPed || (TO.canalPed.state && TO.canalPed.state !== 'joined');
+    if(!mismo || caido) escuchar(p); else { TO.pedido = p; TO.pedAct = p; }
+    if(cambio) avisar(p);
+    else { pintarBanner(p); if(enSeg && TO.pedido && TO.pedido.id === p.id) pintarSeguimiento(p); TO.pintarPedidoTab(); }
+    if(p.estado === 'listo' && TO._qrAuto !== p.id && !G('s-seguimiento').classList.contains('active')){ TO._qrAuto = p.id; seguirPedido(p); }
+  } else {
+    pintarBanner(null);
+    if(antes && TO.ESTADOS_ACT.indexOf(antes.estado) >= 0){
+      var q = await sb.from('pedidos').select('*').eq('id', antes.id).maybeSingle();
+      if(q.data && q.data.estado !== antes.estado){ TO.pedido = q.data; avisar(q.data); }
+    }
+    TO.pedAct = null; TO.pintarPedidoTab();
+  }
+};
+TO.buscarPed = function(){ return buscarPedidoActivo(); };
+TO.actualizarPed = async function(btn){
+  if(btn){ btn.disabled = true; btn.textContent = 'Actualizando…'; }
+  try{ await buscarPedidoActivo(); }catch(e){}
+  if(btn){ btn.disabled = false; btn.textContent = '🔄 Actualizar'; }
+  if(G('s-seguimiento').classList.contains('active') && TO.pedido) pintarSeguimiento(TO.pedido);
+  showToast('Estado actualizado', 0);
+};
+
+// Botón "Actualizar" también en la pantalla del pedido
+var _segPA = pintarSeguimiento;
+pintarSeguimiento = function(p){
+  _segPA(p);
+  if(TO.ESTADOS_ACT.indexOf(p.estado) < 0) return;
+  var w = document.querySelector('#s-seguimiento .track-screen'); if(!w || w.querySelector('.to-upd')) return;
+  var c = w.querySelector('.track-retiro-card');
+  var html = '<button type="button" class="to-upd" onclick="TO.actualizarPed(this)" style="width:100%;margin:10px 0 4px;padding:13px;border-radius:13px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#fff;font-weight:800;font-size:14px;cursor:pointer;font-family:Barlow,sans-serif">🔄 Actualizar</button>';
+  if(c) c.insertAdjacentHTML('afterend', html); else w.insertAdjacentHTML('beforeend', html);
+};
+
+// Respaldo: mientras hay un pedido en curso y la app está abierta, se consulta el estado cada 15 s.
+// También al volver a la app, al recuperar internet o al reabrirla desde segundo plano.
+setInterval(function(){ if(TO.pedAct && !document.hidden) buscarPedidoActivo(); }, 15000);
+['focus','pageshow','online'].forEach(function(ev){ window.addEventListener(ev, function(){ if(TO.sucs && TO.sucs.length) buscarPedidoActivo(); }); });
 
 /* ---------- MERCADOPAGO ---------- */
 var FN_PAGOS='https://udygwhekniczimieqxgv.supabase.co/functions/v1/pagos';
