@@ -458,7 +458,7 @@ function cintillo(){
     <p class="muted">La barra de promos de la app. Cambiala cada tanto: cuando cambia, la app la hace destellar para que el cliente note la novedad.</p>
     <div id="cPrev" style="border-radius:8px;padding:9px 12px;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:10px">★ ${esc(muestra)}</div>
     <div class="chips" id="cSw">${COLORES.map(([c,n])=>`<button title="${n}" data-c="${c}" style="width:38px;height:38px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line);background:${c};cursor:pointer"></button>`).join('')}
-      <label class="chip" title="Otro color"><input type="color" id="cOtro" value="${actual}" style="width:34px;height:26px;padding:0;border:0"> Otro</label></div><br>
+      <label class="chip" title="Otro color"><input type="color" id="cOtro" value="${esc(actual)}" style="width:34px;height:26px;padding:0;border:0"> Otro</label></div><br>
     <button class="btn gold" id="cOk">Guardar color</button> <span class="muted" id="cMsg"></span></div>`;
   const pinta=c=>{elegido=c;$('#cPrev').style.background=c;$('#cPrev').style.color=txtSobre(c);
     $('#cSw').querySelectorAll('[data-c]').forEach(b=>b.style.boxShadow=b.dataset.c.toLowerCase()===c.toLowerCase()?'0 0 0 3px var(--ink)':'0 0 0 1px var(--line)');
@@ -498,7 +498,7 @@ function vSucursales(){
   };
   $('#view').querySelectorAll('[data-pausa]').forEach(b=>b.onclick=async()=>{
     const s=S.sucs.find(x=>x.id===b.dataset.pausa);
-    const d=chk(await sb.from('sucursales').update({pausada:!s.pausada}).eq('id',s.id).select().single());
+    const d=chk(await sb.rpc('local_pausar',{p_sucursal:s.id,p_pausada:!s.pausada}));
     Object.assign(s,d);toast(d.pausada?'Pedidos pausados':'Pedidos reanudados');vSucursales();
   });
   $('#view').querySelectorAll('[data-hor]').forEach(b=>b.onclick=async()=>{
