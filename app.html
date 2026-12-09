@@ -1511,7 +1511,7 @@ function buildBensHTML(sub) {
     var fn = (can||on)?'toggleBen('+i+')':'';
     h += '<div class="'+cls+'" onclick="'+fn+'">';
     h += '<div class="ben-ico">'+b.ico+'</div>';
-    h += '<div style="flex:1"><div class="ben-name">'+b.name+'</div>';
+    h += '<div style="flex:1"><div class="ben-name">'+escH(b.name)+'</div>';
     if(can||on) h += '<div class="ben-cost">-'+b.cost+' pts · '+getBenDesc(b,sub)+'</div>';
     else h += '<div class="ben-nopt">Necesitas '+b.cost+' pts (faltan '+(b.cost-pts)+')</div>';
     h += '</div>';
@@ -1812,10 +1812,11 @@ function setMode(m){
   if(cart.length) renderCart();
 }
 
+function escH(s){return String(s==null?'':s).replace(/[&<>"'`]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c];});}
 function buildTicker(){
   var html='';
   for(var i=0;i<PROMOS.length;i++){
-    html+='<span class="tick-seg"><span style="margin-right:4px">★</span>'+PROMOS[i]+'</span><span class="tick-sep"></span>';
+    html+='<span class="tick-seg"><span style="margin-right:4px">★</span>'+escH(PROMOS[i])+'</span><span class="tick-sep"></span>';
   }
   G('tickerTrack').innerHTML=html+html;
 }
@@ -1825,7 +1826,7 @@ function buildCats(){
   for(var i=0;i<CATS.length;i++){
     var k=CATS[i];var on=k===curCat?' on':'';
     html+='<button class="cat-btn'+on+'" onclick="pickCat(\''+k+'\')">';
-    html+='<div class="cat-pill"><span class="cat-pill-icon">'+CAT_ICONS[k]+'</span><span class="cat-pill-label">'+MENU[k].label+'</span></div>';
+    html+='<div class="cat-pill"><span class="cat-pill-icon">'+CAT_ICONS[k]+'</span><span class="cat-pill-label">'+escH(MENU[k].label)+'</span></div>';
     html+='</button>';
   }
   G('catScroll').innerHTML=html;
@@ -1837,7 +1838,7 @@ function buildSubs(){
   w.classList.add('show');
   var html='<button class="sub-pill'+(curSub===null?' on':'')+'" onclick="pickSub(-1)">Todos</button>';
   for(var i=0;i<subs.length;i++){
-    html+='<button class="sub-pill'+(curSub===subs[i]?' on':'')+'" onclick="pickSub('+i+')">'+subs[i]+'</button>';
+    html+='<button class="sub-pill'+(curSub===subs[i]?' on':'')+'" onclick="pickSub('+i+')">'+escH(subs[i])+'</button>';
   }
   G('subInner').innerHTML=html;
 }
@@ -1873,8 +1874,8 @@ function renderProds(){
     html+='<button class="pcard-add-btn" onclick="event.stopPropagation();openByIdx('+i+')">+</button>';
     html+='</div>';
     html+='<div class="pcard-body" onclick="openByIdx('+i+')">';
-    html+='<div class="pcard-name">'+p.n+'</div>';
-    html+='<div class="pcard-desc">'+p.d+'</div>';
+    html+='<div class="pcard-name">'+escH(p.n)+'</div>';
+    html+='<div class="pcard-desc">'+escH(p.d)+'</div>';
     html+='<div class="pcard-footer">';
     html+='<div class="pcard-meta"><span class="pcard-stars">'+stars(p.r||4.8)+'</span><span class="pcard-time"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> '+p.t+'</span></div>';
     html+='<div class="pcard-price">'+fmtP(p.p)+'</div>';
@@ -1947,9 +1948,9 @@ function rSec(key,title,desc,opts,max,maxPer){
   var rows='';
   for(var i=0;i<opts.length;i++){
     var o=opts[i];var k=key+'_'+slug(o);
-    rows+='<div class="ritem" id="ri_'+k+'"><span class="ritem-name">'+o+'</span><div class="rctr"><button class="rbtn rm" onclick="chgR(\''+key+'\',\''+slug(o)+'\',-1)">-</button><span class="rv" id="rv_'+k+'">0</span><button class="rbtn rp" onclick="chgR(\''+key+'\',\''+slug(o)+'\',1)">+</button></div></div>';
+    rows+='<div class="ritem" id="ri_'+k+'"><span class="ritem-name">'+escH(o)+'</span><div class="rctr"><button class="rbtn rm" onclick="chgR(\''+key+'\',\''+slug(o)+'\',-1)">-</button><span class="rv" id="rv_'+k+'">0</span><button class="rbtn rp" onclick="chgR(\''+key+'\',\''+slug(o)+'\',1)">+</button></div></div>';
   }
-  return '<div class="dsec"><div class="dsec-hd">'+title+'</div><div class="dsec-desc">'+desc+'</div><div class="sel-disp" id="sd_'+key+'">0 / '+max+' seleccionados</div>'+rows+'</div>';
+  return '<div class="dsec"><div class="dsec-hd">'+escH(title)+'</div><div class="dsec-desc">'+escH(desc)+'</div><div class="sel-disp" id="sd_'+key+'">0 / '+max+' seleccionados</div>'+rows+'</div>';
 }
 
 function eSec(total,maxPer){
@@ -1959,7 +1960,7 @@ function eSec(total,maxPer){
   var rows='';
   for(var i=0;i<EMP_REL.length;i++){
     var o=EMP_REL[i];var k='e_'+slug(o);
-    rows+='<div class="ritem" id="ri_'+k+'"><span class="ritem-name">'+o+'</span><div class="rctr"><button class="rbtn rm" onclick="chgR(\'e\',\''+slug(o)+'\',-1)">-</button><span class="rv" id="rv_'+k+'">0</span><button class="rbtn rp" onclick="chgR(\'e\',\''+slug(o)+'\',1)">+</button></div></div>';
+    rows+='<div class="ritem" id="ri_'+k+'"><span class="ritem-name">'+escH(o)+'</span><div class="rctr"><button class="rbtn rm" onclick="chgR(\'e\',\''+slug(o)+'\',-1)">-</button><span class="rv" id="rv_'+k+'">0</span><button class="rbtn rp" onclick="chgR(\'e\',\''+slug(o)+'\',1)">+</button></div></div>';
   }
   return '<div class="dsec"><div class="dsec-hd">Elegi '+total+' empanadas - max '+maxPer+' por relleno</div><div class="dsec-desc">6 rellenos disponibles</div><div class="sel-disp" id="sd_e">0 / '+total+' seleccionadas</div>'+rows+'</div>';
 }
@@ -1968,7 +1969,7 @@ function sSec(n){
   var rows='';
   for(var i=0;i<SALSAS.length;i++){
     var s=SALSAS[i];var k='sal_'+slug(s);
-    rows+='<div class="citem" id="'+k+'" onclick="togS('+i+','+n+')"><span class="citem-name">'+s+'</span><div class="ccheck" id="chk_'+k+'"></div></div>';
+    rows+='<div class="citem" id="'+k+'" onclick="togS('+i+','+n+')"><span class="citem-name">'+escH(s)+'</span><div class="ccheck" id="chk_'+k+'"></div></div>';
   }
   return '<div class="dsec"><div class="dsec-hd">'+(n>1?n+' salsas':'Salsa')+' (opcional)</div><div class="dsec-desc">Elegi hasta '+n+' salsa'+(n>1?'s':'')+'</div>'+rows+'</div>';
 }
@@ -1977,7 +1978,7 @@ function bSec(n){
   var rows='';
   for(var i=0;i<BEBIDAS.length;i++){
     var b=BEBIDAS[i];var k='beb_'+slug(b);
-    rows+='<div class="citem" id="'+k+'" onclick="togB('+i+','+n+')"><span class="citem-name">'+b+'</span><div class="ccheck" id="chk_'+k+'"></div></div>';
+    rows+='<div class="citem" id="'+k+'" onclick="togB('+i+','+n+')"><span class="citem-name">'+escH(b)+'</span><div class="ccheck" id="chk_'+k+'"></div></div>';
   }
   return '<div class="dsec"><div class="dsec-hd">'+(n>1?n+' bebidas':'Bebida')+' incluida'+(n>1?'s':'')+'</div><div class="dsec-desc">Elegi '+(n>1?'tus '+n+' bebidas':'tu bebida')+'</div>'+rows+'</div>';
 }
@@ -2097,7 +2098,7 @@ function renderCart(){
   var rows='';
   for(var i=0;i<cart.length;i++){
     var it=cart[i];
-    rows+='<div class="ci"><div class="ci-ico" style="font-size:24px">'+it.emoji+'</div><div class="ci-body"><div class="ci-name">'+it.n+'</div>'+(it.detail?'<div class="ci-detail">'+it.detail+'</div>':'')+'<div class="ci-price">'+fmtP(it.p*it.qty)+'</div></div><div class="ci-ctrl"><button class="sm smm" onclick="adjCart('+i+',-1)">-</button><span class="smv">'+it.qty+'</span><button class="sm smp" onclick="adjCart('+i+',1)">+</button></div></div>';
+    rows+='<div class="ci"><div class="ci-ico" style="font-size:24px">'+it.emoji+'</div><div class="ci-body"><div class="ci-name">'+escH(it.n)+'</div>'+(it.detail?'<div class="ci-detail">'+escH(it.detail)+'</div>':'')+'<div class="ci-price">'+fmtP(it.p*it.qty)+'</div></div><div class="ci-ctrl"><button class="sm smm" onclick="adjCart('+i+',-1)">-</button><span class="smv">'+it.qty+'</span><button class="sm smp" onclick="adjCart('+i+',1)">+</button></div></div>';
   }
   var c = calcCart(sub);
   el.innerHTML = rows
@@ -2554,8 +2555,8 @@ function renderFavs() {
     h += '<button class="pcard-add-btn" onclick="event.stopPropagation();openFavItem('+i+')">+</button>';
     h += '</div>';
     h += '<div class="pcard-body" onclick="openFavItem('+i+')">';
-    h += '<div class="pcard-name">'+p.n+'</div>';
-    h += '<div class="pcard-desc">'+p.d+'</div>';
+    h += '<div class="pcard-name">'+escH(p.n)+'</div>';
+    h += '<div class="pcard-desc">'+escH(p.d)+'</div>';
     h += '<div class="pcard-footer">';
     h += '<div class="pcard-meta"><span class="pcard-stars">'+stars(p.r||4.8)+'</span></div>';
     h += '<div class="pcard-price">'+fmtP(p.p)+'</div>';
@@ -3166,7 +3167,7 @@ function pintarProgreso(){
     var h='<div class="ben-title"><svg width="16" height="16" viewBox="0 0 24 24" fill="#F7B500"><path d="M12 2l2.9 6.3 6.9.7-5.1 4.6 1.4 6.8L12 17.8 5.9 20.4l1.4-6.8L2.2 9l6.9-.7z"/></svg> Canjes disponibles</div>';
     if(!lista.length) h+='<div class="to-act-vacio">Por ahora no hay canjes activos.</div>';
     lista.forEach(function(b){ var ok=pts>=b.cost;
-      h+='<div class="ben-item'+(ok?'':' insuf')+'" style="cursor:default"><div class="ben-ico">'+b.ico+'</div><div style="flex:1"><div class="ben-name">'+esc(b.name)+'</div>'
+      h+='<div class="ben-item'+(ok?'':' insuf')+'" style="cursor:default"><div class="ben-ico">'+escH(b.ico)+'</div><div style="flex:1"><div class="ben-name">'+esc(b.name)+'</div>'
         +(ok?'<div class="ben-cost">'+b.cost+' pts · Elegilo en el carrito al pedir</div>':'<div class="ben-nopt">'+b.cost+' pts · te faltan '+(b.cost-pts)+'</div>')+'</div></div>'; });
     card.innerHTML=h;
   }
@@ -3293,7 +3294,7 @@ bSec = function(n){
   var h=_bSec(n);
   Object.keys(TO.recargos||{}).forEach(function(b){
     var r=TO.recargos[b]; if(!r) return;
-    h=h.replace('<span class="citem-name">'+b+'</span>','<span class="citem-name">'+b+' <b style="color:#F7B500">+'+fmtP(r)+'</b></span>');
+    h=h.replace('<span class="citem-name">'+escH(b)+'</span>','<span class="citem-name">'+escH(b)+' <b style="color:#F7B500">+'+fmtP(r)+'</b></span>');
   });
   return h;
 };
@@ -3353,7 +3354,7 @@ buildExtras = function(p){
   var o = opcionesDe(p);
   if(o.modal !== 'combo'){ _buildExtrasCombo(p); return; }
   var h = '';
-  if(o.incluye) h += '<div class="dsec"><div class="dsec-hd">Incluye</div>'+String(o.incluye).split(/, | y /).map(function(t){ return '<div class="citem" style="cursor:default"><span class="citem-name">'+t+'</span><span style="color:#F7B500;font-weight:800">✓</span></div>'; }).join('')+'</div>';
+  if(o.incluye) h += '<div class="dsec"><div class="dsec-hd">Incluye</div>'+String(o.incluye).split(/, | y /).map(function(t){ return '<div class="citem" style="cursor:default"><span class="citem-name">'+escH(t)+'</span><span style="color:#F7B500;font-weight:800">✓</span></div>'; }).join('')+'</div>';
   (o.grupos||[]).forEach(function(g,i){
     var esP = g.k==='past', opts = (g.opts && g.opts.length) ? g.opts : (esP ? PAST_C.concat(PAST_Q) : EMP_REL), n = g.n||1, mx = g.max||n;
     var nom = esP ? (n>1?'pastelitos':'pastelito') : (n>1?'empanadas':'empanada');
@@ -3414,7 +3415,7 @@ sSec = function(n){
   var def = SALSAS.filter(function(s){ return /ajo/i.test(s); })[0] || SALSAS[0];
   if(def) dSalsaCnt[def] = n;
   var rows = SALSAS.map(function(s){ var k = slug(s);
-    return '<div class="ritem" id="sr_'+k+'"><span class="ritem-name">'+s+'</span><div class="rctr"><button class="rbtn rm" onclick="chgS(\''+k+'\',-1)">-</button><span class="rv" id="sv_'+k+'">0</span><button class="rbtn rp" onclick="chgS(\''+k+'\',1)">+</button></div></div>'; }).join('');
+    return '<div class="ritem" id="sr_'+k+'"><span class="ritem-name">'+escH(s)+'</span><div class="rctr"><button class="rbtn rm" onclick="chgS(\''+k+'\',-1)">-</button><span class="rv" id="sv_'+k+'">0</span><button class="rbtn rp" onclick="chgS(\''+k+'\',1)">+</button></div></div>'; }).join('');
   setTimeout(salsasSync, 0); salsasSync();
   return '<div class="dsec"><div class="dsec-hd">'+(n>1 ? n+' salsas incluidas' : 'Salsa incluida')+'</div><div class="dsec-desc">Podés repetir, elegir menos o ninguna.</div><div class="sel-disp" id="sd_sal"></div>'+
     '<div class="citem" id="btnSinSalsa" onclick="sinSalsa()"><span class="citem-name">No quiero salsa</span></div>'+rows+'</div>';
