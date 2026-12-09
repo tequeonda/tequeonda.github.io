@@ -3355,7 +3355,7 @@ buildExtras = function(p){
   var h = '';
   if(o.incluye) h += '<div class="dsec"><div class="dsec-hd">Incluye</div>'+String(o.incluye).split(/, | y /).map(function(t){ return '<div class="citem" style="cursor:default"><span class="citem-name">'+t+'</span><span style="color:#F7B500;font-weight:800">✓</span></div>'; }).join('')+'</div>';
   (o.grupos||[]).forEach(function(g,i){
-    var esP = g.k==='past', opts = esP ? PAST_C.concat(PAST_Q) : EMP_REL, n = g.n||1, mx = g.max||n;
+    var esP = g.k==='past', opts = (g.opts && g.opts.length) ? g.opts : (esP ? PAST_C.concat(PAST_Q) : EMP_REL), n = g.n||1, mx = g.max||n;
     var nom = esP ? (n>1?'pastelitos':'pastelito') : (n>1?'empanadas':'empanada');
     var lims = g.lim ? Object.keys(g.lim).map(function(k){ return 'máx. '+g.lim[k]+' de '+k; }).join(' · ') : '';
     var desc = (n>1 && mx<n ? 'Hasta '+mx+' por relleno' : 'Elegí los rellenos') + (lims ? ' · '+lims : '');
