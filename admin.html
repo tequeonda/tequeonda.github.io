@@ -53,6 +53,17 @@ textarea{min-height:60px;resize:vertical}
 #login{max-width:360px;margin:60px auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+/* ventanas: pasar cuenta y equipo */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-start;justify-content:center;z-index:20;overflow:auto;padding:30px 12px}
+.ovbox{background:#fff;border-radius:12px;padding:18px;max-width:560px;width:100%}
+.btn.gray{background:#eee;color:var(--ink)}.btn.soft-red{background:#fde8e8;color:var(--red)}
+.pcard{border:2px solid var(--gold);background:#fffbea;border-radius:12px;padding:14px;margin-top:12px}
+.pkv td{border:0;padding:3px 6px}.pkv td:first-child{color:var(--muted);width:120px}
+.pwarn{background:#fff3e0;color:#8a4b00;border-radius:8px;padding:10px;margin-top:10px;font-weight:600}
+.pwarn.err{background:#fde8e8;color:var(--red)}.pwarn.ok{background:#e8f6ec;color:#1b5e20}
+.ok{color:#2e7d32;font-weight:600}.ko{color:var(--red);font-weight:600}.ex{color:#999;font-weight:600}
+.rolchip{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600}.rolchip.admin{background:var(--ink);color:var(--gold)}.rolchip.encargado{background:#fff3c4;color:#7a5a00}
+.linkbox{word-break:break-all;background:#f4f3ee;border-radius:8px;padding:8px;font-size:12px;margin:8px 0}
 @media(max-width:600px){.row{grid-template-columns:1fr 100px}.row .code{grid-column:1/-1}.grid2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -77,14 +88,49 @@ td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
 <script>
 const SUPABASE_URL='https://udygwhekniczimieqxgv.supabase.co';
 const SUPABASE_KEY='sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3';
+const HASH0=location.hash; // se lee antes de que Supabase lo procese (links de alta o nueva clave)
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=s=>document.querySelector(s);
-/* Pasar la cuenta de un cliente a su celular nuevo (teléfono ya registrado) */
-async function pasarCuenta(){
-  const tel=prompt('Teléfono del cliente (el que dice que ya está registrado):'); if(!tel) return;
-  const cod=prompt('Código de 6 letras/números que le aparece al cliente en la app:'); if(!cod) return;
-  const r=await sb.rpc('pasar_cuenta',{p_telefono:tel,p_codigo:cod});
-  alert(r.error ? '⚠️ '+r.error.message : '✅ '+r.data+'\n\nDecile al cliente que cierre y vuelva a abrir la app.');
+/* Pasar la cuenta de un cliente a su celular nuevo: código al azar de un solo uso, vence a los 10 min (solo admin) */
+function abrirOv(id){let ov=$('#'+id);if(!ov){ov=document.createElement('div');ov.id=id;ov.className='ov';document.body.appendChild(ov);ov.onclick=e=>{if(e.target===ov)ov.style.display='none'}}ov.style.display='flex';return ov}
+function pasarCuenta(){
+  const ov=abrirOv('ovPase');
+  ov.innerHTML=`<div class="ovbox"><h2 style="margin-top:0">📲 Pasar cuenta a otro celular</h2>
+   <p class="muted">El cliente toca "Mandarlo por WhatsApp" en su celular nuevo y te llega su teléfono y un código de 6 números que vence a los 10 minutos.</p>
+   <label class="muted">Teléfono de la cuenta</label><input id="pTel" inputmode="tel" placeholder="11 2345 6789" autocomplete="off">
+   <label class="muted" style="display:block;margin-top:8px">Código que mandó el cliente</label><input id="pCod" inputmode="numeric" maxlength="7" placeholder="482 913" autocomplete="off">
+   <div id="pRes"></div>
+   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="pVer">Comprobar</button><button class="btn gray" id="pCerrar">Cerrar</button></div>
+   <h2>Historial de pases</h2><div id="pHist" class="muted">Cargando…</div></div>`;
+  $('#pCerrar').onclick=()=>{ov.style.display='none'};
+  $('#pVer').onclick=async()=>{
+    const b=$('#pVer');b.disabled=true;
+    const r=await sb.rpc('pase_verificar',{p_telefono:$('#pTel').value,p_codigo:$('#pCod').value});b.disabled=false;
+    const d=r.data||{};
+    if(r.error||!d.ok){$('#pRes').innerHTML=`<div class="pwarn err">⚠️ ${esc(r.error?r.error.message:d.error)}</div>`;histPase();return}
+    $('#pRes').innerHTML=`<div class="pcard"><b style="font-size:18px">¿Es esta persona?</b><table class="pkv">
+      <tr><td>Nombre</td><td><b>${esc(d.nombre)}</b></td></tr>
+      <tr><td>Puntos</td><td><b>${Number(d.puntos)} TequePuntos</b></td></tr>
+      <tr><td>Pedidos</td><td><b>${Number(d.pedidos)}${d.ultimo?' · último '+new Date(d.ultimo).toLocaleDateString('es-AR')+(d.ultimo_suc?' en '+esc(d.ultimo_suc):''):''}</b></td></tr>
+      <tr><td>Conductor</td><td><b>${d.conductor?'Sí':'No'}</b></td></tr>
+      <tr><td>Código pedido</td><td><b>hace ${Number(d.pedido_hace_min)} min</b></td></tr></table>
+      <div class="pwarn">👉 Preguntale al cliente su nombre y cuándo fue su último pedido. Si algo no coincide, no confirmes.</div>
+      <button class="btn gold" style="width:100%;margin-top:10px" id="pConf">✅ Confirmar y pasar la cuenta</button></div>`;
+    $('#pConf').onclick=async()=>{
+      $('#pConf').disabled=true;
+      const c=await sb.rpc('pase_confirmar',{p_pase:d.pase,p_codigo:$('#pCod').value});
+      const ok=!c.error&&c.data&&c.data.ok;
+      $('#pRes').innerHTML=`<div class="pwarn ${ok?'ok':'err'}">${ok?'✅ '+esc(c.data.mensaje)+'<br>La app del cliente se actualiza sola en unos segundos.':'⚠️ '+esc(c.error?c.error.message:c.data.error)}</div>`;
+      histPase(); if(ok&&tab==='clientes')vClientes();
+    };
+  };
+  histPase();
+}
+async function histPase(){
+  const r=await sb.rpc('pase_historial');const el=$('#pHist');if(!el)return;
+  if(r.error){el.textContent=r.error.message;return}
+  const L={confirmado:['ok','✔ Pasada'],codigo_mal:['ko','✖ Código mal'],anulado:['ko','⛔ Código anulado'],bloqueado:['ko','🔒 Bloqueado'],vencido:['ex','⌛ Venció']};
+  el.innerHTML=r.data.length?'<table>'+r.data.map(x=>{const l=L[x.accion]||['',esc(x.accion)];return `<tr><td>${new Date(x.creado).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${esc(x.nombre||'—')} · ${esc(x.telefono)}</td><td class="${l[0]}">${l[1]}</td></tr>`}).join('')+'</table>':'Sin movimientos en los últimos 30 días.';
 }
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -107,7 +153,7 @@ async function start(){
   const {data:{user}}=await sb.auth.getUser();
   if(!user)return;
   const {data:eq}=await sb.from('equipo').select('*').eq('user_id',user.id).maybeSingle();
-  if(!eq){$('#loginMsg').textContent='Tu usuario no está dado de alta en el equipo.';await sb.auth.signOut();return}
+  if(!eq||eq.activo===false){$('#loginMsg').textContent='Tu usuario no está dado de alta en el equipo.';await sb.auth.signOut();return}
   me=eq;
   $('#login').hidden=true;$('#app').hidden=false;$('#salir').hidden=false;
   $('#who').textContent=(eq.nombre||user.email)+' · '+eq.rol+(eq.sucursal_id?' · '+eq.sucursal_id:'');
@@ -128,13 +174,13 @@ async function load(){
 }
 
 const TABS=()=>me.rol==='admin'
-  ?[['productos','Productos'],['destacados','⭐ Destacados'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['clientes','👥 Clientes'],['canjes','🎁 Puntos y canjes'],['sucursales','Sucursales'],['textos','Textos app'],['pedidos','Pedidos de hoy']]
+  ?[['productos','Productos'],['destacados','⭐ Destacados'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['clientes','👥 Clientes'],['canjes','🎁 Puntos y canjes'],['sucursales','Sucursales'],['textos','Textos app'],['equipo','🔐 Equipo'],['pedidos','Pedidos de hoy']]
   :[['productos','Agotados'],['sucursales','Sucursal'],['pedidos','Pedidos de hoy']];
 
 function render(){
   $('#tabs').innerHTML=TABS().map(([k,l])=>`<button class="${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
-  ({productos:vProductos,destacados:vDestacados,clientes:vClientes,canjes:vCanjes,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,pedidos:vPedidos})[tab]();
+  ({productos:vProductos,destacados:vDestacados,clientes:vClientes,canjes:vCanjes,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,equipo:vEquipo,pedidos:vPedidos})[tab]();
 }
 
 /* ---------- PRODUCTOS ---------- */
@@ -327,8 +373,108 @@ async function vClientes(){
    <div class="card" style="overflow-x:auto"><table><tr><th>Cliente</th><th style="text-align:right">Puntos</th><th style="text-align:center">Sellos</th><th style="text-align:right">Compras</th><th>Última</th></tr><tbody id="cl"></tbody></table></div>
    <p class="muted">Los puntos se suman cuando el local marca el pedido como <b>Entregado</b> (1 punto cada $100). Los sellos solo los da el Mix Pa' la Pista.</p>`;
   $('#cq').oninput=e=>{filtroCli=e.target.value;pinta()};
-  $('#bPasar').onclick=async()=>{await pasarCuenta();vClientes();};
+  $('#bPasar').onclick=pasarCuenta;
   pinta();
+}
+
+/* ---------- EQUIPO (altas, bajas y accesos) — solo admin ---------- */
+async function vEquipo(){
+  $('#view').innerHTML='<p class="muted">Cargando…</p>';
+  const r=await sb.rpc('equipo_listar');
+  if(r.error){$('#view').innerHTML='<p>'+esc(r.error.message)+'</p>';return}
+  const L=r.data, act=L.filter(x=>x.activo).length;
+  const dias=d=>d?Math.floor((Date.now()-new Date(d))/864e5):null;
+  const cuando=d=>{if(!d)return 'nunca';const n=dias(d);return n===0?'hoy '+new Date(d).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):n===1?'ayer':'hace '+n+' días'};
+  const sucN=id=>{const s=S.sucs.find(x=>x.id===id);return s?s.nombre:(id||'—')};
+  const byId=id=>L.find(x=>x.user_id===id);
+  $('#view').innerHTML=`<h2>🔐 Equipo <span class="muted" style="font-family:'Fira Sans';font-size:14px">${act} activos · ${L.length-act} de baja</span></h2>
+  <div class="card" style="overflow-x:auto"><table><tr><th>Nombre</th><th>Rol</th><th>Local</th><th>Último ingreso</th><th>Estado</th><th></th></tr>
+  ${L.map(x=>{const vieja=x.activo&&!x.soy_yo&&(dias(x.ultimo_ingreso)??999)>30;const id=esc(x.user_id);
+   return `<tr style="${x.activo?'':'color:#999'}"><td><b>${esc(x.nombre)}</b><div class="muted">${esc(x.email||'')}</div></td>
+   <td><span class="rolchip ${x.rol==='admin'?'admin':'encargado'}">${x.rol==='admin'?'Admin':'Encargado'}</span></td>
+   <td>${esc(x.rol==='admin'?'Todos':sucN(x.sucursal_id))}</td>
+   <td>${x.activo?cuando(x.ultimo_ingreso):'baja '+(x.baja_en?new Date(x.baja_en).toLocaleDateString('es-AR'):'')}${vieja?'<div class="ko" style="font-size:12px">⚠️ Más de 30 días sin entrar</div>':''}</td>
+   <td class="${x.activo?'ok':'ex'}">${x.activo?'● Activo':'○ De baja'}</td>
+   <td style="white-space:nowrap">${x.soy_yo?'<span class="muted">vos</span>':x.activo
+     ?`<button class="btn sm gray" data-ed="${id}">Editar</button> <button class="btn sm gray" data-clave="${id}">Nueva clave</button> <button class="btn sm gray" data-ses="${id}">Cerrar sesiones</button> <button class="btn sm soft-red" data-baja="${id}">Dar de baja</button>`
+     :`<button class="btn sm gray" data-re="${id}">Reactivar</button>`}</td></tr>`}).join('')}</table>
+  <div style="margin-top:12px"><button class="btn gold" id="eAdd">+ Agregar persona o tablet</button></div></div>
+  <p class="muted"><b>Dar de baja:</b> pierde el acceso al instante, se cierran sus sesiones y no puede volver a entrar. Su historial queda guardado y lo podés reactivar.
+  <b>Cerrar sesiones:</b> lo obliga a volver a entrar en todos sus dispositivos (por ejemplo, si se pierde una tablet); puede tardar hasta una hora en los que ya estaban abiertos.
+  <b>Nueva clave:</b> genera un link para que elija una contraseña nueva.</p>
+  <h2>Movimientos del equipo</h2><div class="card" id="eLog"><span class="muted">Cargando…</span></div>`;
+  const run=async(fn,id,msg)=>{if(!confirm(msg))return;const r=await sb.rpc(fn,{p_uid:id});if(r.error){toast(r.error.message,true);return}toast(r.data);vEquipo()};
+  const q=s=>$('#view').querySelectorAll(s);
+  q('[data-baja]').forEach(b=>b.onclick=()=>{const x=byId(b.dataset.baja);run('equipo_baja',x.user_id,`¿Dar de baja a ${x.nombre}?\n\n• Pierde el acceso al panel y al receptor al instante.\n• Se cierran todas sus sesiones.\n• Su historial queda guardado.\n• Si vuelve, lo podés reactivar.`)});
+  q('[data-ses]').forEach(b=>b.onclick=()=>{const x=byId(b.dataset.ses);run('equipo_cerrar_sesiones',x.user_id,`¿Cerrar las sesiones de ${x.nombre}?\n\nVa a tener que volver a entrar con su email y contraseña en todos sus dispositivos.`)});
+  q('[data-re]').forEach(b=>b.onclick=()=>{const x=byId(b.dataset.re);run('equipo_reactivar',x.user_id,`¿Reactivar a ${x.nombre}? Va a poder volver a entrar con su contraseña de siempre.`)});
+  q('[data-clave]').forEach(b=>b.onclick=async()=>{const x=byId(b.dataset.clave);if(!confirm(`¿Generar un link para que ${x.nombre} elija una contraseña nueva?`))return;mostrarLink(await sb.functions.invoke('equipo',{body:{accion:'clave',user_id:x.user_id}}),x.nombre,'elegir una contraseña nueva')});
+  q('[data-ed]').forEach(b=>b.onclick=()=>formEquipo(byId(b.dataset.ed)));
+  $('#eAdd').onclick=()=>formEquipo(null);
+  const lg=await sb.from('equipo_registro').select('*').order('creado',{ascending:false}).limit(40);
+  const AC={alta:'➕ Alta',baja:'⛔ Baja',reactivar:'↩ Reactivado',cerrar_sesiones:'🔒 Sesiones cerradas',editar:'✏️ Cambio',link_clave:'🔑 Link de clave'};
+  $('#eLog').innerHTML=lg.error?esc(lg.error.message):(lg.data.length?'<table>'+lg.data.map(x=>`<tr><td>${new Date(x.creado).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${AC[x.accion]||esc(x.accion)}</td><td>${esc(x.detalle||'')}</td><td class="muted">${esc((byId(x.actor)||{}).nombre||'')}</td></tr>`).join('')+'</table>':'<span class="muted">Todavía no hay movimientos.</span>');
+}
+function formEquipo(x){
+  const ov=abrirOv('ovEq'), alta=!x;
+  const opS=S.sucs.map(s=>`<option value="${esc(s.id)}" ${x&&x.sucursal_id===s.id?'selected':''}>${esc(s.nombre)}</option>`).join('');
+  ov.innerHTML=`<div class="ovbox"><h2 style="margin-top:0">${alta?'Agregar persona o tablet':'Editar '+esc(x.nombre)}</h2>
+   <label class="muted">Nombre</label><input id="eNom" value="${esc(x?x.nombre:'')}" placeholder="Ej: Lucía o Tablet Bonpland">
+   ${alta?'<label class="muted" style="display:block;margin-top:8px">Email (para entrar)</label><input id="eMail" type="email" placeholder="nombre@gmail.com">':''}
+   <div class="grid2" style="margin-top:8px"><div><label class="muted">Rol</label><select id="eRol"><option value="encargado">Encargado (receptor y agotados)</option><option value="admin" ${x&&x.rol==='admin'?'selected':''}>Admin (todo)</option></select></div>
+   <div><label class="muted">Local</label><select id="eSuc">${opS}</select></div></div>
+   ${alta?'<p class="muted">Se genera un link de un solo uso para que elija su contraseña. Vos nunca la ves.</p>':''}
+   <div id="eRes"></div>
+   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="eOk">${alta?'Dar de alta':'Guardar'}</button><button class="btn gray" id="eNo">Cerrar</button></div></div>`;
+  const sync=()=>{$('#eSuc').disabled=$('#eRol').value==='admin'};$('#eRol').onchange=sync;sync();
+  $('#eNo').onclick=()=>{ov.style.display='none'};
+  $('#eOk').onclick=async()=>{
+    const b=$('#eOk');b.disabled=true;
+    if(alta){
+      const r=await sb.functions.invoke('equipo',{body:{accion:'alta',nombre:$('#eNom').value,email:$('#eMail').value,rol:$('#eRol').value,sucursal:$('#eSuc').value}});
+      b.disabled=false;if(mostrarLink(r,$('#eNom').value,'activar su usuario y elegir su contraseña'))vEquipo();
+    }else{
+      const r=await sb.rpc('equipo_editar',{p_uid:x.user_id,p_nombre:$('#eNom').value,p_rol:$('#eRol').value,p_sucursal:$('#eSuc').value});
+      b.disabled=false;if(r.error){$('#eRes').innerHTML=`<div class="pwarn err">⚠️ ${esc(r.error.message)}</div>`;return}
+      ov.style.display='none';toast(r.data);vEquipo();
+    }
+  };
+}
+// Muestra el link de un solo uso (alta o nueva clave) para copiarlo o mandarlo
+function mostrarLink(r,nombre,para){
+  let err=r.error?(r.error.context&&r.error.context.status?'':r.error.message):(r.data&&r.data.error);
+  if(r.error&&!err){err='No se pudo completar. Probá de nuevo.';try{r.error.context.json().then(j=>{const e=$('#eRes')||$('#eLog');if(e&&j&&j.error)e.insertAdjacentHTML('afterbegin',`<div class="pwarn err">⚠️ ${esc(j.error)}</div>`)})}catch(e){}}
+  const ov=abrirOv('ovEq');
+  if(err){ov.innerHTML=`<div class="ovbox"><div id="eRes"><div class="pwarn err">⚠️ ${esc(err)}</div></div><button class="btn gray" style="margin-top:12px" onclick="this.closest('.ov').style.display='none'">Cerrar</button></div>`;return false}
+  const link=r.data.link, msg=`Hola ${nombre}! Este es tu link para ${para} en Teque Onda (sirve una sola vez): ${link}`;
+  ov.innerHTML=`<div class="ovbox"><h2 style="margin-top:0">✅ ${esc(r.data.mensaje)}</h2>
+   <p>Mandale este link para ${esc(para)}. <b>Sirve una sola vez y vence en unas horas.</b> No lo compartas con nadie más.</p>
+   <div class="linkbox">${esc(link)}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold" id="lCopy">📋 Copiar link</button><a class="btn" style="background:#25D366;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">💬 Mandar por WhatsApp</a><button class="btn gray" onclick="this.closest('.ov').style.display='none'">Cerrar</button></div>
+   <p class="muted">Cuando lo abra, va a elegir su contraseña y después entra al receptor o al panel con su email y esa contraseña.</p></div>`;
+  $('#lCopy').onclick=()=>{navigator.clipboard.writeText(link).then(()=>toast('Link copiado'))};
+  return true;
+}
+
+/* Al abrir un link de alta o de nueva clave: elegir contraseña */
+async function elegirClave(){
+  if(!/type=(invite|recovery)/.test(HASH0))return false;
+  await new Promise(r=>setTimeout(r,400));
+  const {data:{session}}=await sb.auth.getSession(); if(!session)return false;
+  history.replaceState(null,'',location.pathname);
+  const ov=abrirOv('ovClave');ov.onclick=null;
+  ov.innerHTML=`<div class="ovbox" style="max-width:380px"><h2 style="margin-top:0">Elegí tu contraseña</h2>
+   <p class="muted">${esc(session.user.email||'')}</p>
+   <input id="c1" type="password" placeholder="Contraseña (mínimo 8)" autocomplete="new-password"><input id="c2" type="password" placeholder="Repetila" autocomplete="new-password" style="margin-top:8px">
+   <div id="cRes"></div><button class="btn gold" style="width:100%;margin-top:12px" id="cOk">Guardar contraseña</button></div>`;
+  return new Promise(res=>{$('#cOk').onclick=async()=>{
+    const a=$('#c1').value,b2=$('#c2').value;
+    if(a.length<8){$('#cRes').innerHTML='<div class="pwarn err">Tiene que tener al menos 8 caracteres.</div>';return}
+    if(a!==b2){$('#cRes').innerHTML='<div class="pwarn err">No coinciden.</div>';return}
+    const {error}=await sb.auth.updateUser({password:a});
+    if(error){$('#cRes').innerHTML=`<div class="pwarn err">${esc(error.message)}</div>`;return}
+    ov.style.display='none';toast('¡Listo! Ya podés entrar al receptor o al panel con tu email y esta contraseña.');res(true);
+  }});
 }
 
 /* ---------- DESTACADOS (orden y portada) ---------- */
@@ -577,7 +723,7 @@ vSucursales=async function(){
   pinta();
 };
 
-sb.auth.getSession().then(({data})=>{if(data.session)start()});
+(async()=>{await elegirClave();const {data}=await sb.auth.getSession();if(data.session)start()})();
 </script>
 </body>
 </html>
