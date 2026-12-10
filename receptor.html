@@ -345,7 +345,7 @@ function mins(desde){return Math.floor((Date.now()-new Date(desde))/60000)}
 function fmt(desde){const s=Math.max(0,Math.floor((Date.now()-new Date(desde))/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 function detalle(d){
   if(!d||typeof d!=='object')return'';
-  if(!Array.isArray(d)&&(d.nota||d.premio)){const t=[d.nota,d.premio?'🎁 '+d.premio:''].filter(Boolean).join(' · ');return `<span class="det">${esc(t)}</span>`}
+  if(!Array.isArray(d)&&(d.nota||d.premio)){const t=(d.verificado?'✔ ':'')+[d.nota,d.premio?'🎁 '+d.premio:''].filter(Boolean).join(' · ');return `<span class="det">${esc(t)}</span>`}
   const parts=Array.isArray(d)?d.map(x=>typeof x==='object'?Object.values(x).join(' '):x):Object.entries(d).map(([k,v])=>k+': '+(Array.isArray(v)?v.join(', '):typeof v==='object'?JSON.stringify(v):v));
   return parts.length?`<span class="det">${esc(parts.join(' · '))}</span>`:'';
 }
@@ -457,7 +457,7 @@ ${p.tipo_entrega==='envio'?`<div style="${neg}padding:6px;margin-top:6px"><div s
 ${p.retira_hora?`<div style="border:3px solid #000;text-align:center;font-size:24px;font-weight:900;padding:4px;margin-top:6px">RETIRA ${esc(String(p.retira_hora).slice(0,5))}</div>`:''}
 <div style="font-size:20px;font-weight:700;margin-top:8px">${esc(p.clientes?p.clientes.nombre:'Cliente')}${p.clientes&&p.clientes.es_conductor?' (conductor)':''}</div>
 ${tel.length>=4?`<div style="font-size:15px">Tel. termina en ${tel.slice(-4)}</div>`:''}
-<div style="border-top:2px solid #000;margin-top:8px;padding-top:6px;font-size:15px;font-weight:900;letter-spacing:1px">ARMAR EL PEDIDO</div>
+<div style="border-top:2px solid #000;margin-top:8px;padding-top:6px;font-size:15px;font-weight:900;letter-spacing:1px">ARMAR EL PEDIDO${(p.pedido_items||[]).some(i=>i.detalle&&i.detalle.verificado)?' · ✔ VERIFICADO':''}</div>
 ${bloques}
 ${p.nota?`<div style="border:2px dashed #000;padding:6px;font-size:17px;margin-top:8px"><b>NOTA DEL CLIENTE:</b><br>${esc(p.nota)}</div>`:''}
 ${resumen?`<div style="border:2px solid #000;padding:6px 8px;margin-top:10px"><div style="font-size:15px;font-weight:900;letter-spacing:1px">TOTAL PARA EMBOLSAR</div><div style="font-size:16px;line-height:1.4;display:grid;grid-template-columns:1fr 1fr;column-gap:6px">${resumen}</div></div>`:''}
