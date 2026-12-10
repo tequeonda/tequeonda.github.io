@@ -3404,6 +3404,17 @@ addToCart = function(){
   if(cart.length!==antes && typeof updateBadge==='function') updateBadge();
 };
 
+// Lo elegido en cada combo (rellenos, salsas y bebidas) viaja ordenado al servidor, que lo verifica y arma el ticket
+var _addSel = addToCart;
+addToCart = function(){
+  var r = {};
+  Object.keys(dRellenos||{}).forEach(function(k){ var o = {}, s = (dRellenos[k]||{}).sel||{}; Object.keys(s).forEach(function(x){ if(s[x]>0) o[x]=s[x]; }); r[k]=o; });
+  var s = {}; if(G('sd_sal')) Object.keys(dSalsaCnt||{}).forEach(function(x){ if(dSalsaCnt[x]>0) s[x]=dSalsaCnt[x]; });
+  var sel = {r:r, s:s}, antes = cart.slice();
+  _addSel();
+  cart.forEach(function(c){ if(antes.indexOf(c)<0 && !c.sel) c.sel = sel; });
+};
+
 // Salsas con contador: se pueden repetir (2 de ajo), elegir menos o ninguna ("No quiero salsa").
 // Por defecto viene la de ajo. Si queda en cero, el pedido dice "Sin salsa".
 var dSalsaCnt = {}, dSalsaMax = 0;
@@ -3533,18 +3544,96 @@ TO.confirmar = async function(){
   if(!cart.length) return;
   if(!TO.cliente){ abrirRegistro(TO.confirmar); return; }
   var btn=G('toConfirm'); if(btn){btn.disabled=true;btn.querySelector('span').textContent='Enviando…';}
-  var items = cart.map(function(c){ var d={}; if(c.detail) d.nota=c.detail; if(c.bebidas&&c.bebidas.length) d.bebidas=c.bebidas; return {producto_id:c.id, cantidad:c.qty, detalle:d}; });
-  var r = await sb.rpc('crear_pedido',{p_sucursal:TO.suc, p_items:items, p_beneficio:cartBeneficio||null});
+  var items = cart.map(function(c){ var d={}; if(c.detail) d.nota=c.detail; if(c.bebidas&&c.bebidas.length) d.bebidas=c.bebidas; if(c.sel) d.sel=c.sel; return {producto_id:c.id, cantidad:c.qty, detalle:d}; });
+  var r = await TO.enviarPedido(items);
   if(r.error){
     showToast(r.error.message,0);
     if(btn){btn.disabled=false;btn.querySelector('span').textContent=TO.modo==='mercadopago'?'Pagar con MercadoPago':'Confirmar pedido';}
     if(/cerrado/.test(r.error.message)){ await revisarAbiertas(); renderCart(); }
+    if(/^Revisá el combo/.test(r.error.message)) TO.comboMal(r.error.message);
     return;
   }
   cart=[]; cartBeneficio=null; updateBadge();
   await refrescarCliente();
   if(r.data.estado==='pendiente_pago'){ TO.pedido=r.data; await TO.pagar(r.data.id); return; }
   seguirPedido(r.data);
+};
+
+/* ---------- ENVÍO DEL PEDIDO: todo en un paso, con número único y reintentos ----------
+   El servidor crea el pedido con su nota, hora, envío/pago en el local y saldo en un solo paso.
+   Cada pedido lleva una clave única: si se corta internet y se reenvía, no se duplica. */
+TO.nuevaClave = function(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  var b=new Uint8Array(16); crypto.getRandomValues(b); b[6]=(b[6]&15)|64; b[8]=(b[8]&63)|128;
+  var h=Array.prototype.map.call(b,function(x){return (x+256).toString(16).slice(1);}).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+};
+TO.esErrorRed = function(r){
+  var e=(r&&r.error)||{}, m=String(e.message||'');
+  if(/^Revisá|cerrado|agotado|Sesión/i.test(m)) return false;
+  return r.status===0 || r.status>=500 || (!e.code && /fetch|network|load failed|timeout|abort|conex/i.test(m));
+};
+TO.avisoRed = function(i){
+  var ov=document.getElementById('toRed');
+  if(!i){ if(ov) ov.classList.remove('on'); return; }
+  if(!ov){ ov=document.createElement('div'); ov.id='toRed'; ov.className='to-pase'; document.body.appendChild(ov); }
+  var off = navigator.onLine===false;
+  ov.innerHTML='<div class="to-pase-box" style="text-align:center">'+
+    '<div style="background:#ff9800;color:#111;border-radius:14px;padding:10px 12px;font-weight:900;font-size:13px;text-align:left">📶 '+(off?'Sin conexión. Tu pedido está guardado: lo mandamos solo cuando vuelva la señal.':'La conexión está lenta. Seguimos intentando.')+'</div>'+
+    '<div style="font-size:48px;margin-top:18px">⏳</div><h3>Enviando tu pedido…</h3>'+
+    '<p>Reintento '+i+' de 4. No toques "Confirmar" de nuevo: no se va a duplicar.</p>'+
+    '<button class="to-pase-b gh" onclick="TO._reintentar&&TO._reintentar()">Reintentar ahora</button></div>';
+  ov.classList.add('on');
+};
+TO.esperarRed = function(i){
+  TO.avisoRed(i);
+  return new Promise(function(res){
+    var listo=false, t=null, fin=function(){ if(listo) return; listo=true; clearTimeout(t); window.removeEventListener('online',fin); TO._reintentar=null; res(); };
+    t=setTimeout(fin, navigator.onLine===false ? 30000 : ([2000,4000,8000,15000][i-1]||5000));
+    window.addEventListener('online', fin); TO._reintentar=fin;
+  });
+};
+TO.enviarPedido = async function(items){
+  var esMP = !!(TO.esMP && TO.esMP());
+  var envio = !!(esMP && TO.ent && TO.ent.tipo==='envio' && TO.zonaSel && TO.zonaSel());
+  var extra = {nota:String(TO.nota||'').trim()||null, hora:TO.retira||null,
+    envio: envio ? {zona:TO.zonaSel().id, dir:String(TO.ent.dir||'').trim()} : null,
+    pago_local: !!(esMP && !envio && TO.pagoLocal && TO.puedeLocal && TO.puedeLocal()),
+    saldo: !!(TO.saldoVigente && TO.saldoVigente()>0)};
+  var args = {p_sucursal:TO.suc, p_items:items, p_beneficio:cartBeneficio||null, p_extra:extra};
+  var firma = JSON.stringify(args), g = {};
+  try{ g = JSON.parse(lsGet('to_pedclave')||'{}')||{}; }catch(e){ g = {}; }
+  if(!g.clave || g.firma!==firma){ g = {clave:TO.nuevaClave(), firma:firma}; lsSet('to_pedclave', JSON.stringify(g)); }
+  args.p_clave = g.clave;
+  var r = null;
+  for(var i=1;i<=5;i++){
+    try{ r = await sb.rpc('crear_pedido_completo', args); }catch(e){ r = {error:{message:String(e&&e.message||e)}}; }
+    if(!(r && r.error && TO.esErrorRed(r))) break;
+    if(i===5){ r = {error:{message:'No pudimos enviar tu pedido por la conexión. Tu carrito quedó guardado: probá de nuevo en un rato (no se va a duplicar).'}}; break; }
+    await TO.esperarRed(i);
+  }
+  TO.avisoRed(0);
+  if(r && !r.error){
+    lsSet('to_pedclave','{}');
+    TO.nota=''; TO.retira=''; if(envio) TO.ent={tipo:'retiro',zona:'',dir:''}; TO.pagoLocal=false;
+  }
+  return r;
+};
+// Si el servidor rechaza un combo: se explica y se ofrece volver a armarlo
+TO.comboMal = function(msg){
+  var m = String(msg).match(/^Revisá el combo (.+?): (.*)$/), nom = m ? m[1] : '', motivo = m ? m[2] : String(msg);
+  var ov=document.getElementById('toCombo');
+  if(!ov){ ov=document.createElement('div'); ov.id='toCombo'; ov.className='to-pase'; document.body.appendChild(ov); }
+  ov.innerHTML='<div class="to-pase-box"><h3 style="color:#ff8a80">⚠️ Revisá este combo</h3><p><b>'+escH(nom)+'</b>: '+escH(motivo)+'</p>'+
+    '<button class="to-pase-b" style="background:#F7B500;color:#111" onclick="TO.rearmarCombo()">Corregir combo</button>'+
+    '<button class="to-pase-b tx" onclick="document.getElementById(\'toCombo\').classList.remove(\'on\')">Volver al carrito</button></div>';
+  TO.comboNom = nom; ov.classList.add('on');
+};
+TO.rearmarCombo = function(){
+  var nom = TO.comboNom; document.getElementById('toCombo').classList.remove('on');
+  cart = cart.filter(function(c){ return c.n !== nom; }); updateBadge(); renderCart();
+  for(var ki=0; ki<CATS.length; ki++){ var its = (MENU[CATS[ki]]||{}).items||[];
+    for(var i=0; i<its.length; i++) if(its[i].n===nom){ openItem(its[i], CATS[ki]); return; } }
 };
 
 // Nota del cliente para el local: campo opcional antes de confirmar; se guarda con pedido_nota
