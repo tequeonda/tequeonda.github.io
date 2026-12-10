@@ -3995,12 +3995,57 @@ G('toRegOk').onclick = async function(){
   var b=this; b.disabled=true; G('toRegErr').textContent='';
   var r = await sb.rpc('guardar_perfil',{p_nombre:G('toNom').value, p_telefono:G('toTel').value, p_conductor:!!appSel, p_app:appSel||null});
   b.disabled=false;
-  if(r.error){ G('toRegErr').textContent=r.error.message; return; }
+  if(r.error){ if(/TELEFONO_CON_CUENTA/.test(r.error.message)){ TO.abrirPase(G('toTel').value); return; } G('toRegErr').textContent=r.error.message; return; }
   document.getElementById('toReg').classList.remove('on');
   await refrescarCliente(); updateProfScreen();
   showToast('¡Listo, '+r.data.nombre+'!',0);
   var cb=TO.regCb; TO.regCb=null; if(cb) cb();
 };
+
+/* ---------- PASAR LA CUENTA A ESTE CELULAR ----------
+   Si el teléfono ya tiene cuenta en otro celular, se pide un código al azar (vence a los 10 min, sirve una vez).
+   El cliente lo manda por WhatsApp y el admin lo confirma desde el panel. Esta pantalla se cierra sola cuando termina. */
+(function(){ var st=document.createElement('style'); st.textContent=
+ '.to-pase{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:99999;display:none;align-items:center;justify-content:center;padding:18px}'+
+ '.to-pase.on{display:flex}.to-pase-box{background:#111;color:#fff;border:1px solid #2a2a2a;border-radius:24px;padding:24px 20px;width:100%;max-width:380px;text-align:left}'+
+ '.to-pase-box h3{font-size:21px;font-weight:900;margin:12px 0 6px}.to-pase-box p{font-size:14px;opacity:.78;line-height:1.4;margin:0}'+
+ '.to-pase-code{margin:18px 0 6px;background:#1c1c1c;border:2px solid #F7B500;border-radius:18px;padding:14px 8px;text-align:center;font-size:46px;font-weight:900;letter-spacing:6px;color:#F7B500}'+
+ '.to-pase-t{font-size:13px;font-weight:800;color:#ffb74d;text-align:center;margin-bottom:12px}'+
+ '.to-pase-b{display:block;width:100%;border:0;border-radius:14px;padding:14px;font-weight:900;font-size:15px;text-align:center;margin-top:10px;text-decoration:none;cursor:pointer}'+
+ '.to-pase-b.wa{background:#25D366;color:#fff}.to-pase-b.gh{background:#222;color:#fff}.to-pase-b.tx{background:transparent;color:#aaa;font-weight:700}';
+ document.head.appendChild(st); })();
+TO.abrirPase = async function(tel){
+  var ov=document.getElementById('toPase');
+  if(!ov){ ov=document.createElement('div'); ov.id='toPase'; ov.className='to-pase'; document.body.appendChild(ov); }
+  TO.paseTel=tel; ov.classList.add('on'); clearInterval(TO.paseIv);
+  ov.innerHTML='<div class="to-pase-box"><p style="text-align:center">Generando código…</p></div>';
+  var r=await sb.rpc('pase_pedir_codigo',{p_telefono:tel});
+  if(r.error){ ov.innerHTML='<div class="to-pase-box"><h3>No pudimos generar el código</h3><p>'+escH(r.error.message)+'</p><button class="to-pase-b gh" onclick="TO.cerrarPase()">Cerrar</button></div>'; return; }
+  var c=String(r.data.codigo), cf=c.slice(0,3)+' '+c.slice(3);
+  TO.paseFin=Date.now()+Number(r.data.segundos||600)*1000;
+  var wa='https://wa.me/5491176662770?text='+encodeURIComponent('Hola Teque Onda! Quiero pasar mi cuenta a este celular. Teléfono: '+tel+' · Código: '+cf);
+  ov.innerHTML='<div class="to-pase-box"><img src="favicon-512.png" alt="" style="width:52px;height:52px;border-radius:50%">'+
+   '<h3>Ese teléfono ya tiene una cuenta</h3><p>Tus puntos están guardados. Para pasarlos a este celular, mandanos este código:</p>'+
+   '<div class="to-pase-code">'+escH(cf)+'</div><div class="to-pase-t" id="toPaseT"></div>'+
+   '<a class="to-pase-b wa" href="'+escH(wa)+'" target="_blank" rel="noopener">💬 Mandarlo por WhatsApp</a>'+
+   '<button class="to-pase-b gh" onclick="TO.abrirPase(TO.paseTel)">↻ Generar otro código</button>'+
+   '<button class="to-pase-b tx" onclick="TO.cerrarPase()">Ahora no</button>'+
+   '<p style="margin-top:10px;font-size:12px;opacity:.55">Nunca te vamos a pedir este código por llamada. Mandalo solo al WhatsApp oficial de Teque Onda. Cuando lo pasemos, esta pantalla se cierra sola.</p></div>';
+  TO.paseIv=setInterval(TO.tickPase,1000); TO.tickPase();
+};
+TO.tickPase = async function(){
+  var s=Math.max(0,Math.round((TO.paseFin-Date.now())/1000)), el=document.getElementById('toPaseT');
+  if(el) el.textContent = s>0 ? '⏱ Vence en '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' · sirve una sola vez' : '⌛ El código venció. Tocá "Generar otro código".';
+  if(s%4===0 && !TO.paseChk){
+    TO.paseChk=true;
+    try{ var r=await sb.rpc('pase_estado');
+      if(r.data==='listo'){ TO.cerrarPase(); document.getElementById('toReg').classList.remove('on');
+        await refrescarCliente(); updateProfScreen(); showToast('¡Listo! Tus puntos ya están en este celular 🎉',0);
+        var cb=TO.regCb; TO.regCb=null; if(cb) cb(); }
+    }catch(e){} TO.paseChk=false;
+  }
+};
+TO.cerrarPase = function(){ clearInterval(TO.paseIv); var ov=document.getElementById('toPase'); if(ov) ov.classList.remove('on'); };
 // Editar nombre o teléfono desde el perfil
 openProfEdit = function(field){ abrirRegistro(null); };
 
