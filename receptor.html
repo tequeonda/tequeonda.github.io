@@ -101,7 +101,6 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
   <button class="hb" id="bPausa" hidden>⏸ Pausar pedidos</button>
   <button class="hb" id="bHist" hidden>Retirados hoy</button>
   <button class="hb" id="bSon" hidden>🔔 Sonido</button>
-  <button class="hb" id="bCuenta" hidden>📲 Pasar cuenta</button>
   <button class="hb" id="bSalir" hidden>Salir</button>
 </header>
 <div class="pausa" id="pausaBar">PEDIDOS PAUSADOS · la app no recibe pedidos para este local</div>
@@ -199,14 +198,6 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
 <script>
 const sb=supabase.createClient('https://udygwhekniczimieqxgv.supabase.co','sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3',{realtime:{worker:true}});
 const $=s=>document.querySelector(s);
-/* Pasar la cuenta de un cliente a su celular nuevo (teléfono ya registrado) */
-async function pasarCuenta(){
-  const tel=prompt('Teléfono del cliente (el que dice que ya está registrado):'); if(!tel) return;
-  const cod=prompt('Código de 6 letras/números que le aparece al cliente en la app:'); if(!cod) return;
-  const r=await sb.rpc('pasar_cuenta',{p_telefono:tel,p_codigo:cod});
-  alert(r.error ? '⚠️ '+r.error.message : '✅ '+r.data+'\n\nDecile al cliente que cierre y vuelva a abrir la app.');
-}
-
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:0});
 const ESPERA_MIN=15; // tiempo objetivo de preparación
@@ -228,7 +219,7 @@ $('#bSalir').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeIt
 async function init(){
   const {data:{user}}=await sb.auth.getUser(); if(!user)return;
   const {data:eq}=await sb.from('equipo').select('*').eq('user_id',user.id).maybeSingle();
-  if(!eq){$('#loginMsg').textContent='Este usuario no está dado de alta en el equipo.';await sb.auth.signOut();show('#ovLogin');return}
+  if(!eq||eq.activo===false){$('#loginMsg').textContent='Este usuario no está dado de alta en el equipo.';await sb.auth.signOut();show('#ovLogin');return}
   me=eq; show('#ovLogin',false);
   const {data:ss}=await sb.from('sucursales').select('*').eq('activa',true).order('id');
   if(me.rol==='admin'){
@@ -247,8 +238,7 @@ $('#bStart').onclick=async()=>{
   await pedirWake();
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){pedirWake();cargar()}});
   show('#ovStart',false); $('#tablero').hidden=false;
-  ['#bScan','#bPausa','#bHist','#bSalir','#bSon','#bCuenta'].forEach(b=>$(b).hidden=false);
-  $('#bCuenta').onclick=pasarCuenta;
+  ['#bScan','#bPausa','#bHist','#bSalir','#bSon'].forEach(b=>$(b).hidden=false);
   pintarPausa();
   const {data:pr}=await sb.from('productos').select('id,nombre,categoria_id');(pr||[]).forEach(p=>{prods[p.id]=p.nombre;prodCat[p.id]=p.categoria_id});
   await cargar(); suscribir();
