@@ -3287,6 +3287,59 @@ renderProds = function(){
     w.insertBefore(img,w.firstChild);
   });
 };
+
+/* ---------- CANTIDAD DE CADA PROMO ----------
+   Etiqueta grande con las unidades sobre la foto ("24 u.") y botones para filtrar por cantidad.
+   La cantidad sale del nombre del producto ("Promo 24 Tequeños…", "Pack 12 u"): no hay que cargar nada. */
+(function(){ var st=document.createElement('style'); st.textContent=
+ '.pcard-qty{position:absolute;left:8px;top:8px;z-index:2;background:#F7B500;color:#111;border-radius:10px;padding:0 8px 1px;font-weight:900;font-size:24px;line-height:1.15;letter-spacing:-.5px;box-shadow:0 3px 10px rgba(0,0,0,.55)}'+
+ '.pcard-qty small{font-size:12px;margin-left:2px;font-weight:900}.pcard-qty.big{font-size:29px}'+
+ '.pcard.has-qty .pcard-img-badge,.pcard.has-qty .pcard-badge{top:auto!important;bottom:8px}'+
+ '#qtyBar{display:none;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}#qtyBar::-webkit-scrollbar{display:none}'+
+ '.qty-pill{flex:none;padding:7px 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.15);background:#1c1c1c;color:#fff;font-weight:800;font-size:13px;font-family:inherit;cursor:pointer}'+
+ '.qty-pill.on{background:#F7B500;color:#111;border-color:#F7B500}';
+ document.head.appendChild(st); })();
+function cantidadDe(it){
+  if(!it) return 0;
+  var k = it._cat || curCat;
+  if(['teque','emp','past','cong'].indexOf(k) < 0) return 0;
+  var n = String(it.n||'');
+  if(/unidad/i.test(n)) return 0;
+  var m = n.match(/^(?:promo|pack)\s+(\d{1,3})\b/i) || n.match(/\bpack\s+(\d{1,3})\b/i) || n.match(/\b(\d{1,3})\s*u\b/i) || n.match(/\b(\d{1,3})\s+(?:teque|empanad|pastelit)/i);
+  return m ? Number(m[1]) : 0;
+}
+TO.qtyF = null;
+var _getItemsQ = getItems;
+getItems = function(){
+  var l = _getItemsQ();
+  if(TO.qtyF && searchResults===null) l = l.filter(function(x){ return cantidadDe(x)===TO.qtyF; });
+  return l;
+};
+var _pickCatQ = pickCat; pickCat = function(k){ TO.qtyF = null; _pickCatQ(k); };
+var _pickSubQ = pickSub; pickSub = function(i){ TO.qtyF = null; _pickSubQ(i); };
+window.pickQty = function(n){ TO.qtyF = (!n || TO.qtyF===n) ? null : n; renderProds(); };
+var _renderProdsQ = renderProds;
+renderProds = function(){
+  _renderProdsQ();
+  var items = searchResults!==null ? searchResults : getItems();
+  document.querySelectorAll('#prodList .pcard').forEach(function(card,i){
+    var n = cantidadDe(items[i]); if(!n) return;
+    var w = card.querySelector('.pcard-img-wrap'); if(!w || w.querySelector('.pcard-qty')) return;
+    card.classList.add('has-qty');
+    var d = document.createElement('div'); d.className = 'pcard-qty'+(n>=20?' big':''); d.innerHTML = n+'<small>u.</small>';
+    w.appendChild(d);
+  });
+  var lista = G('prodList'), bar = G('qtyBar');
+  if(!bar && lista){ bar = document.createElement('div'); bar.id = 'qtyBar'; lista.parentNode.insertBefore(bar, lista); }
+  if(!bar) return;
+  var base = (searchResults===null && curCat!=='fav' && MENU[curCat]) ? _getItemsQ() : [], qs = [];
+  base.forEach(function(x){ var n = cantidadDe(x); if(n && qs.indexOf(n)<0) qs.push(n); });
+  qs.sort(function(a,b){ return a-b; });
+  if(qs.length < 2){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  bar.style.display = 'flex';
+  bar.innerHTML = '<button class="qty-pill'+(TO.qtyF?'':' on')+'" onclick="pickQty(0)">Todas</button>' +
+    qs.map(function(n){ return '<button class="qty-pill'+(TO.qtyF===n?' on':'')+'" onclick="pickQty('+n+')">'+n+' u.</button>'; }).join('');
+};
 var _openItem = openItem;
 openItem = function(p,cat){
   _openItem(p,cat);
