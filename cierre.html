@@ -34,6 +34,7 @@
 .category[data-cat="TEQUEÑOS"]    { --cat-color:#FFC72C; --cat-bg:#fffdf5; }
 .category[data-cat="BEBIDAS"]     { --cat-color:#3499c7; --cat-bg:#f4fbfe; }
 .category[data-cat="SALSAS"]      { --cat-color:#D85A85; --cat-bg:#fef6f9; }
+.category[data-cat="ACEITE"]      { --cat-color:#C99A1E; --cat-bg:#fffcf2; }
 .category[data-cat="CAJAS"]       { --cat-color:#7a7a7a; --cat-bg:#f8f7f5; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -184,6 +185,14 @@ header h1 { white-space: nowrap; }
 .status-badge.warning  { background: rgba(224,124,20,0.1); color: var(--orange); border: 1px solid rgba(224,124,20,0.25); }
 .status-badge.ok       { background: rgba(0,168,45,0.08);  color: var(--green);  border: 1px solid rgba(0,168,45,0.25); }
 .status-badge.none     { background: transparent; color: #b5b3aa; border: 1px dashed var(--border); }
+.bat { display:inline-flex; align-items:center; vertical-align:middle; margin-left:6px; --c:#c9c6bb; }
+.bat .cells { display:flex; gap:2px; padding:2px; border:2px solid var(--c); border-radius:4px; width:40px; height:18px; }
+.bat .cells i { flex:1; border-radius:1px; background:transparent; }
+.bat .cells i.on { background:var(--c); }
+.bat .tip { width:3px; height:8px; background:var(--c); border-radius:0 2px 2px 0; }
+.bat.ok { --c:var(--green); } .bat.warning { --c:var(--orange); } .bat.critical { --c:var(--red); }
+.bat.critical .cells { animation:batBlink 1.1s ease-in-out infinite; }
+@keyframes batBlink { 50% { opacity:.35; } }
 .status-badge.done     { background: var(--cream); color: var(--muted); border: 1px solid var(--border); font-size: 0.58rem; }
 
 /* ── ACTION BUTTONS ── */
@@ -333,6 +342,29 @@ header h1 { white-space: nowrap; }
   padding: 10px; border-radius: 8px; cursor: pointer;
 }
 .settings-save-note { font-size: 0.68rem; color: var(--muted); text-align: center; padding: 16px 0 0; }
+
+/* ── BASE CENTRAL ── */
+.test-banner{background:var(--gold);color:var(--ink);font-family:var(--fh);letter-spacing:2px;text-align:center;padding:6px 10px;font-size:1rem}
+.db-bar{background:var(--ink);color:#ddd;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 14px;font-size:.8rem;border-top:1px solid #2a2a2a}
+.db-bar b{color:var(--gold);font-weight:600}
+.db-bar button{background:transparent;border:1px solid rgba(255,199,44,.6);color:var(--gold);border-radius:7px;padding:7px 12px;font-size:.78rem;font-weight:600;cursor:pointer}
+.db-bar .pend{color:#ffb35c}
+.db-save{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#faf9f5;display:grid;gap:8px}
+.db-save label{font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.db-save input[type=date]{font-size:16px;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-family:var(--fb)}
+.db-status{font-size:.82rem;font-weight:600;min-height:1em}
+.db-status.ok{color:var(--green)}.db-status.warn{color:var(--orange)}.db-status.err{color:var(--red)}
+.btn-dbsave{background:var(--green);color:#fff;border:none;border-radius:8px;padding:11px;font-family:var(--fh);font-size:1.05rem;letter-spacing:1px;cursor:pointer}
+.login-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:400;padding:16px}
+.login-overlay.open{display:flex}
+.login-box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:360px;display:grid;gap:10px;border-top:5px solid var(--gold)}
+.login-box h3{margin:0;font-family:var(--fh);font-size:1.6rem;letter-spacing:1px;font-weight:400}
+.login-box p{margin:0;font-size:.85rem;color:var(--muted)}
+.login-box input{font-size:16px;padding:10px;border:1px solid var(--border);border-radius:8px;font-family:var(--fb)}
+.login-box .row{display:flex;gap:8px}
+.login-box .row button{flex:1;padding:11px;border-radius:8px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:#fff}
+.login-box .row button.go{background:var(--ink);color:var(--gold);border-color:var(--ink)}
+.login-msg{color:var(--red);font-size:.82rem;min-height:1em}
 </style>
 </head>
 <body>
@@ -347,6 +379,8 @@ header h1 { white-space: nowrap; }
     <button class="btn-settings" onclick="openSettings()">⚙ Config</button>
   </div>
 </header>
+
+<div class="db-bar" id="dbBar"></div>
 
 <div class="branch-wrap">
   <div class="branch-tabs" id="branchTabs"></div>
@@ -368,7 +402,7 @@ header h1 { white-space: nowrap; }
 </div>
 
 <div id="app"></div>
-<p class="thresh-note">Contá cada ítem y tocá ✓ listo · ✎ editar para corregir · Se guarda solo en este dispositivo · ⚙ Config para umbrales</p>
+<p class="thresh-note">Contá cada ítem y tocá ✓ listo · ✎ editar para corregir · Al copiar el mensaje, el cierre también se guarda en la base central · ⚙ Config para umbrales</p>
 
 <div class="summary-panel">
   <div class="summary-stats">
@@ -385,6 +419,11 @@ header h1 { white-space: nowrap; }
     <div class="modal-title">📲 MENSAJE WHATSAPP</div>
     <div class="modal-warn" id="modalWarn"></div>
     <div class="modal-text" id="modalText"></div>
+    <div class="db-save">
+      <label for="cierreFecha">Día del cierre <input type="date" id="cierreFecha"></label>
+      <div class="db-status" id="dbStatus"></div>
+      <button class="btn-dbsave" id="btnDbSave" onclick="saveToDb()">💾 GUARDAR EN LA BASE</button>
+    </div>
     <div class="modal-actions">
       <button class="btn-copy" onclick="copyText()">📋 COPIAR</button>
       <button class="btn-close" onclick="closeModal()">Cerrar</button>
@@ -406,6 +445,17 @@ header h1 { white-space: nowrap; }
   </div>
 </div>
 
+<div class="login-overlay" id="loginOverlay">
+  <form class="login-box" id="loginForm">
+    <h3>Ingresar</h3>
+    <p>Con el mismo usuario y contraseña del receptor de pedidos.</p>
+    <input type="email" id="loginEmail" placeholder="Email" autocomplete="username">
+    <input type="password" id="loginPass" placeholder="Contraseña" autocomplete="current-password">
+    <div class="login-msg" id="loginMsg"></div>
+    <div class="row"><button type="button" onclick="closeLogin()">Cancelar</button><button type="submit" class="go">Ingresar</button></div>
+  </form>
+</div>
+
 <div class="confirm-overlay" id="confirmOverlay">
   <div class="confirm-box">
     <h3 id="confirmTitle"></h3>
@@ -417,6 +467,7 @@ header h1 { white-space: nowrap; }
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 // ── SUCURSALES ────────────────────────────────────────────────────────────
 const BRANCHES = {
@@ -428,7 +479,10 @@ const DRAFT_MAX_AGE_MS = 12 * 60 * 60 * 1000; // 12 h
 
 // ── CATÁLOGO ──────────────────────────────────────────────────────────────
 // pack:true  → se cuenta en PACKS (+ unidades sueltas opcionales); umbrales sobre packs
-// free:true  → texto libre (bolsas / taza)
+// free:true  → texto libre (mayonesa en bolsas con B, mojito en tazas)
+// decimal:true → admite medios, como 4,5 litros
+// ACEITE: crítico con menos de 6 litros (pedido de Antonio, 12/12). Sin nivel amarillo por ahora.
+const ACEITE_CRIT = 6, ACEITE_WARN = 6;
 const catalog = [
   { id:'choco',    cat:'POSTRES',    label:'Chocolate',               abbr:'CHOCO',          unit:'unid', critAt:3,  warnAt:10 },
   { id:'leches',   cat:'POSTRES',    label:'Leches',                  abbr:'LECHES',         unit:'unid', critAt:5,  warnAt:20 },
@@ -455,9 +509,10 @@ const catalog = [
   { id:'maltapeq', cat:'BEBIDAS',    label:'Malta Reko Pequeña',      abbr:'MALTA REKO Peq', unit:'und',  critAt:5,  warnAt:15 },
   { id:'maltagde', cat:'BEBIDAS',    label:'Malta Reko Grande',       abbr:'MALTA REKO Gde', unit:'und',  critAt:3,  warnAt:10 },
   { id:'te',       cat:'BEBIDAS',    label:'Té',                      abbr:'TE',             unit:'und',  critAt:10, warnAt:25 },
-  { id:'mayo',     cat:'SALSAS',     label:'Mayonesa',                abbr:'MAYONESA',       unit:'',     free:true, critAt:null, warnAt:null, freeCritAt:2 },
-  { id:'mojito',   cat:'SALSAS',     label:'Mojito Ajo 🧄',           abbr:'MOJITO',         unit:'',     free:true, critAt:null, warnAt:null, freeCritAt:0.25 },
+  { id:'mayo',     cat:'SALSAS',     label:'Mayonesa',                abbr:'MAYONESA',       unit:'bolsas', free:true, ph:'ej: 5B y 1/2', critAt:null, warnAt:null, freeCritAt:2 },
+  { id:'mojito',   cat:'SALSAS',     label:'Mojito Ajo 🧄',           abbr:'MOJITO',         unit:'tazas', free:true, ph:'ej: 1 1/2 taza', critAt:null, warnAt:null, freeCritAt:0.25 },
   { id:'picante',  cat:'SALSAS',     label:'Picante 🌶️',              abbr:'PICANTE',        unit:'und',  critAt:5,  warnAt:15 },
+  { id:'aceite',   cat:'ACEITE',     label:'Aceite de freidora',      abbr:'ACEITE',         unit:'L',    decimal:true, critAt:ACEITE_CRIT, warnAt:ACEITE_WARN },
   { id:'cajap',    cat:'CAJAS',      label:'Caja Pequeña',            abbr:'CAJA P',         unit:'und',  critAt:20, warnAt:100 },
   { id:'cajag',    cat:'CAJAS',      label:'Caja Grande',             abbr:'CAJA G',         unit:'und',  critAt:20, warnAt:80 },
 ];
@@ -534,25 +589,23 @@ function readDraft(b) {
 function changed() { msgGenerated = false; saveDraft(); }
 
 // ── PARSERS ───────────────────────────────────────────────────────────────
-function parseMayonesa(fv) {
+// Lee cantidades como "6 1/2", "6 y 1/2", "6,5", "1/8" o "5B y 1/2".
+function parseCantidad(fv) {
   if (!fv) return 0;
-  fv = fv.toLowerCase().replace(/bolsas?/gi,'').replace(/\s+/g,' ').trim();
-  const fracMap = {'1/2':0.5,'1/3':0.33,'2/3':0.67,'1/4':0.25,'3/4':0.75};
-  let total = 0;
-  for (const [k,v] of Object.entries(fracMap)) { if (fv.includes(k)) { total += v; fv = fv.replace(k,''); } }
-  fv = fv.replace(/\bb\b/gi,'').replace(/b$/i,'').trim();
-  const num = parseFloat(fv.replace(/[^0-9.]/g,''));
-  if (!isNaN(num)) total += num;
-  return total;
+  let s = fv.toLowerCase()
+    .replace(/½/g,' 1/2').replace(/¼/g,' 1/4').replace(/¾/g,' 3/4')
+    .replace(/(\d),(\d)/g,'$1.$2');
+  let total = 0, found = false;
+  s = s.replace(/(\d+)\s*\/\s*(\d+)/g, (m, a, b) => {
+    if (Number(b)) { total += Number(a) / Number(b); found = true; }
+    return ' ';
+  });
+  const nums = s.match(/\d+(?:\.\d+)?/g);
+  if (nums) { total += parseFloat(nums[0]); found = true; }
+  return found ? Math.round(total * 1000) / 1000 : 0;
 }
-function parseMojito(fv) {
-  if (!fv) return 0;
-  fv = fv.toLowerCase().replace(/tazas?/g,'').trim();
-  const fracMap = {'1/8':0.125,'1/4':0.25,'3/8':0.375,'1/2':0.5,'3/4':0.75,'1/3':0.33,'2/3':0.67};
-  for (const [k,v] of Object.entries(fracMap)) { if (fv.includes(k)) return v; }
-  const num = parseFloat(fv);
-  return isNaN(num) ? 0 : num;
-}
+function parseMayonesa(fv) { return parseCantidad(fv); }
+function parseMojito(fv) { return parseCantidad(fv); }
 
 // ── STATUS ────────────────────────────────────────────────────────────────
 function getStatus(p) {
@@ -566,16 +619,50 @@ function getStatus(p) {
     return parsed <= critAt ? 'critical' : 'ok';
   }
   const v = Number(state[p.id].val) || 0;
+  if (p.decimal) {               // aceite: alerta con menos del valor
+    if (v < t.critAt) return 'critical';
+    if (v < t.warnAt) return 'warning';
+    return 'ok';
+  }
   if (v <= t.critAt) return 'critical';
   if (v <= t.warnAt) return 'warning';
   return 'ok';
+}
+// Batería: 5 rayas. Llena con el doble del nivel amarillo (o 4 veces el crítico en salsas).
+// Rojo = 0 o 1 raya, amarillo = 2 o 3, verde = 3 a 5, para que siempre coincida con el color.
+function batBars(p) {
+  const st = getStatus(p);
+  if (st === 'none') return 0;
+  const t = thresholds[p.id];
+  let v, ref;
+  if (p.free) {
+    v = (p.id === 'mayo' ? parseMayonesa : parseMojito)((state[p.id].freeVal || '').trim());
+    ref = 4 * (t.freeCritAt || 1);
+  } else {
+    v = Number(state[p.id].val) || 0;
+    ref = 2 * Math.max(Number(t.warnAt) || 0, Number(t.critAt) || 0, 1);
+  }
+  const n = Math.round(v / ref * 5);
+  if (st === 'critical') return v > 0 ? 1 : 0;
+  if (st === 'warning') return Math.min(3, Math.max(2, n));
+  return Math.min(5, Math.max(3, n));
+}
+function batHtml(p) {
+  const st = getStatus(p), n = batBars(p);
+  let cells = ''; for (let k = 0; k < 5; k++) cells += `<i class="${k < n ? 'on' : ''}"></i>`;
+  return `<span class="bat ${st}" id="bat-${p.id}" title="${badgeText(st)}"><span class="cells">${cells}</span><span class="tip"></span></span>`;
 }
 function badgeText(st) {
   return st==='critical' ? '🔴 CRÍTICO' : st==='warning' ? '🟡 BAJO' : st==='ok' ? '🟢 OK' : '⬜ SIN CONTAR';
 }
 function fmtVal(p) {
   const s = state[p.id];
-  if (p.free) return s.freeVal || '—';
+  if (p.free) {
+    const fv = (s.freeVal || '').trim();
+    if (!fv) return '—';
+    if (p.id === 'mojito' && !/[a-zñ]/i.test(fv.replace(/\by\b/gi,''))) return fv + (parseMojito(fv) > 1 ? ' tazas' : ' taza');
+    return fv;
+  }
   if (p.pack) {
     const n = Number(s.val)||0, l = Number(s.loose)||0;
     let t = `${n} ${n===1?'pack':'packs'}`;
@@ -595,6 +682,8 @@ function refreshRowStatus(id) {
   const p = byId[id], st = getStatus(p);
   const badge = document.getElementById('badge-'+id);
   if (badge && !state[id].confirmed) { badge.className = 'status-badge '+st; badge.textContent = badgeText(st); }
+  const bat = document.getElementById('bat-'+id);
+  if (bat) bat.outerHTML = batHtml(p);
   const row = document.querySelector('[data-id="'+id+'"]');
   if (row) row.dataset.status = st;
 }
@@ -648,7 +737,7 @@ function updateStats() {
 
 // ── RENDER ────────────────────────────────────────────────────────────────
 function catIcon(cat) {
-  return {POSTRES:'🍫',CACHITOS:'🥐',EMPANADAS:'🥟',PASTELITOS:'🫓',TEQUEÑOS:'🧀',BEBIDAS:'🍺',SALSAS:'🫙',CAJAS:'📦'}[cat]||'📌';
+  return {POSTRES:'🍫',CACHITOS:'🥐',EMPANADAS:'🥟',PASTELITOS:'🫓',TEQUEÑOS:'🧀',BEBIDAS:'🍺',SALSAS:'🫙',ACEITE:'🛢️',CAJAS:'📦'}[cat]||'📌';
 }
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 
@@ -661,18 +750,18 @@ function buildRow(p) {
     ? `<button class="btn-edit" onclick="editItem('${p.id}')">✎ editar</button>`
     : `<button class="btn-confirm" onclick="confirmItem('${p.id}')">✓ listo</button>`;
   const dis = done ? 'disabled' : '';
-  const head = `<div class="prod-name">${p.label} <span class="prod-abbr">${p.abbr}</span></div>`;
+  const head = `<div class="prod-name">${p.label} <span class="prod-abbr">${p.abbr}</span>${batHtml(p)}</div>`;
   const rowAttrs = `data-status="${st}" data-confirmed="${done}" data-id="${p.id}"`;
 
   if (p.free) {
     return `<div class="product-row freetext ${done?'confirmed':''}" ${rowAttrs}>${head}
-      <input class="freetext-input" type="text" placeholder="ej: 5B y 1/2" value="${esc(s.freeVal)}"
+      <input class="freetext-input" type="text" placeholder="${p.ph||''}" value="${esc(s.freeVal)}"
         oninput="updateFree('${p.id}',this.value)" ${dis}>${badge}${actionBtn}</div>`;
   }
   const shown = counted ? s.val : '';
   const qty = `<div class="qty-wrap">
       <button class="qty-btn" onclick="adjustQty('${p.id}',-1)" ${dis}>−</button>
-      <input class="qty-input" type="number" inputmode="numeric" min="0" placeholder="0" value="${shown}"
+      <input class="qty-input" type="number" inputmode="${p.decimal?'decimal':'numeric'}" ${p.decimal?'step="any"':''} min="0" placeholder="0" value="${shown}"
         onfocus="this.select()" oninput="updateQty('${p.id}',this.value)" id="input-${p.id}" ${dis}>
       <button class="qty-btn" onclick="adjustQty('${p.id}',1)" ${dis}>+</button>
     </div>`;
@@ -737,6 +826,8 @@ function renderSettings() {
               <option value="0.25"  ${(t.freeCritAt??0.25)===0.25?'selected':''}>≤ 1/4 taza</option>
               <option value="0.375" ${(t.freeCritAt??0.25)===0.375?'selected':''}>≤ 3/8 taza</option>
               <option value="0.5"   ${(t.freeCritAt??0.25)===0.5?'selected':''}>≤ 1/2 taza</option>
+              <option value="0.75"  ${(t.freeCritAt??0.25)===0.75?'selected':''}>≤ 3/4 taza</option>
+              <option value="1"     ${(t.freeCritAt??0.25)===1?'selected':''}>≤ 1 taza</option>
             `}
           </select>
         </div>`;
@@ -756,7 +847,7 @@ function renderSettings() {
   });
   const other = Object.keys(BRANCHES).find(b => b !== currentBranch);
   html+=`<button class="settings-copy" onclick="copyThreshFrom('${other}')">↧ Copiar umbrales de ${BRANCHES[other].name}</button>`;
-  html+=`<p class="settings-save-note">🔴 Crítico ≤ valor · 🟡 Bajo ≤ valor · TO, TF y TJQ se miden en packs · Cambios instantáneos</p>`;
+  html+=`<p class="settings-save-note">🔴 Crítico ≤ valor · 🟡 Bajo ≤ valor · Aceite: alerta con menos del valor, en litros · TO, TF y TJQ se miden en packs · Cambios instantáneos</p>`;
   document.getElementById('settingsBody').innerHTML=html;
 }
 function updateThresh(id, field, val) {
@@ -784,7 +875,7 @@ function generateMsg() {
     catalog.filter(p=>p.cat===cat).forEach(p => {
       const st=getStatus(p);
       if (st==='none') { msg+=`➖ ${p.abbr}: sin contar\n`; return; }
-      const icon=st==='critical'?'❌':st==='warning'?'⚠️':'✅';
+      const icon=st==='critical'?'🪫':st==='warning'?'⚠️':'✅';
       msg+=`${icon} ${p.abbr}: ${fmtVal(p)}\n`;
     });
     msg+='\n';
@@ -794,7 +885,7 @@ function generateMsg() {
   if(crits.length||warns.length){
     msg+=`📋 *PRIORIDAD REPOSICIÓN*\n`;
     if(crits.length){
-      msg+=`\n❌ *CRÍTICO*\n`;
+      msg+=`\n🪫 *CRÍTICO*\n`;
       crits.forEach(p=>{ msg+=`   • ${p.abbr}: ${fmtVal(p)}\n`; });
     }
     if(warns.length){
@@ -811,11 +902,14 @@ function openModal() {
   if (missing > 0) { w.style.display='block'; w.textContent = `⚠️ Faltan ${missing} ítems sin contar. Salen como "sin contar" en el mensaje.`; }
   else w.style.display='none';
   document.getElementById('modalText').textContent=generateMsg();
+  document.getElementById('cierreFecha').value = fechaTrabajo();
+  setDbStatus(me ? '' : 'Para guardar en la base, ingresá con tu usuario.', me ? '' : 'warn');
   document.getElementById('modalOverlay').classList.add('open');
   msgGenerated = true;
 }
 function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
 function copyText() {
+  saveToDb();
   const text=document.getElementById('modalText').textContent;
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(flashCopied).catch(()=>fallbackCopy(text));
@@ -930,6 +1024,119 @@ document.getElementById('dateBadge').textContent =
   if (!BRANCHES[b]) { try { b = localStorage.getItem(KEY_LAST); } catch(e) {} }
   setBranch(BRANCHES[b] ? b : DEFAULT_BRANCH, true);
 })();
+
+// ── BASE CENTRAL (Supabase) ───────────────────────────────────────────────
+const SB_URL = 'https://udygwhekniczimieqxgv.supabase.co';
+const SB_KEY = 'sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3';
+let sb = null;
+try { sb = supabase.createClient(SB_URL, SB_KEY); } catch(e) {}
+const SUC_DB = { palermo:'bonpland', humberto:'humberto-primo' };
+const COD = { choco:'CHOCO', leches:'LECHE', cachitos:'CACH', eme:'EME', emo:'EMO', epo:'EPO', ejq:'EJQ', eq:'EQ',
+  edm:'EDM', epa:'EPA', pme:'PME', pmo:'PMO', ppo:'PPO', ppz:'PPZ', pq:'PQ', ppa:'PPA', pjq:'PJQ', to:'TO', tf:'TF',
+  tjq:'TJQ', tyo:'TYO', malta58:'MALTA58', maltapeq:'MALTAP', maltagde:'MALTAG', te:'TE', mayo:'MAYO',
+  mojito:'MOJITO', picante:'PICANTE', aceite:'ACEITE', cajap:'CAJAP', cajag:'CAJAG' };
+const KEY_PEND = 'tq_cierre_pend';
+let me = null, myEmail = '';
+
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+function fechaTrabajo() { const d = new Date(); if (d.getHours() < 6) d.setDate(d.getDate() - 1); return ymd(d); }
+function fmtFecha(f) { const [y,m,d] = f.split('-').map(Number); return new Date(y, m-1, d).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'numeric'}); }
+
+function buildPayload() {
+  const items = catalog.filter(p => isCounted(p.id)).map(p => {
+    const s = state[p.id], st = getStatus(p);
+    const nivel = st === 'critical' ? 'critico' : st === 'warning' ? 'bajo' : 'ok';
+    if (p.free) {
+      const fv = (s.freeVal || '').trim();
+      const n = p.id === 'mayo' ? parseMayonesa(fv) : parseMojito(fv);
+      return { codigo:COD[p.id], cantidad:isFinite(n) ? n : null, sueltas:0, texto:fv, nivel };
+    }
+    return { codigo:COD[p.id], cantidad:Number(s.val) || 0, sueltas:p.pack ? (Number(s.loose) || 0) : 0, texto:null, nivel };
+  });
+  const f = document.getElementById('cierreFecha').value || fechaTrabajo();
+  return { sucursal:SUC_DB[currentBranch], fecha:f, items, ts:Date.now() };
+}
+
+function getPend() { try { const a = JSON.parse(localStorage.getItem(KEY_PEND) || '[]'); return Array.isArray(a) ? a : []; } catch(e) { return []; } }
+function setPend(a) { try { localStorage.setItem(KEY_PEND, JSON.stringify(a)); } catch(e) {} }
+function queue(p) { const a = getPend().filter(x => !(x.sucursal === p.sucursal && x.fecha === p.fecha)); a.push(p); setPend(a); }
+
+let flushing = false;
+async function flushPend() {
+  if (!sb || !me || flushing) return null;
+  flushing = true; let lastErr = null;
+  try {
+    for (const p of getPend()) {
+      const { error } = await sb.rpc('guardar_cierre', { p_sucursal:p.sucursal, p_fecha:p.fecha, p_items:p.items });
+      if (error) { lastErr = error; continue; }
+      setPend(getPend().filter(x => !(x.sucursal === p.sucursal && x.fecha === p.fecha && x.ts === p.ts)));
+    }
+  } catch(e) { lastErr = e; }
+  flushing = false; renderDbBar();
+  return lastErr;
+}
+
+function setDbStatus(t, cls) { const el = document.getElementById('dbStatus'); el.textContent = t; el.className = 'db-status' + (cls ? ' ' + cls : ''); }
+
+async function saveToDb() {
+  if (!countedTotal()) { setDbStatus('Contá al menos un producto antes de guardar.', 'err'); return; }
+  const p = buildPayload(); queue(p); renderDbBar();
+  if (!sb) { setDbStatus('No se pudo conectar con la base. Quedó guardado en este teléfono y se manda después.', 'warn'); return; }
+  if (!me) { setDbStatus('Quedó en espera en este teléfono. Ingresá con tu usuario para mandarlo.', 'warn'); openLogin(); return; }
+  setDbStatus('Guardando…', '');
+  const err = await flushPend();
+  const still = getPend().some(x => x.sucursal === p.sucursal && x.fecha === p.fecha);
+  if (!still) setDbStatus('✅ Guardado en la base · ' + BRANCHES[currentBranch].name + ' · ' + fmtFecha(p.fecha), 'ok');
+  else setDbStatus((navigator.onLine ? 'No se pudo guardar (' + ((err && err.message) || 'error') + ')' : 'Sin señal') + '. Quedó en espera y se reintenta solo.', 'warn');
+}
+
+function renderDbBar() {
+  const bar = document.getElementById('dbBar'); if (!bar) return;
+  const n = getPend().length;
+  bar.innerHTML = '';
+  const left = document.createElement('span');
+  if (me) { left.append('Base central: '); const b = document.createElement('b'); b.textContent = myEmail; left.append(b); }
+  else left.textContent = 'Base central: sin ingresar';
+  if (n) { const pe = document.createElement('span'); pe.className = 'pend'; pe.textContent = ' · ' + n + (n === 1 ? ' cierre en espera' : ' cierres en espera'); left.append(pe); }
+  const btn = document.createElement('button');
+  btn.textContent = me ? 'Salir' : 'Ingresar';
+  btn.onclick = me ? logout : openLogin;
+  bar.append(left, btn);
+}
+
+function openLogin() { document.getElementById('loginMsg').textContent = ''; document.getElementById('loginOverlay').classList.add('open'); setTimeout(() => document.getElementById('loginEmail').focus(), 50); }
+function closeLogin() { document.getElementById('loginOverlay').classList.remove('open'); }
+
+async function checkUser() {
+  if (!sb) { renderDbBar(); return; }
+  try {
+    const { data:{ user } } = await sb.auth.getUser();
+    if (!user) { me = null; renderDbBar(); return; }
+    const { data:eq } = await sb.from('equipo').select('*').eq('user_id', user.id).maybeSingle();
+    if (!eq || eq.activo === false) {
+      me = null; await sb.auth.signOut();
+      document.getElementById('loginMsg').textContent = 'Este usuario no está dado de alta en el equipo.';
+    } else { me = eq; myEmail = user.email || ''; closeLogin(); }
+  } catch(e) { me = null; }
+  renderDbBar();
+  if (me && getPend().length) {
+    const err = await flushPend();
+    if (document.getElementById('modalOverlay').classList.contains('open'))
+      setDbStatus(getPend().length ? 'Quedan cierres en espera (' + ((err && err.message) || 'sin señal') + ').' : '✅ Guardado en la base', getPend().length ? 'warn' : 'ok');
+  }
+}
+
+document.getElementById('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!sb) { document.getElementById('loginMsg').textContent = 'No hay conexión con la base.'; return; }
+  const { error } = await sb.auth.signInWithPassword({ email:document.getElementById('loginEmail').value.trim(), password:document.getElementById('loginPass').value });
+  if (error) { document.getElementById('loginMsg').textContent = 'Email o contraseña incorrectos.'; return; }
+  document.getElementById('loginPass').value = '';
+  await checkUser();
+});
+async function logout() { try { await sb.auth.signOut(); } catch(e) {} me = null; myEmail = ''; renderDbBar(); }
+window.addEventListener('online', () => flushPend());
+checkUser();
 </script>
 </body>
 </html>
