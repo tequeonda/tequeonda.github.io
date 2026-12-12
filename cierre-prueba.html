@@ -382,6 +382,41 @@ header h1 { white-space: nowrap; }
 .login-box .row button{flex:1;padding:11px;border-radius:8px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:#fff}
 .login-box .row button.go{background:var(--ink);color:var(--gold);border-color:var(--ink)}
 .login-msg{color:var(--red);font-size:.82rem;min-height:1em}
+/* ── CAJA DEL DÍA ── */
+#cajaBox { margin: 10px 12px 0; }
+.caja-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; background: var(--ink); color: var(--gold);
+  border: 0; border-radius: 10px; padding: 12px 14px; font-family: var(--fc); font-size: 1rem; letter-spacing: 1px; cursor: pointer; }
+.caja-toggle small { color: #ccc; font-family: var(--fb); font-size: .75rem; letter-spacing: 0; }
+.caja-toggle small.ok { color: var(--green-bright); }
+.caja-panel { background: var(--card); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 10px 10px; padding: 12px; margin-top: -6px; }
+.caja-panel[hidden] { display: none; }
+.caja-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-size: .92rem; }
+.caja-row label { flex: 1; }
+.caja-row input { width: 132px; text-align: right; font-size: 1rem; padding: 7px 9px; border: 1px solid #ccc; border-radius: 7px; font-family: var(--fb); }
+.caja-row input.rd { background: #f3fbf5; border-color: #9fd9ae; }
+.caja-row input.rv { background: #fff3e0; border-color: #ffb35c; }
+.caja-row .tag { font-size: .7rem; color: var(--orange); font-weight: 700; }
+.caja-sec { font-family: var(--fc); font-size: .82rem; letter-spacing: 1px; color: var(--muted); margin: 12px 0 4px; }
+.caja-sum { display: flex; justify-content: space-between; background: var(--ink); color: #fff; border-radius: 9px; padding: 9px 12px; font-family: var(--fc); margin: 8px 0; }
+.caja-sum b { color: var(--gold); }
+.caja-chk { font-size: .85rem; padding: 6px 10px; border-radius: 8px; margin: 4px 0; }
+.caja-chk.ok { background: #eaf8ee; color: #0b7a2a; }
+.caja-chk.bad { background: #fdeaea; color: var(--red); }
+.caja-chk:empty { display: none; }
+.caja-cam { width: 100%; border: 2px dashed var(--ink); border-radius: 10px; padding: 12px; background: #fffdf3; font-weight: 700; font-size: .95rem; cursor: pointer; font-family: var(--fb); }
+.caja-cam:disabled { opacity: .6; }
+.caja-msg { font-size: .85rem; margin: 6px 0; color: var(--text); }
+.caja-msg:empty { display: none; }
+.caja-msg.ok { color: #0b7a2a; } .caja-msg.warn { color: var(--orange); } .caja-msg.err { color: var(--red); }
+.caja-top { display: grid; grid-template-columns: 18px 1fr 64px; gap: 6px; align-items: center; margin: 4px 0; }
+.caja-top i { font-style: normal; font-weight: 700; color: var(--muted); }
+.caja-top input { padding: 7px 8px; border: 1px solid #ccc; border-radius: 7px; font-size: .95rem; font-family: var(--fb); width: 100%; }
+.caja-top input:last-child { text-align: center; }
+.caja-more summary { cursor: pointer; font-size: .85rem; color: var(--muted); margin: 6px 0; }
+.caja-save { width: 100%; background: var(--green); color: #fff; border: 0; border-radius: 10px; padding: 13px; font-family: var(--fc); font-size: 1.05rem; letter-spacing: 1px; margin-top: 10px; cursor: pointer; }
+.caja-save:disabled { opacity: .6; }
+.caja-fecha { display: flex; justify-content: space-between; align-items: center; font-size: .9rem; margin-bottom: 6px; }
+.caja-fecha input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 7px; font-family: var(--fb); }
 </style>
 </head>
 <body>
@@ -404,6 +439,7 @@ header h1 { white-space: nowrap; }
 <div class="branch-wrap">
   <div class="branch-tabs" id="branchTabs"></div>
 </div>
+<div id="cajaBox"></div>
 
 <div class="toolbar">
   <button class="filter-btn active" data-filter="all"      onclick="setFilter('all',this)">Todo</button>
@@ -1243,6 +1279,312 @@ async function envConfirmar(id, conDif){
   const sB = setBranch; setBranch = function(b, initial){ const r = sB(b, initial); envHecho = ''; envEdit = {}; cargarEnvios(); return r; };
   const cU = checkUser; checkUser = async function(){ const r = await cU(); cargarEnvios(); return r; };
   const lo = logout; logout = async function(){ await lo(); cargarEnvios(); };
+})();
+
+/* ===== CAJA DEL DÍA: ventas por medio de pago y 5 más vendidos ===== */
+const CAJA_KEY_PEND = 'tq_cajaprueba_pend';
+const CAJA_MEDIOS = [
+  ['efectivo','Efectivo'], ['mp','Mercado Pago'], ['alias','Alias / transferencia'], ['tarjeta','Tarjeta'],
+  ['pya','PedidosYa'], ['rappi','Rappi'], ['mdelivery','Mercado Delivery'] ];
+const CAJA_MAS = [ ['pya_ef','PedidosYa en efectivo'], ['rappi_ef','Rappi en efectivo'] ];
+const CAJA_FUERA = [ ['consumo','Consumo interno (no es venta)'], ['mayorista_alias','Cobro mayorista (no suma)'], ['cancelado_apps','Cancelado en apps (no suma)'] ];
+const CAJA_SUMAN = CAJA_MEDIOS.concat(CAJA_MAS).map(x => x[0]);
+const CAJA_SISTEMA = { palermo:'Fudo', humberto:'Ganapan' };
+let cajaOpen = false, cajaFoto = false, cajaProductos = [], cajaGuardada = null, cajaReq = 0;
+
+function cajaParse(s) {
+  s = String(s == null ? '' : s).replace(/[$\s]/g, '').replace(/[^\d.,-]/g, '');
+  if (!s || s === '-') return null;
+  if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = Number(s);
+  return isFinite(n) ? n : null;
+}
+function cajaFmt(n) { return '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 }); }
+function cajaPuede() { return !!(sb && me && (me.rol === 'admin' || me.sucursal_id === SUC_DB[currentBranch])); }
+function cajaEl(id) { return document.getElementById(id); }
+function cajaGetPend() { try { const a = JSON.parse(localStorage.getItem(CAJA_KEY_PEND) || '[]'); return Array.isArray(a) ? a : []; } catch(e) { return []; } }
+function cajaSetPend(a) { try { localStorage.setItem(CAJA_KEY_PEND, JSON.stringify(a)); } catch(e) {} }
+
+function cajaFila(k, label) {
+  return '<div class="caja-row"><label for="cj_' + k + '">' + label + ' <span class="tag" id="cjt_' + k + '"></span></label>'
+    + '<input id="cj_' + k + '" inputmode="decimal" autocomplete="off" placeholder="$0" oninput="cajaCambio(\'' + k + '\')" onblur="cajaBlur(\'' + k + '\')"></div>';
+}
+
+function renderCaja() {
+  const box = cajaEl('cajaBox'); if (!box) return;
+  if (!cajaPuede()) { box.innerHTML = ''; return; }
+  const sis = CAJA_SISTEMA[currentBranch] || 'el sistema';
+  let h = '<button class="caja-toggle" onclick="cajaToggle()"><span>💵 CAJA DEL DÍA</span><small id="cajaEstado"></small></button>';
+  h += '<div class="caja-panel" id="cajaPanel"' + (cajaOpen ? '' : ' hidden') + '>';
+  h += '<div class="caja-fecha"><span>Día de la caja</span><input type="date" id="cajaFecha" onchange="cajaCargar()"></div>';
+  h += '<input type="file" accept="image/*" capture="environment" id="cajaFile" hidden onchange="cajaLeerFoto(this)">';
+  h += '<button class="caja-cam" id="cajaCam" onclick="cajaEl(\'cajaFile\').click()">📷 SACAR FOTO DEL CIERRE DE ' + sis.toUpperCase() + '</button>';
+  h += '<div class="caja-msg" id="cajaFotoMsg"></div>';
+  h += '<div class="caja-sec">MEDIOS DE PAGO</div>';
+  CAJA_MEDIOS.forEach(([k, l]) => { h += cajaFila(k, l); });
+  h += '<details class="caja-more"><summary>Más medios (apps cobradas en efectivo)</summary>';
+  CAJA_MAS.forEach(([k, l]) => { h += cajaFila(k, l); });
+  h += '</details>';
+  h += '<div class="caja-sum"><span>TOTAL</span><b id="cajaTotal">$0</b></div>';
+  h += cajaFila('total_sistema', currentBranch === 'humberto' ? 'Ingresos que dice Ganapan (Según Sistema)' : 'Total que dice ' + sis);
+  h += '<div class="caja-chk" id="cajaChk"></div>';
+  h += '<div class="caja-row"><label for="cj_tickets">Tickets</label><input id="cj_tickets" inputmode="numeric" autocomplete="off" placeholder="0"></div>';
+  CAJA_FUERA.forEach(([k, l]) => { h += cajaFila(k, l); });
+  h += '<div class="caja-sec">5 MÁS VENDIDOS DEL DÍA</div><datalist id="cajaProdList"></datalist>';
+  for (let i = 0; i < 5; i++) h += '<div class="caja-top"><i>' + (i + 1) + '</i><input id="cjp_' + i + '" list="cajaProdList" placeholder="Producto" maxlength="60" autocomplete="off"><input id="cjq_' + i + '" inputmode="numeric" placeholder="Cant." autocomplete="off"></div>';
+  h += '<button class="caja-save" id="cajaSave" onclick="cajaGuardar()">💾 GUARDAR CAJA</button>';
+  h += '<div class="caja-msg" id="cajaMsg"></div></div>';
+  box.innerHTML = h;
+  cajaEl('cajaFecha').value = fechaTrabajo();
+  cajaEstado();
+  cajaCargar();
+}
+function cajaToggle() { cajaOpen = !cajaOpen; const p = cajaEl('cajaPanel'); if (p) p.hidden = !cajaOpen; }
+function cajaEstado() {
+  const el = cajaEl('cajaEstado'); if (!el) return;
+  const suc = SUC_DB[currentBranch], f = cajaEl('cajaFecha') ? cajaEl('cajaFecha').value : fechaTrabajo();
+  if (cajaGetPend().some(x => x.sucursal === suc && x.fecha === f)) { el.textContent = 'en espera de señal'; el.className = ''; }
+  else if (cajaGuardada) { el.textContent = '✓ guardada · ' + cajaFmt(cajaGuardada.total); el.className = 'ok'; }
+  else { el.textContent = 'sin cargar'; el.className = ''; }
+}
+function cajaVal(k) { const i = cajaEl('cj_' + k); return i ? cajaParse(i.value) : null; }
+function cajaSet(k, v, cls) {
+  const i = cajaEl('cj_' + k); if (!i) return;
+  i.value = v == null || v === '' ? '' : Number(v).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  i.classList.remove('rd', 'rv'); if (cls) i.classList.add(cls);
+  const t = cajaEl('cjt_' + k); if (t) t.textContent = cls === 'rv' ? '⚠ revisar' : '';
+}
+function cajaSuma() { return CAJA_SUMAN.reduce((s, k) => s + (cajaVal(k) || 0), 0); }
+function cajaRecalc() {
+  const tot = cajaSuma(), sis = cajaVal('total_sistema'), cons = cajaVal('consumo') || 0;
+  cajaEl('cajaTotal').textContent = cajaFmt(tot);
+  const chk = cajaEl('cajaChk'), nom = CAJA_SISTEMA[currentBranch] || 'el sistema';
+  if (sis == null) { chk.textContent = ''; chk.className = 'caja-chk'; return; }
+  const dif = Math.round((tot + cons - sis) * 100) / 100;
+  if (Math.abs(dif) < 1) { chk.textContent = '✓ Coincide con ' + nom + (cons ? ' (ventas + consumo interno)' : ''); chk.className = 'caja-chk ok'; }
+  else { chk.textContent = '✗ No coincide: la suma da ' + cajaFmt(Math.abs(dif)) + (dif > 0 ? ' de más' : ' de menos') + '. Revisá los números.'; chk.className = 'caja-chk bad'; }
+}
+function cajaCambio(k) {
+  const i = cajaEl('cj_' + k); if (i) { i.classList.remove('rd', 'rv'); const t = cajaEl('cjt_' + k); if (t) t.textContent = ''; }
+  cajaRecalc();
+}
+function cajaBlur(k) { const v = cajaVal(k); const i = cajaEl('cj_' + k); if (i && v != null) i.value = v.toLocaleString('es-AR', { maximumFractionDigits: 2 }); cajaRecalc(); }
+function cajaMsg(id, t, cls) { const el = cajaEl(id); if (el) { el.textContent = t || ''; el.className = 'caja-msg' + (cls ? ' ' + cls : ''); } }
+
+function cajaLlenar(c) {
+  CAJA_SUMAN.concat(CAJA_FUERA.map(x => x[0]), ['total_sistema']).forEach(k => {
+    const v = c ? c[k] : null;
+    cajaSet(k, v == null || v === '' || (Number(v) === 0 && k !== 'total_sistema') ? '' : Number(v));
+  });
+  cajaEl('cj_tickets').value = c && c.tickets != null ? c.tickets : '';
+  const top = c && Array.isArray(c.top5) ? c.top5 : [];
+  for (let i = 0; i < 5; i++) { cajaEl('cjp_' + i).value = top[i] ? top[i].producto || '' : ''; cajaEl('cjq_' + i).value = top[i] && top[i].cantidad != null ? top[i].cantidad : ''; }
+  cajaFoto = !!(c && c.leido_de_foto);
+  cajaRecalc();
+}
+function cajaDatalist() {
+  const dl = cajaEl('cajaProdList'); if (!dl) return;
+  dl.innerHTML = cajaProductos.map(p => '<option value="' + envEsc(p) + '">').join('');
+}
+async function cajaCargar() {
+  if (!cajaPuede() || !cajaEl('cajaFecha')) return;
+  const suc = SUC_DB[currentBranch], f = cajaEl('cajaFecha').value || fechaTrabajo(), req = ++cajaReq;
+  cajaGuardada = null; cajaMsg('cajaMsg', ''); cajaMsg('cajaFotoMsg', '');
+  const pend = cajaGetPend().find(x => x.sucursal === suc && x.fecha === f);
+  cajaLlenar(pend || null);
+  try {
+    const { data, error } = await sb.rpc('caja_del_local', { p_sucursal: suc, p_fecha: f });
+    if (req !== cajaReq) return;
+    if (error) { cajaMsg('cajaMsg', 'No se pudo leer la caja (' + error.message + ').', 'warn'); cajaEstado(); return; }
+    cajaProductos = (data && Array.isArray(data.productos)) ? data.productos : [];
+    cajaDatalist();
+    cajaGuardada = data && data.caja ? data.caja : null;
+    if (cajaGuardada && !pend) { cajaLlenar(cajaGuardada); cajaMsg('cajaMsg', 'Esta caja ya está guardada. Si corregís algo, tocá Guardar de nuevo.', 'ok'); }
+  } catch(e) { if (req === cajaReq) cajaMsg('cajaMsg', 'Sin señal: se puede cargar igual y se manda después.', 'warn'); }
+  cajaEstado();
+}
+
+function cajaPayload() {
+  const p = { sucursal: SUC_DB[currentBranch], fecha: cajaEl('cajaFecha').value || fechaTrabajo(), leido_de_foto: cajaFoto, ts: Date.now() };
+  CAJA_SUMAN.concat(CAJA_FUERA.map(x => x[0])).forEach(k => { p[k] = cajaVal(k) || 0; });
+  const s = cajaVal('total_sistema'); p.total_sistema = s == null ? '' : s;
+  const t = parseInt(String(cajaEl('cj_tickets').value).replace(/\D/g, ''), 10); p.tickets = isFinite(t) ? t : '';
+  p.top5 = [];
+  for (let i = 0; i < 5; i++) {
+    const n = cajaEl('cjp_' + i).value.trim(), q = cajaParse(cajaEl('cjq_' + i).value);
+    if (n && q != null && q >= 0) p.top5.push({ producto: n.slice(0, 60), cantidad: q });
+  }
+  return p;
+}
+async function cajaFlush() {
+  if (!sb || !me) return null;
+  let lastErr = null;
+  for (const p of cajaGetPend()) {
+    try {
+      const { error } = await sb.rpc('guardar_caja', { p });
+      if (error) { lastErr = error; if (/no se puede|no puede cargar|desconocido|fuera de rango|Falta la fecha/i.test(error.message || '')) cajaSetPend(cajaGetPend().filter(x => x.ts !== p.ts)); continue; }
+      cajaSetPend(cajaGetPend().filter(x => x.ts !== p.ts));
+    } catch(e) { lastErr = e; }
+  }
+  cajaEstado();
+  return lastErr;
+}
+function cajaGuardar() {
+  const p = cajaPayload(), tot = cajaSuma();
+  if (!tot) { cajaMsg('cajaMsg', 'Cargá al menos un medio de pago antes de guardar.', 'err'); return; }
+  const sis = cajaVal('total_sistema'), nom = CAJA_SISTEMA[currentBranch] || 'el sistema';
+  const filas = p.top5.length;
+  const avisos = [];
+  const cons = cajaVal('consumo') || 0;
+  if (sis != null && Math.abs(tot + cons - sis) >= 1) avisos.push('La suma (' + cajaFmt(tot + cons) + (cons ? ', con consumo interno' : '') + ') no coincide con el total de ' + nom + ' (' + cajaFmt(sis) + ').');
+  if (filas < 5) avisos.push(filas ? 'Cargaste ' + filas + ' de los 5 más vendidos.' : 'No cargaste los 5 más vendidos.');
+  const go = () => cajaEnviar(p);
+  if (avisos.length) askConfirm({ title: '¿Guardar igual?', text: avisos.join(' '), ok: 'Guardar igual', cancel: 'Revisar', onOk: go });
+  else go();
+}
+async function cajaEnviar(p) {
+  cajaSetPend(cajaGetPend().filter(x => !(x.sucursal === p.sucursal && x.fecha === p.fecha)).concat([p]));
+  const btn = cajaEl('cajaSave'); if (btn) btn.disabled = true;
+  cajaMsg('cajaMsg', 'Guardando…');
+  const err = await cajaFlush();
+  if (btn) btn.disabled = false;
+  const still = cajaGetPend().some(x => x.ts === p.ts);
+  if (!still && !err) {
+    cajaMsg('cajaMsg', '✅ Caja guardada · ' + BRANCHES[currentBranch].name + ' · ' + fmtFecha(p.fecha) + ' · ' + cajaFmt(cajaSuma()), 'ok');
+    cajaGuardada = { total: cajaSuma() }; cajaEstado();
+    p.top5.forEach(t => { if (cajaProductos.indexOf(t.producto) < 0) cajaProductos.push(t.producto); }); cajaDatalist();
+  } else if (!still) cajaMsg('cajaMsg', 'No se guardó: ' + ((err && err.message) || 'error'), 'err');
+  else cajaMsg('cajaMsg', (navigator.onLine ? 'No se pudo guardar (' + ((err && err.message) || 'error') + ')' : 'Sin señal') + '. Quedó en este teléfono y se manda sola.', 'warn');
+}
+
+/* ── Lectura de la foto en el mismo celular (Tesseract.js, gratis) ── */
+const CAJA_OCR_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+function cajaCargarOCR() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  return new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = CAJA_OCR_URL;
+    s.onload = () => window.Tesseract ? ok(window.Tesseract) : ko(new Error('no cargó'));
+    s.onerror = () => ko(new Error('no cargó')); document.head.appendChild(s);
+  });
+}
+function cajaNorm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+// Palabras clave por campo, de la más específica a la más general.
+const CAJA_CLAVES = [
+  ['pya_ef', /(pedidos\s*ya|pya|peya).*(efect|cash)/],
+  ['rappi_ef', /(rap+[il]|rapol).*(efec|etec|elec|cash)/],
+  ['pya', /pedidos\s*ya|pedidosya|\bpya\b|\bpeya\b|online\s*pedidos|\bpedidos\b/],
+  ['rappi', /rap+[il]|rapol/],
+  ['mdelivery', /mercado\s*delivery|mp\s*del[il]v|delivery\s*mp|m\.?\s*delivery|\bmeli\s*delivery/],
+  ['consumo', /consumo|nsumo\s*i/],
+  ['mp', /mercado\s*pa[gv]o|mercadopago|\bm\.?\s*pago\b|\bmp\b|\bqr\b/],
+  ['alias', /alias|\balia\b|\balas\b|transfer|cvu|\bcbu\b/],
+  ['tarjeta', /tarjeta|debito|credito|visa|master|posnet|\bpos\b|maestro|amex|cabal|naranja/],
+  ['efectivo', /efectiv|electiv|etectiv|contado|cash/],
+  ['tickets', /tickets?|\bventas\b|cant(idad)?\.?\s*(de\s*)?(ventas|comprobantes|operaciones)|comprobantes|operaciones/],
+  ['ingresos', /^\s*ingresos\b/],
+  ['total_sistema', /total/],
+];
+const CAJA_SALTAR = /sub\s*total|descuento|egreso|retiro|apertura|fondo|inicial|cambio|vuelto|\biva\b|impuesto|anulad|devoluc|gasto|sin\s*pagar/;
+function cajaMontos(linea) {
+  linea = String(linea || '').replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g, ' ').replace(/\d{1,2}:\d{2}/g, ' ');
+  const out = []; const re = /-?\$?\s*\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|-?\$?\s*\d+(?:,\d{1,2})?/g; let m;
+  while ((m = re.exec(linea))) { const n = cajaParse(m[0].trim().replace(/(\d)\s(?=\d{3}\b)/g, '$1.')); if (n != null) out.push({ n, plata: /\$|[.,]/.test(m[0]) }); }
+  return out;
+}
+function cajaInterpretar(texto) {
+  let lineas = String(texto || '').split(/\n+/).map(l => l.trim()).filter(Boolean);
+  // Arqueo de Ganapan: se toma solo el bloque "Según Sistema" (las ventas, sin el monto inicial).
+  const iSis = lineas.findIndex(l => /segu[nr]?\s*sist|monto\s*inicial/.test(cajaNorm(l)));
+  const ganapan = iSis >= 0;
+  if (ganapan) {
+    lineas = lineas.slice(/monto\s*inicial/.test(cajaNorm(lineas[iSis])) ? iSis : iSis + 1);
+    const fin = lineas.findIndex(l => /^\s*(propinas?|diferencia)\b/.test(cajaNorm(l)));
+    if (fin >= 0) lineas = lineas.slice(0, fin);
+  }
+  const res = {}, veces = {};
+  for (let i = 0; i < lineas.length; i++) {
+    const n = cajaNorm(lineas[i]);
+    if (CAJA_SALTAR.test(n) || /^\s*propinas?\s*$/.test(n)) continue;
+    const c = CAJA_CLAVES.find(([, re]) => re.test(n)); if (!c) continue;
+    const k = c[0];
+    let ms = cajaMontos(lineas[i]);
+    if (!ms.length && lineas[i + 1] && /^[\s$\d.,-]+$/.test(lineas[i + 1])) ms = cajaMontos(lineas[i + 1]);
+    if (k === 'tickets') {
+      // Fudo pone los títulos (Ventas · Promedio · Total) en una fila y los números en la de abajo
+      if (!ms.some(x => x.plata) && lineas[i + 1] && cajaMontos(lineas[i + 1]).some(x => x.plata)) ms = cajaMontos(lineas[i + 1]);
+      if (!ms.length) continue;
+      const iP = ms.findIndex(x => x.plata);
+      const ints = (iP >= 0 ? ms.slice(0, iP) : ms).filter(x => !x.plata && x.n > 0 && x.n < 5000 && Number.isInteger(x.n));
+      if (ints.length && res.tickets == null) res.tickets = ints[ints.length - 1].n;
+      // Fudo: la fila "Ventas · Promedio · Total" trae el total como último monto
+      if (/total/.test(n) && ms.length > 1 && ms[ms.length - 1].plata) res.total_sistema = Math.max(res.total_sistema || 0, ms[ms.length - 1].n);
+      continue;
+    }
+    if (!ms.length) continue;
+    const v = ms[ms.length - 1].n; if (v < 0) continue;
+    if ((k === 'ingresos' || k === 'total_sistema') && !ms[ms.length - 1].plata) continue;
+    if (k === 'ingresos') { res.ingresos = v; continue; }
+    if (k === 'total_sistema') { if (!ganapan) res.total_sistema = Math.max(res.total_sistema || 0, v); continue; }
+    res[k] = (res[k] || 0) + v; if (v > 0) veces[k] = (veces[k] || 0) + 1;
+  }
+  if (res.ingresos != null) res.total_sistema = res.ingresos;
+  delete res.ingresos;
+  return { valores: res, dudosos: Object.keys(veces).filter(k => veces[k] > 1) };
+}
+function cajaPreparar(file) {
+  return new Promise(ok => {
+    try {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        try {
+          const esc = Math.min(2.5, Math.max(1, 1800 / (img.width || 1800)));
+          const c = document.createElement('canvas'); c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
+          const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+          const d = x.getImageData(0, 0, c.width, c.height), p = d.data, hist = new Array(256).fill(0), g = new Uint8Array(p.length / 4);
+          for (let i = 0, j = 0; i < p.length; i += 4, j++) { g[j] = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000; hist[g[j]]++; }
+          let lo = 0, hi = 255, acc = 0; const n2 = g.length * 0.02;
+          for (acc = 0; lo < 255 && (acc += hist[lo]) < n2; lo++);
+          for (acc = 0; hi > 0 && (acc += hist[hi]) < n2; hi--);
+          const r = Math.max(1, hi - lo);
+          for (let i = 0, j = 0; i < p.length; i += 4, j++) { const v = Math.max(0, Math.min(255, (g[j] - lo) * 255 / r)); p[i] = p[i + 1] = p[i + 2] = v; }
+          x.putImageData(d, 0, 0); URL.revokeObjectURL(url); ok(c);
+        } catch(e) { ok(file); }
+      };
+      img.onerror = () => ok(file); img.src = url;
+    } catch(e) { ok(file); }
+  });
+}
+async function cajaLeerFoto(inp) {
+  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  const cam = cajaEl('cajaCam'); cam.disabled = true;
+  cajaMsg('cajaFotoMsg', 'Leyendo la foto… (la primera vez tarda un poco más)');
+  let texto = '';
+  try {
+    const T = await cajaCargarOCR();
+    const r = await T.recognize(await cajaPreparar(f), 'spa');
+    texto = (r && r.data && r.data.text) || '';
+  } catch(e) {
+    cam.disabled = false;
+    cajaMsg('cajaFotoMsg', 'No se pudo leer la foto (' + (e && e.message || 'error') + '). Cargá los números a mano.', 'err'); return;
+  }
+  cam.disabled = false;
+  const { valores, dudosos } = cajaInterpretar(texto);
+  const medios = CAJA_SUMAN.filter(k => valores[k] != null);
+  if (valores.consumo != null) cajaSet('consumo', valores.consumo, 'rd');
+  if (!medios.length) { cajaMsg('cajaFotoMsg', 'No encontré montos en la foto. Probá otra más derecha y sin reflejos, o cargalos a mano.', 'warn'); return; }
+  medios.forEach(k => cajaSet(k, valores[k], dudosos.indexOf(k) >= 0 ? 'rv' : 'rd'));
+  if (valores.total_sistema != null) cajaSet('total_sistema', valores.total_sistema, 'rd');
+  if (valores.tickets != null) cajaEl('cj_tickets').value = valores.tickets;
+  if (medios.some(k => k === 'pya_ef' || k === 'rappi_ef')) { const d = document.querySelector('.caja-more'); if (d) d.open = true; }
+  cajaFoto = true; cajaRecalc();
+  cajaMsg('cajaFotoMsg', '✓ Leí ' + medios.length + (medios.length === 1 ? ' medio de pago' : ' medios de pago') + ' de la foto. Revisá cada número contra el cierre y tocá Guardar.', 'ok');
+}
+(function(){
+  const sB = setBranch; setBranch = function(b, initial){ const r = sB(b, initial); renderCaja(); return r; };
+  const cU = checkUser; checkUser = async function(){ const r = await cU(); renderCaja(); if (me && cajaGetPend().length) { await cajaFlush(); cajaCargar(); } return r; };
+  const lo = logout; logout = async function(){ await lo(); renderCaja(); };
+  window.addEventListener('online', () => cajaFlush());
 })();
 window.addEventListener('online', () => flushPend());
 checkUser();
