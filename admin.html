@@ -448,7 +448,7 @@ function mostrarLink(r,nombre,para){
   if(err){ov.innerHTML=`<div class="ovbox"><div id="eRes"><div class="pwarn err">⚠️ ${esc(err)}</div></div><button class="btn gray" style="margin-top:12px" onclick="this.closest('.ov').style.display='none'">Cerrar</button></div>`;return false}
   const link=r.data.link, msg=`Hola ${nombre}! Este es tu link para ${para} en Teque Onda (sirve una sola vez): ${link}`;
   ov.innerHTML=`<div class="ovbox"><h2 style="margin-top:0">✅ ${esc(r.data.mensaje)}</h2>
-   <p>Mandale este link para ${esc(para)}. <b>Sirve una sola vez y vence en unas horas.</b> No lo compartas con nadie más.</p>
+   <p>Mandale este link para ${esc(para)}. <b>Sirve una sola vez y vence en unas horas.</b> Se gasta recién cuando la persona toca «Crear mi contraseña», así que se puede mandar por WhatsApp. No lo compartas con nadie más.</p>
    <div class="linkbox">${esc(link)}</div>
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold" id="lCopy">📋 Copiar link</button><a class="btn" style="background:#25D366;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">💬 Mandar por WhatsApp</a><button class="btn gray" onclick="this.closest('.ov').style.display='none'">Cerrar</button></div>
    <p class="muted">Cuando lo abra, va a elegir su contraseña y después entra al receptor o al panel con su email y esa contraseña.</p></div>`;
@@ -456,12 +456,41 @@ function mostrarLink(r,nombre,para){
   return true;
 }
 
-/* Al abrir un link de alta o de nueva clave: elegir contraseña */
+/* Al abrir un link de alta o de nueva clave: elegir contraseña.
+   Links nuevos: admin.html?th=...&t=invite|recovery. El link no se gasta hasta que la persona toca el botón,
+   así la vista previa de WhatsApp (o de otra app) no lo usa antes que ella. */
+const QS0=new URLSearchParams(location.search);
 async function elegirClave(){
+  const th=QS0.get('th'), tt=QS0.get('t');
+  if(th&&(tt==='invite'||tt==='recovery')){
+    history.replaceState(null,'',location.pathname);
+    const ov=abrirOv('ovClave');ov.onclick=null;
+    ov.innerHTML=`<div class="ovbox" style="max-width:380px"><h2 style="margin-top:0">${tt==='invite'?'¡Bienvenida/o al equipo!':'Nueva contraseña'}</h2>
+     <p class="muted">Tocá el botón para elegir tu contraseña de Teque Onda.</p>
+     <div id="cRes"></div><button class="btn gold" style="width:100%;margin-top:12px" id="cGo">Crear mi contraseña</button></div>`;
+    const ok=await new Promise(res=>{$('#cGo').onclick=async()=>{
+      $('#cGo').disabled=true;$('#cGo').textContent='Abriendo...';
+      const {error}=await sb.auth.verifyOtp({token_hash:th,type:tt});
+      if(error){$('#cRes').innerHTML='<div class="pwarn err">Este link ya se usó o venció. Pedile uno nuevo a quien te dio de alta.</div>';$('#cGo').style.display='none';res(false);return}
+      res(true);
+    }});
+    if(!ok)return false;
+    const {data:{session}}=await sb.auth.getSession(); if(!session)return false;
+    return formClave(session);
+  }
+  if(/error_code=otp_expired|error=access_denied/.test(HASH0)){
+    history.replaceState(null,'',location.pathname);
+    const ov=abrirOv('ovClave');
+    ov.innerHTML=`<div class="ovbox" style="max-width:380px"><h2 style="margin-top:0">Link vencido</h2><p>Este link ya se usó o venció. Pedile uno nuevo a quien te dio de alta.</p><button class="btn gray" onclick="this.closest('.ov').style.display='none'">Cerrar</button></div>`;
+    return false;
+  }
   if(!/type=(invite|recovery)/.test(HASH0))return false;
   await new Promise(r=>setTimeout(r,400));
   const {data:{session}}=await sb.auth.getSession(); if(!session)return false;
   history.replaceState(null,'',location.pathname);
+  return formClave(session);
+}
+function formClave(session){
   const ov=abrirOv('ovClave');ov.onclick=null;
   ov.innerHTML=`<div class="ovbox" style="max-width:380px"><h2 style="margin-top:0">Elegí tu contraseña</h2>
    <p class="muted">${esc(session.user.email||'')}</p>
@@ -473,7 +502,7 @@ async function elegirClave(){
     if(a!==b2){$('#cRes').innerHTML='<div class="pwarn err">No coinciden.</div>';return}
     const {error}=await sb.auth.updateUser({password:a});
     if(error){$('#cRes').innerHTML=`<div class="pwarn err">${esc(error.message)}</div>`;return}
-    ov.style.display='none';toast('¡Listo! Ya podés entrar al receptor o al panel con tu email y esta contraseña.');res(true);
+    ov.style.display='none';toast('¡Listo! Ya podés entrar con tu email y esta contraseña.');res(true);
   }});
 }
 
