@@ -2615,5 +2615,239 @@ recalc();
   });
 });
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ===================== BASE CENTRAL (Supabase) · versión de prueba =====================
+   Módulo común para las apps que guardan en el teléfono (localStorage) y ahora también en la base.
+   La app sigue funcionando igual: cada vez que guarda, se anota qué cambió y se sube a la base.
+   Si no hay señal o nadie entró, queda en espera en el teléfono y se reintenta solo. */
+var SB_URL='https://udygwhekniczimieqxgv.supabase.co',SB_KEY='sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3';
+var sb=null;try{if(window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY);}catch(e){sb=null;}
+
+function sbEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function sbHM(){var d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function sbLs(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v;}catch(e){return d;}}
+function sbLsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+
+/* Qué cambió entre dos listas (por clave): nuevas o distintas, y las que ya no están */
+function sbDiff(viejo,nuevo,clave){
+  var a={},b={},cambiados=[],borrados=[];
+  (viejo||[]).forEach(function(o){var k=clave(o);if(k)a[k]=JSON.stringify(o);});
+  (nuevo||[]).forEach(function(o){var k=clave(o);if(k){b[k]=1;if(a[k]!==JSON.stringify(o))cambiados.push(k);}});
+  Object.keys(a).forEach(function(k){if(!b[k])borrados.push(k);});
+  return {cambiados:cambiados,borrados:borrados};
+}
+
+/* cfg:
+   pend: clave de localStorage de la cola · roles: roles que pueden subir · cosa / cosas: "orden" / "órdenes"
+   tipos: { nombre: { lista(), clave(o), valido(o), payload(o), guardar(arr,origen) -> promesa {error}, borrar(k) -> promesa {error} } }
+   historial: { tipo, resumenLocal(arr) -> {mes:{n,x}}, resumenBase() -> promesa {data:[{mes,n,x}]}, xNombre, aviso } */
+function SBSync(cfg){
+  var S={user:null,rol:null,nombre:'',sucursal:null,busy:false,cfg:cfg};
+  function cola(){return sbLs(cfg.pend,[]);}
+  function setCola(c){sbLsSet(cfg.pend,c);}
+  S.cola=cola;
+  S.puede=function(){return !!(sb&&S.user&&cfg.roles.indexOf(S.rol)>=0);};
+  S.encolar=function(tipo,k,borrar){
+    var id=tipo+'|'+k,c=cola().filter(function(x){return x!==id&&x!=='-'+id;});
+    c.push((borrar?'-':'')+id);setCola(c);
+  };
+  // anotar los cambios de una lista (antes / después) y subir
+  S.cambio=function(tipo,viejo,nuevo){
+    var t=cfg.tipos[tipo],d=sbDiff(viejo,nuevo,t.clave);
+    d.cambiados.forEach(function(k){S.encolar(tipo,k,false);});
+    d.borrados.forEach(function(k){S.encolar(tipo,k,true);});
+    if(d.cambiados.length||d.borrados.length)S.flush();
+  };
+  S.flush=function(){
+    S.barra();
+    if(!S.puede()||S.busy)return Promise.resolve();
+    var c=cola();if(!c.length)return Promise.resolve();
+    S.busy=true;
+    var hechos=[],pasos=Promise.resolve();
+    Object.keys(cfg.tipos).forEach(function(tipo){
+      var t=cfg.tipos[tipo],map={};t.lista().forEach(function(o){var k=t.clave(o);if(k)map[k]=o;});
+      var subir=c.filter(function(x){return x.indexOf(tipo+'|')===0;}).map(function(x){return x.slice(tipo.length+1);});
+      var borrar=c.filter(function(x){return x.indexOf('-'+tipo+'|')===0;}).map(function(x){return x.slice(tipo.length+2);});
+      var objs=subir.map(function(k){return map[k];}).filter(function(o){return o&&t.valido(o);});
+      pasos=pasos.then(function(){
+        if(!objs.length)return;
+        return t.guardar(objs.map(t.payload),'app').then(function(r){if(r.error)throw r.error;});
+      }).then(function(){
+        subir.forEach(function(k){hechos.push(tipo+'|'+k);});   // las que ya no están o no son válidas también salen de la cola
+        return borrar.reduce(function(acc,k){return acc.then(function(){return t.borrar(k).then(function(r){if(r.error)throw r.error;hechos.push('-'+tipo+'|'+k);});});},Promise.resolve());
+      });
+    });
+    return pasos.then(function(){
+      setCola(cola().filter(function(x){return hechos.indexOf(x)<0;}));
+      S.busy=false;S.barra('Guardado en la base '+sbHM());
+      if(cola().length)setTimeout(S.flush,500);
+    }).catch(function(e){
+      setCola(cola().filter(function(x){return hechos.indexOf(x)<0;}));
+      S.busy=false;S.barra(null,'No se pudo guardar en la base: '+(e&&e.message||'sin conexión'));
+    });
+  };
+  S.barra=function(ok,err){
+    var el=document.getElementById('sbBar');if(!el)return;
+    var n=cola().length,txt,cls,quien=sbEsc(S.nombre||(S.user&&S.user.email)||'');
+    if(!sb){txt='Base central no disponible (sin internet). La app sigue igual.';cls='warn';}
+    else if(!S.user){txt='Sin entrar a la base central'+(n?' · '+n+' cambio(s) en espera':'');cls='warn';}
+    else if(!S.puede()){txt=quien+': este usuario no tiene acceso acá';cls='warn';}
+    else if(err){txt=sbEsc(err)+(n?' · '+n+' sin subir':'');cls='err';}
+    else if(n){txt=quien+' · '+n+' cambio(s) por subir a la base';cls='warn';}
+    else{txt=quien+' · '+(ok||'Base central al día');cls='ok';}
+    var btns='';
+    if(S.puede()&&cfg.historial)btns+='<button onclick="SB.abrirHistorial()">Subir historial</button>';
+    btns+=S.user?'<button onclick="SB.salir()">Salir</button>':'<button onclick="SB.loginAbrir()">Entrar</button>';
+    el.className='sb-bar '+cls;el.innerHTML='<span>🗄️ '+txt+'</span><span class="sb-btns">'+btns+'</span>';
+  };
+  S.loginAbrir=function(){document.getElementById('sbLogin').style.display='flex';document.getElementById('sbLoginMsg').textContent='';setTimeout(function(){var e=document.getElementById('sbEmail');if(e)e.focus();},50);};
+  S.loginCerrar=function(){document.getElementById('sbLogin').style.display='none';};
+  S.entrar=function(){
+    if(!sb){alert('No se pudo cargar la base (revisá internet).');return;}
+    var email=document.getElementById('sbEmail').value.trim(),pass=document.getElementById('sbPass').value,msg=document.getElementById('sbLoginMsg');
+    if(!email||!pass){msg.textContent='Completá email y contraseña.';return;}
+    msg.textContent='Entrando...';
+    sb.auth.signInWithPassword({email:email,password:pass}).then(function(r){
+      if(r.error){msg.textContent='No se pudo entrar: revisá email y contraseña.';return;}
+      document.getElementById('sbPass').value='';msg.textContent='';S.loginCerrar();S.sesion(r.data.session);
+    });
+  };
+  S.salir=function(){if(!sb)return;sb.auth.signOut().then(function(){S.user=null;S.rol=null;S.nombre='';S.barra();if(cfg.alCambiarSesion)cfg.alCambiarSesion(S);});};
+  S.sesion=function(session){
+    S.user=session&&session.user||null;S.rol=null;S.nombre='';S.sucursal=null;
+    if(!S.user){S.barra();if(cfg.alCambiarSesion)cfg.alCambiarSesion(S);return Promise.resolve();}
+    return sb.from('equipo').select('rol,nombre,activo,sucursal_id').eq('user_id',S.user.id).maybeSingle().then(function(r){
+      if(r.data&&r.data.activo!==false){S.rol=r.data.rol;S.nombre=r.data.nombre||'';S.sucursal=r.data.sucursal_id||null;}
+      S.barra();if(cfg.alCambiarSesion)cfg.alCambiarSesion(S);return S.flush();
+    });
+  };
+
+  /* ---------- historial: subir todo lo del teléfono y comparar mes por mes ---------- */
+  S.abrirHistorial=function(){
+    var h=cfg.historial,ov=document.getElementById('sbHist');
+    ov.style.display='flex';
+    ov.querySelector('.sb-hist-out').innerHTML='<div class="sb-note">'+sbEsc(h.aviso)+'</div>';
+    ov.querySelector('.sb-hist-go').disabled=false;
+  };
+  S.subirHistorial=function(){
+    var h=cfg.historial,ov=document.getElementById('sbHist'),out=ov.querySelector('.sb-hist-out'),btn=ov.querySelector('.sb-hist-go');
+    if(!S.puede()){S.loginAbrir();return;}
+    btn.disabled=true;
+    var pasos=Promise.resolve(),total=0;
+    Object.keys(cfg.tipos).forEach(function(tipo){
+      var t=cfg.tipos[tipo],todos=t.lista().filter(t.valido),L=40;
+      pasos=pasos.then(function(){
+        var i=0;
+        function lote(){
+          if(i>=todos.length)return Promise.resolve();
+          var parte=todos.slice(i,i+L).map(t.payload);
+          out.innerHTML='<div class="sb-note">Subiendo '+sbEsc(t.nombreLista||tipo)+': '+Math.min(i+L,todos.length)+' de '+todos.length+'...</div>';
+          return t.guardar(parte,'historial').then(function(r){
+            if(r.error)throw new Error('se cortó en el '+(i+1)+': '+r.error.message);
+            i+=L;total+=parte.length;return lote();
+          });
+        }
+        return lote();
+      });
+    });
+    pasos.then(function(){
+      // lo que estaba en la cola ya quedó subido
+      setCola(cola().filter(function(x){return x[0]==='-';}));
+      out.innerHTML='<div class="sb-note">Subidos '+total+'. Comparando mes por mes...</div>';
+      return S.verificar();
+    }).catch(function(e){
+      btn.disabled=false;
+      out.innerHTML='<div class="sb-note err">No se pudo terminar ('+sbEsc(e.message||e)+'). Lo ya subido quedó guardado; podés tocar el botón otra vez.</div>';
+    });
+  };
+  S.verificar=function(){
+    var h=cfg.historial,out=document.querySelector('#sbHist .sb-hist-out'),btn=document.querySelector('#sbHist .sb-hist-go');
+    var t=cfg.tipos[h.tipo],loc=h.resumenLocal(t.lista().filter(t.valido)),malos=t.lista().length-t.lista().filter(t.valido).length;
+    return h.resumenBase().then(function(r){
+      if(r.error)throw r.error;
+      var base={};(r.data||[]).forEach(function(x){base[x.mes]=x;});
+      var meses=Object.keys(loc).concat(Object.keys(base)).filter(function(m,i,a){return a.indexOf(m)===i;}).sort();
+      var mal=0,filas=meses.map(function(m){
+        var a=loc[m]||{n:0,x:0},b=base[m]||{n:0,x:0},ok=a.n===Number(b.n)&&Math.round(a.x)===Math.round(Number(b.x));
+        if(!ok)mal++;
+        return '<tr><td>'+m+'</td><td>'+a.n+' / '+Number(b.n)+'</td><td>'+Math.round(a.x).toLocaleString('es-AR')+' / '+Math.round(Number(b.x)).toLocaleString('es-AR')+'</td><td>'+(ok?'✅':'⚠️')+'</td></tr>';
+      }).join('');
+      out.innerHTML=(mal?'<div class="sb-note err">⚠️ '+mal+' mes(es) no coinciden</div>':'<div class="sb-note ok">✅ Todo coincide</div>')
+        +(malos?'<div class="sb-note">'+malos+' registro(s) sin número o con fecha inválida no se subieron.</div>':'')
+        +'<table class="sb-tab"><tr><th>Mes</th><th>Cant. teléfono / base</th><th>'+sbEsc(h.xNombre)+' teléfono / base</th><th></th></tr>'+filas+'</table>';
+      btn.disabled=false;S.barra();
+    }).catch(function(e){btn.disabled=false;out.innerHTML+='<div class="sb-note err">No se pudo comparar: '+sbEsc(e.message||e)+'</div>';});
+  };
+
+  /* ---------- pantalla: banner, barra, login y ventana de historial ---------- */
+  S.montar=function(){
+    var css=document.createElement('style');
+    css.textContent='.sb-test{background:#e23b3b;color:#fff;text-align:center;font:700 12px/1.2 system-ui,sans-serif;letter-spacing:1px;padding:6px}'
+      +'.sb-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 12px;font:600 12px/1.3 system-ui,sans-serif;border-bottom:1px solid rgba(0,0,0,.1)}'
+      +'.sb-bar.ok{background:#e8f6ec;color:#1b5e20}.sb-bar.warn{background:#fff3e0;color:#8a4b00}.sb-bar.err{background:#fde8e8;color:#b71c1c}'
+      +'.sb-bar button,.sb-box button{background:#111;color:#FFC72C;border:0;border-radius:7px;padding:6px 10px;font:700 12px system-ui,sans-serif;cursor:pointer;margin-left:6px}'
+      +'.sb-ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px}'
+      +'.sb-box{background:#fff;color:#222;border-radius:14px;padding:18px;max-width:420px;width:100%;max-height:90vh;overflow:auto;font:14px system-ui,sans-serif}'
+      +'.sb-box h3{margin:0 0 10px;font-size:17px}.sb-box input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:8px;margin:5px 0;font-size:15px}'
+      +'.sb-note{font-size:13px;margin:8px 0;color:#555}.sb-note.ok{color:#1b5e20;font-weight:700}.sb-note.err{color:#b71c1c;font-weight:700}'
+      +'.sb-tab{width:100%;border-collapse:collapse;font-size:12px}.sb-tab td,.sb-tab th{border-bottom:1px solid #eee;padding:4px;text-align:left}';
+    document.head.appendChild(css);
+    var top=document.createElement('div');
+    top.innerHTML=(cfg.prueba?'<div class="sb-test">VERSIÓN DE PRUEBA · guarda también en la base central</div>':'')+'<div id="sbBar" class="sb-bar"></div>';
+    document.body.insertBefore(top,document.body.firstChild);
+    var lg=document.createElement('div');lg.id='sbLogin';lg.className='sb-ov';
+    lg.innerHTML='<div class="sb-box"><h3>Entrar a la base central</h3><input id="sbEmail" type="email" placeholder="Email" autocomplete="username"><input id="sbPass" type="password" placeholder="Contraseña" autocomplete="current-password"><div id="sbLoginMsg" class="sb-note"></div><div style="text-align:right"><button onclick="SB.loginCerrar()" style="background:#eee;color:#111">Cancelar</button><button onclick="SB.entrar()">Entrar</button></div></div>';
+    document.body.appendChild(lg);
+    document.getElementById('sbPass').addEventListener('keydown',function(e){if(e.key==='Enter')S.entrar();});
+    if(cfg.historial){
+      var hs=document.createElement('div');hs.id='sbHist';hs.className='sb-ov';
+      hs.innerHTML='<div class="sb-box"><h3>Subir historial a la base</h3><div class="sb-hist-out"></div><div style="text-align:right;margin-top:10px"><button onclick="document.getElementById(\'sbHist\').style.display=\'none\'" style="background:#eee;color:#111">Cerrar</button><button class="sb-hist-go" onclick="SB.subirHistorial()">Subir y comparar</button></div></div>';
+      document.body.appendChild(hs);
+    }
+    S.barra();
+    if(sb)sb.auth.getSession().then(function(r){S.sesion(r.data&&r.data.session);});
+    window.addEventListener('online',function(){S.flush();});
+    setInterval(function(){S.flush();},60000);
+  };
+  return S;
+}
+
+</script>
+<script>
+/* ===== Mayoristas → base central (prueba) =====
+   Pedidos y clientes siguen en el teléfono como siempre. Cada cambio también va a la base.
+   Solo el administrador puede subir. Si se borra un cliente, en la base queda dado de baja (no se pierde). */
+function mayPayload(o){var c=JSON.parse(JSON.stringify(o));c.estado=estadoDe(o);return c;}
+var SB=SBSync({
+  pend:'tq_mayprueba_pend',prueba:false,roles:['admin'],
+  tipos:{
+    cliente:{nombreLista:'clientes',
+      lista:function(){return getClientes();},
+      clave:function(c){return c&&c.id;},
+      valido:function(c){return !!(c&&c.id&&c.nombre);},
+      payload:function(c){return c;},
+      guardar:function(arr,origen){return sb.rpc('guardar_mayoristas',{p_pedidos:[],p_clientes:arr,p_origen:origen});},
+      borrar:function(k){return sb.rpc('baja_cliente_mayorista',{p_id:k});}},
+    pedido:{nombreLista:'pedidos',
+      lista:function(){return getOrders();},
+      clave:function(o){return o&&o.num;},
+      valido:function(o){return !!(o&&o.num&&/^\d{4}-\d{2}-\d{2}/.test(o.fecha||''));},
+      payload:mayPayload,
+      guardar:function(arr,origen){return sb.rpc('guardar_mayoristas',{p_pedidos:arr,p_clientes:[],p_origen:origen});},
+      borrar:function(k){return sb.rpc('borrar_pedido_mayorista',{p_numero:k});}}
+  },
+  historial:{tipo:'pedido',xNombre:'Monto',
+    aviso:'Copia a la base todos los pedidos y clientes mayoristas que hay en este teléfono y compara mes por mes cantidad de pedidos y monto. No cambia nada en el teléfono y se puede repetir sin duplicar.',
+    resumenLocal:function(arr){var m={};arr.forEach(function(o){var k=o.fecha.slice(0,7);m[k]=m[k]||{n:0,x:0};m[k].n++;m[k].x+=Number(o.money)||0;});return m;},
+    resumenBase:function(){return sb.rpc('resumen_mayoristas_por_mes').then(function(r){
+      return {error:r.error,data:(r.data||[]).map(function(x){return {mes:x.mes,n:x.pedidos,x:x.monto};})};});}}
+});
+(function(){
+  var o1=saveOrders;saveOrders=function(o){var v=getOrders();o1(o);SB.cambio('pedido',v,o);};
+  var c1=saveClientes;saveClientes=function(c){var v=getClientes();c1(c);SB.cambio('cliente',v,c);};
+})();
+SB.montar();
+</script>
 </body>
 </html>

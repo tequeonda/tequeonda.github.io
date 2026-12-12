@@ -347,6 +347,23 @@ header h1 { white-space: nowrap; }
 .test-banner{background:var(--gold);color:var(--ink);font-family:var(--fh);letter-spacing:2px;text-align:center;padding:6px 10px;font-size:1rem}
 .db-bar{background:var(--ink);color:#ddd;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 14px;font-size:.8rem;border-top:1px solid #2a2a2a}
 .db-bar b{color:var(--gold);font-weight:600}
+/* envíos de la fábrica */
+#envBox:empty{display:none}
+#envBox{padding:10px 14px 0}
+.env-card{background:var(--card);border:2px solid var(--gold);border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.env-card h4{font-family:var(--fc);font-size:1rem;letter-spacing:.5px;margin:0 0 2px}
+.env-card .env-sub{font-size:.78rem;color:var(--muted);margin-bottom:8px}
+.env-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:.9rem}
+.env-row:last-of-type{border-bottom:0}
+.env-row b{font-family:var(--fc);font-weight:600;white-space:nowrap}
+.env-row input{width:74px;padding:6px;border:1px solid var(--border);border-radius:8px;font-size:1rem;text-align:right}
+.env-row.dif b,.env-row.dif input{color:var(--red);border-color:var(--red)}
+.env-btns{display:flex;gap:8px;margin-top:10px}
+.env-btns button{flex:1;border:0;border-radius:10px;padding:11px 8px;font-family:var(--fc);font-size:.95rem;letter-spacing:.5px;cursor:pointer}
+.env-ok{background:var(--green);color:#fff}.env-dif{background:var(--cream);color:var(--text)}
+.env-card textarea{width:100%;box-sizing:border-box;margin-top:8px;border:1px solid var(--border);border-radius:8px;padding:8px;font:inherit;font-size:.88rem}
+.env-msg{font-size:.82rem;margin-top:6px}.env-msg.err{color:var(--red)}.env-msg.ok{color:var(--green)}
+.env-done{background:#e8f6ec;color:#1b5e20;border-radius:10px;padding:9px 12px;font-size:.85rem;margin-bottom:10px}
 .db-bar button{background:transparent;border:1px solid rgba(255,199,44,.6);color:var(--gold);border-radius:7px;padding:7px 12px;font-size:.78rem;font-weight:600;cursor:pointer}
 .db-bar .pend{color:#ffb35c}
 .db-save{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#faf9f5;display:grid;gap:8px}
@@ -381,6 +398,7 @@ header h1 { white-space: nowrap; }
 </header>
 
 <div class="db-bar" id="dbBar"></div>
+<div id="envBox"></div>
 
 <div class="branch-wrap">
   <div class="branch-tabs" id="branchTabs"></div>
@@ -1135,6 +1153,96 @@ document.getElementById('loginForm').addEventListener('submit', async e => {
   await checkUser();
 });
 async function logout() { try { await sb.auth.signOut(); } catch(e) {} me = null; myEmail = ''; renderDbBar(); }
+
+/* ===== Envíos de la fábrica: el local confirma lo que llegó ===== */
+let envPend = [], envEdit = {}, envHecho = '';
+function envEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function envNum(n){ return Number(n||0).toLocaleString('es-AR'); }
+function envPuedeVer(){ return !!(sb && me && (me.rol === 'admin' || me.rol === 'fabrica' || me.sucursal_id === SUC_DB[currentBranch])); }
+async function cargarEnvios(){
+  const box = document.getElementById('envBox'); if (!box) return;
+  if (!envPuedeVer()) { envPend = []; box.innerHTML = ''; return; }
+  const suc = SUC_DB[currentBranch];
+  try {
+    const { data, error } = await sb.rpc('envios_del_local', { p_sucursal:suc, p_dias:10 });
+    if (error || SUC_DB[currentBranch] !== suc) return;
+    envPend = (data || []).filter(e => !e.recibido_estado);
+  } catch(e) { return; }
+  renderEnvios();
+}
+function renderEnvios(){
+  const box = document.getElementById('envBox'); if (!box) return;
+  let h = envHecho ? '<div class="env-done">' + envEsc(envHecho) + '</div>' : '';
+  envPend.forEach(e => {
+    const ed = envEdit[e.id];
+    const [y,m,d] = String(e.fecha).split('-').map(Number);
+    const dia = new Date(y, m-1, d).toLocaleDateString('es-AR', { weekday:'short', day:'numeric', month:'numeric' });
+    h += '<div class="env-card" data-id="' + e.id + '"><h4>📦 LLEGÓ UN ENVÍO DE LA FÁBRICA</h4>'
+      + '<div class="env-sub">Envío ' + envEsc(e.numero) + ' · ' + envEsc(dia) + (e.entrega ? ' · entrega ' + envEsc(e.entrega) : '') + '</div>';
+    (e.items || []).forEach(it => {
+      const n = it.nombre || it.codigo;
+      if (ed) {
+        const v = ed.items[it.linea], dif = Number(v) !== Number(it.unidades);
+        h += '<div class="env-row' + (dif ? ' dif' : '') + '"><span>' + envEsc(n) + ' <small style="color:var(--muted)">(salieron ' + envNum(it.unidades) + ')</small></span>'
+          + '<input type="number" min="0" inputmode="numeric" value="' + envEsc(v) + '" oninput="envCambia(' + e.id + ',' + it.linea + ',this.value)"></div>';
+      } else {
+        h += '<div class="env-row"><span>' + envEsc(n) + '</span><b>' + envNum(it.unidades) + ' u</b></div>';
+      }
+    });
+    if (e.obs) h += '<div class="env-sub" style="margin-top:6px">Nota de la fábrica: ' + envEsc(e.obs) + '</div>';
+    if (ed) {
+      h += '<textarea rows="2" placeholder="¿Qué pasó? (opcional)" oninput="envEdit[' + e.id + '].nota=this.value">' + envEsc(ed.nota) + '</textarea>'
+        + '<div class="env-btns"><button class="env-dif" onclick="envCancelar(' + e.id + ')">VOLVER</button><button class="env-ok" onclick="envConfirmar(' + e.id + ',true)">CONFIRMAR LO QUE LLEGÓ</button></div>';
+    } else {
+      h += '<div class="env-btns"><button class="env-ok" onclick="envConfirmar(' + e.id + ',false)">✓ LLEGÓ TODO</button><button class="env-dif" onclick="envDiferencia(' + e.id + ')">⚠️ HAY DIFERENCIA</button></div>';
+    }
+    h += '<div class="env-msg" id="envMsg' + e.id + '"></div></div>';
+  });
+  box.innerHTML = h;
+}
+function envDiferencia(id){
+  const e = envPend.find(x => x.id === id); if (!e) return;
+  const items = {}; (e.items || []).forEach(it => items[it.linea] = it.unidades);
+  envEdit[id] = { items, nota:'' }; renderEnvios();
+}
+function envCancelar(id){ delete envEdit[id]; renderEnvios(); }
+function envCambia(id, linea, v){
+  envEdit[id].items[linea] = v;
+  const e = envPend.find(x => x.id === id), it = e && e.items.find(x => x.linea === linea);
+  const row = document.querySelector('.env-card[data-id="' + id + '"] input[oninput*=",' + linea + ',"]');
+  if (row && it) row.parentElement.classList.toggle('dif', Number(v) !== Number(it.unidades));
+}
+async function envConfirmar(id, conDif){
+  const e = envPend.find(x => x.id === id); if (!e) return;
+  const msg = document.getElementById('envMsg' + id);
+  let items = [], nota = null;
+  if (conDif) {
+    const ed = envEdit[id];
+    for (const it of e.items) {
+      const v = ed.items[it.linea];
+      if (v === '' || v == null || isNaN(Number(v)) || Number(v) < 0) { msg.className = 'env-msg err'; msg.textContent = 'Revisá las cantidades: falta algún número.'; return; }
+      items.push({ linea:it.linea, recibidas:Number(v) });
+    }
+    nota = (ed.nota || '').trim() || null;
+  }
+  msg.className = 'env-msg'; msg.textContent = 'Guardando...';
+  document.querySelectorAll('.env-card[data-id="' + id + '"] button').forEach(b => b.disabled = true);
+  try {
+    const { data, error } = await sb.rpc('confirmar_envio', { p_id:id, p_items:items, p_nota:nota });
+    if (error) throw error;
+    const difs = conDif ? e.items.filter(it => items.find(x => x.linea === it.linea).recibidas !== Number(it.unidades)).length : 0;
+    envHecho = '✓ Envío ' + e.numero + ' confirmado' + (difs ? ' con ' + difs + (difs === 1 ? ' diferencia' : ' diferencias') + '. Queda anotado.' : ': llegó todo.');
+    delete envEdit[id]; envPend = envPend.filter(x => x.id !== id); renderEnvios();
+  } catch(err) {
+    document.querySelectorAll('.env-card[data-id="' + id + '"] button').forEach(b => b.disabled = false);
+    msg.className = 'env-msg err'; msg.textContent = 'No se pudo guardar (' + ((err && err.message) || 'sin señal') + '). Probá de nuevo.';
+  }
+}
+(function(){
+  const sB = setBranch; setBranch = function(b, initial){ const r = sB(b, initial); envHecho = ''; envEdit = {}; cargarEnvios(); return r; };
+  const cU = checkUser; checkUser = async function(){ const r = await cU(); cargarEnvios(); return r; };
+  const lo = logout; logout = async function(){ await lo(); cargarEnvios(); };
+})();
 window.addEventListener('online', () => flushPend());
 checkUser();
 </script>

@@ -1112,7 +1112,8 @@ function sbMayoristasHTML(peds){
   peds.forEach(function(p){
     var ent=p.fecha_entrega?'entrega '+fmtD(p.fecha_entrega):'sin fecha de entrega';
     var its=(p.items||[]).map(function(i){var upp=Number(i.unds_x_pack)||0;
-      var q=upp?(Number(i.packs)||0).toLocaleString('es-AR')+' pk':(Number(i.unidades)||0).toLocaleString('es-AR')+' u';
+      var cupp=Number(codInfo(i.codigo).undsXpack)||0;
+      var q=upp?(Number(i.packs)||0).toLocaleString('es-AR')+' pk'+(cupp&&upp!==cupp?' ×'+upp:''):(Number(i.unidades)||0).toLocaleString('es-AR')+' u';
       return '<div class="may-it"><span>'+sbEsc(i.nombre||i.codigo)+'</span><b>'+q+'</b></div>';}).join('');
     h+='<div class="may-card"><div class="may-h"><span>Pedido '+sbEsc(p.numero)+' · '+sbEsc(ent)+'</span><span class="may-e">'+sbEsc(MAY_EST[p.estado]||p.estado)+'</span></div>'+its+'</div>';
   });
