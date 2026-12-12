@@ -34,6 +34,7 @@
 .category[data-cat="TEQUEÑOS"]    { --cat-color:#FFC72C; --cat-bg:#fffdf5; }
 .category[data-cat="BEBIDAS"]     { --cat-color:#3499c7; --cat-bg:#f4fbfe; }
 .category[data-cat="SALSAS"]      { --cat-color:#D85A85; --cat-bg:#fef6f9; }
+.category[data-cat="ACEITE"]      { --cat-color:#C99A1E; --cat-bg:#fffcf2; }
 .category[data-cat="CAJAS"]       { --cat-color:#7a7a7a; --cat-bg:#f8f7f5; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -471,7 +472,10 @@ const DRAFT_MAX_AGE_MS = 12 * 60 * 60 * 1000; // 12 h
 
 // ── CATÁLOGO ──────────────────────────────────────────────────────────────
 // pack:true  → se cuenta en PACKS (+ unidades sueltas opcionales); umbrales sobre packs
-// free:true  → texto libre (bolsas / taza)
+// free:true  → texto libre (mayonesa en bolsas con B, mojito en tazas)
+// decimal:true → admite medios, como 4,5 litros
+// ACEITE: crítico con menos de 6 litros (pedido de Antonio, 12/12). Sin nivel amarillo por ahora.
+const ACEITE_CRIT = 6, ACEITE_WARN = 6;
 const catalog = [
   { id:'choco',    cat:'POSTRES',    label:'Chocolate',               abbr:'CHOCO',          unit:'unid', critAt:3,  warnAt:10 },
   { id:'leches',   cat:'POSTRES',    label:'Leches',                  abbr:'LECHES',         unit:'unid', critAt:5,  warnAt:20 },
@@ -498,9 +502,10 @@ const catalog = [
   { id:'maltapeq', cat:'BEBIDAS',    label:'Malta Reko Pequeña',      abbr:'MALTA REKO Peq', unit:'und',  critAt:5,  warnAt:15 },
   { id:'maltagde', cat:'BEBIDAS',    label:'Malta Reko Grande',       abbr:'MALTA REKO Gde', unit:'und',  critAt:3,  warnAt:10 },
   { id:'te',       cat:'BEBIDAS',    label:'Té',                      abbr:'TE',             unit:'und',  critAt:10, warnAt:25 },
-  { id:'mayo',     cat:'SALSAS',     label:'Mayonesa',                abbr:'MAYONESA',       unit:'',     free:true, critAt:null, warnAt:null, freeCritAt:2 },
-  { id:'mojito',   cat:'SALSAS',     label:'Mojito Ajo 🧄',           abbr:'MOJITO',         unit:'',     free:true, critAt:null, warnAt:null, freeCritAt:0.25 },
+  { id:'mayo',     cat:'SALSAS',     label:'Mayonesa',                abbr:'MAYONESA',       unit:'bolsas', free:true, ph:'ej: 5B y 1/2', critAt:null, warnAt:null, freeCritAt:2 },
+  { id:'mojito',   cat:'SALSAS',     label:'Mojito Ajo 🧄',           abbr:'MOJITO',         unit:'tazas', free:true, ph:'ej: 1 1/2 taza', critAt:null, warnAt:null, freeCritAt:0.25 },
   { id:'picante',  cat:'SALSAS',     label:'Picante 🌶️',              abbr:'PICANTE',        unit:'und',  critAt:5,  warnAt:15 },
+  { id:'aceite',   cat:'ACEITE',     label:'Aceite de freidora',      abbr:'ACEITE',         unit:'L',    decimal:true, critAt:ACEITE_CRIT, warnAt:ACEITE_WARN },
   { id:'cajap',    cat:'CAJAS',      label:'Caja Pequeña',            abbr:'CAJA P',         unit:'und',  critAt:20, warnAt:100 },
   { id:'cajag',    cat:'CAJAS',      label:'Caja Grande',             abbr:'CAJA G',         unit:'und',  critAt:20, warnAt:80 },
 ];
@@ -607,6 +612,11 @@ function getStatus(p) {
     return parsed <= critAt ? 'critical' : 'ok';
   }
   const v = Number(state[p.id].val) || 0;
+  if (p.decimal) {               // aceite: alerta con menos del valor
+    if (v < t.critAt) return 'critical';
+    if (v < t.warnAt) return 'warning';
+    return 'ok';
+  }
   if (v <= t.critAt) return 'critical';
   if (v <= t.warnAt) return 'warning';
   return 'ok';
@@ -616,7 +626,12 @@ function badgeText(st) {
 }
 function fmtVal(p) {
   const s = state[p.id];
-  if (p.free) return s.freeVal || '—';
+  if (p.free) {
+    const fv = (s.freeVal || '').trim();
+    if (!fv) return '—';
+    if (p.id === 'mojito' && !/[a-zñ]/i.test(fv.replace(/\by\b/gi,''))) return fv + (parseMojito(fv) > 1 ? ' tazas' : ' taza');
+    return fv;
+  }
   if (p.pack) {
     const n = Number(s.val)||0, l = Number(s.loose)||0;
     let t = `${n} ${n===1?'pack':'packs'}`;
@@ -689,7 +704,7 @@ function updateStats() {
 
 // ── RENDER ────────────────────────────────────────────────────────────────
 function catIcon(cat) {
-  return {POSTRES:'🍫',CACHITOS:'🥐',EMPANADAS:'🥟',PASTELITOS:'🫓',TEQUEÑOS:'🧀',BEBIDAS:'🍺',SALSAS:'🫙',CAJAS:'📦'}[cat]||'📌';
+  return {POSTRES:'🍫',CACHITOS:'🥐',EMPANADAS:'🥟',PASTELITOS:'🫓',TEQUEÑOS:'🧀',BEBIDAS:'🍺',SALSAS:'🫙',ACEITE:'🛢️',CAJAS:'📦'}[cat]||'📌';
 }
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 
@@ -707,13 +722,13 @@ function buildRow(p) {
 
   if (p.free) {
     return `<div class="product-row freetext ${done?'confirmed':''}" ${rowAttrs}>${head}
-      <input class="freetext-input" type="text" placeholder="ej: 5B y 1/2" value="${esc(s.freeVal)}"
+      <input class="freetext-input" type="text" placeholder="${p.ph||''}" value="${esc(s.freeVal)}"
         oninput="updateFree('${p.id}',this.value)" ${dis}>${badge}${actionBtn}</div>`;
   }
   const shown = counted ? s.val : '';
   const qty = `<div class="qty-wrap">
       <button class="qty-btn" onclick="adjustQty('${p.id}',-1)" ${dis}>−</button>
-      <input class="qty-input" type="number" inputmode="numeric" min="0" placeholder="0" value="${shown}"
+      <input class="qty-input" type="number" inputmode="${p.decimal?'decimal':'numeric'}" ${p.decimal?'step="any"':''} min="0" placeholder="0" value="${shown}"
         onfocus="this.select()" oninput="updateQty('${p.id}',this.value)" id="input-${p.id}" ${dis}>
       <button class="qty-btn" onclick="adjustQty('${p.id}',1)" ${dis}>+</button>
     </div>`;
@@ -778,6 +793,8 @@ function renderSettings() {
               <option value="0.25"  ${(t.freeCritAt??0.25)===0.25?'selected':''}>≤ 1/4 taza</option>
               <option value="0.375" ${(t.freeCritAt??0.25)===0.375?'selected':''}>≤ 3/8 taza</option>
               <option value="0.5"   ${(t.freeCritAt??0.25)===0.5?'selected':''}>≤ 1/2 taza</option>
+              <option value="0.75"  ${(t.freeCritAt??0.25)===0.75?'selected':''}>≤ 3/4 taza</option>
+              <option value="1"     ${(t.freeCritAt??0.25)===1?'selected':''}>≤ 1 taza</option>
             `}
           </select>
         </div>`;
@@ -797,7 +814,7 @@ function renderSettings() {
   });
   const other = Object.keys(BRANCHES).find(b => b !== currentBranch);
   html+=`<button class="settings-copy" onclick="copyThreshFrom('${other}')">↧ Copiar umbrales de ${BRANCHES[other].name}</button>`;
-  html+=`<p class="settings-save-note">🔴 Crítico ≤ valor · 🟡 Bajo ≤ valor · TO, TF y TJQ se miden en packs · Cambios instantáneos</p>`;
+  html+=`<p class="settings-save-note">🔴 Crítico ≤ valor · 🟡 Bajo ≤ valor · Aceite: alerta con menos del valor, en litros · TO, TF y TJQ se miden en packs · Cambios instantáneos</p>`;
   document.getElementById('settingsBody').innerHTML=html;
 }
 function updateThresh(id, field, val) {
@@ -984,7 +1001,7 @@ const SUC_DB = { palermo:'bonpland', humberto:'humberto-primo' };
 const COD = { choco:'CHOCO', leches:'LECHE', cachitos:'CACH', eme:'EME', emo:'EMO', epo:'EPO', ejq:'EJQ', eq:'EQ',
   edm:'EDM', epa:'EPA', pme:'PME', pmo:'PMO', ppo:'PPO', ppz:'PPZ', pq:'PQ', ppa:'PPA', pjq:'PJQ', to:'TO', tf:'TF',
   tjq:'TJQ', tyo:'TYO', malta58:'MALTA58', maltapeq:'MALTAP', maltagde:'MALTAG', te:'TE', mayo:'MAYO',
-  mojito:'MOJITO', picante:'PICANTE', cajap:'CAJAP', cajag:'CAJAG' };
+  mojito:'MOJITO', picante:'PICANTE', aceite:'ACEITE', cajap:'CAJAP', cajag:'CAJAG' };
 const KEY_PEND = 'tq_cierreprueba_pend';
 let me = null, myEmail = '';
 
