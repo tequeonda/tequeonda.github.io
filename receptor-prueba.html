@@ -518,9 +518,12 @@ $('#telOk').onclick=()=>{
 $('#tel4').addEventListener('keydown',e=>{if(e.key==='Enter')$('#telOk').click()});
 $('#retOk').onclick=async()=>{show('#ovRet',false);await estado(retId,'retirado')};
 
-/* Turno: el día del local va de las 6:00 a las 6:00 del día siguiente */
-const TURNO_HORA=6;
-function inicioTurno(atras){const d=new Date();if(d.getHours()<TURNO_HORA)d.setDate(d.getDate()-1);d.setHours(TURNO_HORA,0,0,0);d.setDate(d.getDate()-(atras||0));return d;}
+/* Turno: cada local lo arranca a su hora de apertura y dura hasta la apertura del día siguiente.
+   Para cambiar un horario, tocá solo esta lista (hora de 0 a 23). */
+const TURNO_APERTURA={'bonpland':11,'humberto-primo':18};
+const TURNO_HORA_DEF=6;
+function turnoHora(){return (typeof suc!=='undefined'&&TURNO_APERTURA[suc]!=null)?TURNO_APERTURA[suc]:TURNO_HORA_DEF;}
+function inicioTurno(atras){const H=turnoHora(),d=new Date();if(d.getHours()<H)d.setDate(d.getDate()-1);d.setHours(H,0,0,0);d.setDate(d.getDate()-(atras||0));return d;}
 function finTurno(atras){const d=inicioTurno(atras);d.setDate(d.getDate()+1);return d;}
 function turnoTxt(atras){const a=inicioTurno(atras),b=finTurno(atras),ahora=new Date(),f=x=>x.toLocaleDateString('es-AR',{weekday:'long'})+' '+String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0'),h=x=>x.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false});
   return 'Turno del '+f(a)+', desde las '+h(a)+(atras?' hasta las '+h(b)+' del '+f(b):' hasta ahora ('+f(ahora)+' '+h(ahora)+')');}
