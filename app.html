@@ -659,6 +659,7 @@ body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;m
       <button class="mode-btn mode-off" id="mRet" onclick="setMode('r')">🏪 Retiro</button>
     </div>
         <div class="content">
+      <div id="toSucBar"></div>
       <div class="sec-header">
         <div class="sec-title" id="sectionTitle">Principales</div>
         <div class="sec-count" id="secCount"></div>
@@ -3240,14 +3241,15 @@ function armarMenu(){
   CATS = ['fav'];
   TO.cats.forEach(function(c){
     var k = CATMAP[c.id]; if(!k) return;
-    var items = TO.prods.filter(function(p){ return p.categoria_id===c.id && !ago[p.id]; }).map(function(p){
+    var items = TO.prods.filter(function(p){ return p.categoria_id===c.id; }).map(function(p){
       var m = (p.opciones&&p.opciones.modal)||'simple';
       var esp = /precio especial/i.test(p.descripcion||'');
-      var it = {id:p.id, n:p.nombre, d:p.descripcion||'', p:Number(p.precio), m:m, esp:esp, foto:p.foto_url||null, od:(p.orden_destacado==null?100:p.orden_destacado), t:SIN_ESPERA[k]?'Sin espera':'15-25 min',
+      var it = {id:p.id, ago:!!ago[p.id], n:p.nombre, d:p.descripcion||'', p:Number(p.precio), m:m, esp:esp, foto:p.foto_url||null, od:(p.orden_destacado==null?100:p.orden_destacado), t:SIN_ESPERA[k]?'Sin espera':'15-25 min',
         b: p.solo_conductores||p.id==='MIXPLP' ? '<span class="to-cond">🚗 '+(TO.cliente&&TO.cliente.es_conductor?'Suma sello':'Conductores')+'</span>' : (esp ? '<span class="to-esp">🔥 Precio especial</span>' : (p.destacado?'Popular':null))};
-      if(p.destacado) MENU.fav.items.push(Object.assign({},it,{_cat:k}));
+      if(p.destacado && !ago[p.id]) MENU.fav.items.push(Object.assign({},it,{_cat:k}));
       return it;
     });
+    items.sort(function(a,b){ return (a.ago?1:0)-(b.ago?1:0); });
     if(items.length){ MENU[k]={label:c.nombre,subs:[],items:items}; CATS.push(k); }
   });
   // Destacados: en el orden elegido en el panel (el 1º va en la portada)
@@ -4462,6 +4464,38 @@ goTo = function(s){
 // Al volver a la app, actualizar estado
 document.addEventListener('visibilitychange',function(){ if(!document.hidden && TO.sucs.length){ buscarPedidoActivo(); refrescarCliente(); celebrarPendiente(); } });
 
+/* Agotados al día: se vuelven a leer al entrar al carrito, cada minuto y antes de confirmar */
+TO.agotKey = function(o){ return Object.keys(o||{}).sort().map(function(s){ return s+':'+Object.keys(o[s]).sort().join(','); }).join('|'); };
+TO.refrescarAgotados = async function(){
+  try{
+    var r = await sb.from('stock_sucursal').select('producto_id,sucursal_id,agotado').eq('agotado',true);
+    if(r.error || !r.data) return [];
+    var nuevo = {}; r.data.forEach(function(a){ (nuevo[a.sucursal_id]=nuevo[a.sucursal_id]||{})[a.producto_id]=1; });
+    var cambio = TO.agotKey(nuevo) !== TO.agotKey(TO.agotados);
+    TO.agotados = nuevo; TO.agotT = Date.now();
+    var ago = nuevo[TO.suc]||{}, pid = function(c){ return c.id || TO.byName[c.n]; }, fuera = cart.filter(function(c){ return ago[pid(c)]; });
+    if(fuera.length){
+      cart = cart.filter(function(c){ return !ago[pid(c)]; }); updateBadge();
+      var suc = (TO.sucs||[]).filter(function(s){ return s.id===TO.suc; })[0];
+      var noms = fuera.map(function(c){ return c.n; }).filter(function(n,i,a){ return a.indexOf(n)===i; });
+      showToast((noms.length===1 ? noms[0]+' se agotó' : noms.join(', ')+' se agotaron')+' en '+(suc?suc.nombre:'el local')+'. Lo saqué del carrito.', 0);
+    }
+    if(cambio) armarMenu();
+    if((cambio || fuera.length) && G('s-carrito').classList.contains('active')) renderCart();
+    return fuera;
+  }catch(e){ return []; }
+};
+setInterval(function(){ if(!document.hidden && TO.sucs.length) TO.refrescarAgotados(); }, 60000);
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && TO.sucs.length && Date.now()-(TO.agotT||0)>20000) TO.refrescarAgotados(); });
+var _confAgot = TO.confirmar;
+TO.confirmar = async function(){
+  var fuera = await TO.refrescarAgotados();
+  if(fuera && fuera.length){ return; }
+  return _confAgot.apply(this, arguments);
+};
+var _elegirAgot = TO.elegirSuc;
+TO.elegirSuc = function(id){ _elegirAgot(id); try{ TO.pintarSucBar(); }catch(e){} };
+
 boot();
 })();
 </script>
@@ -4585,6 +4619,52 @@ boot();
   }catch(e){}
   var _ub=updateBadge;
   updateBadge=function(){ var r=_ub.apply(this,arguments); try{ localStorage.setItem(KEY, JSON.stringify({t:Date.now(), items:cart})); }catch(e){} return r; };
+})();
+</script>
+<script>
+/* Agotados en gris y "Retirás en" arriba del menú */
+(function(){
+  var st=document.createElement('style');
+  st.textContent='.pcard.agot{opacity:.45;filter:grayscale(1)}.pcard.agot .pcard-add-btn,.pcard.agot .heart-btn{display:none}'+
+   '.agot-tag{display:inline-block;background:#fdeaea;color:#c62828;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:800;margin-top:4px}'+
+   '#toSucBar .tsb{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff6d6;border:1.5px solid #F7B500;border-radius:12px;padding:8px 12px;margin:4px 0 12px;font-size:13px;color:#111}'+
+   '#toSucBar .tsb b{font-weight:800}#toSucBar .tsb button{background:#F7B500;border:none;border-radius:14px;padding:5px 12px;font-weight:800;font-size:12px;color:#111;cursor:pointer}'+
+   '#toSucBar .tsb .ab{color:#00a82d;font-weight:700}#toSucBar .tsb .ce{color:#c62828;font-weight:700}'+
+   '#toSucPick{position:fixed;inset:0;background:#0008;z-index:9999;display:flex;align-items:flex-end;justify-content:center}'+
+   '#toSucPick .bx{background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:480px}#toSucPick h3{margin:0 0 10px;font-size:16px;color:#111}'+
+   '#toSucPick .op{display:block;width:100%;text-align:left;background:#f6f5f0;border:2px solid transparent;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px;color:#111;cursor:pointer}'+
+   '#toSucPick .op.on{border-color:#F7B500;background:#fff6d6}#toSucPick .op small{display:block;color:#777;font-size:12px}#toSucPick .x{width:100%;background:none;border:none;color:#777;padding:8px;font-size:13px}';
+  document.head.appendChild(st);
+  function sucNom(){ var s=(TO.sucs||[]).filter(function(x){return x.id===TO.suc;})[0]; return s?s.nombre:''; }
+  TO.pintarSucBar = function(){
+    var b=document.getElementById('toSucBar'); if(!b) return;
+    var s=(TO.sucs||[]).filter(function(x){return x.id===TO.suc;})[0]; if(!s){ b.innerHTML=''; return; }
+    var ab=TO.abiertas&&TO.abiertas[s.id];
+    b.innerHTML='<div class="tsb"><span>📍 Retirás en <b>'+escH(s.nombre)+'</b> · <span class="'+(ab?'ab':'ce')+'">'+(ab?'abierto':(s.pausada?'pausado':'cerrado'))+'</span></span>'+((TO.sucs||[]).length>1?'<button onclick="TO.abrirSucPick()">Cambiar</button>':'')+'</div>';
+  };
+  TO.abrirSucPick = function(){
+    var o=document.createElement('div'); o.id='toSucPick';
+    o.innerHTML='<div class="bx"><h3>¿Dónde retirás?</h3>'+(TO.sucs||[]).map(function(s){ var ab=TO.abiertas&&TO.abiertas[s.id];
+      return '<button class="op'+(s.id===TO.suc?' on':'')+'" data-s="'+escH(s.id)+'"><b>'+escH(s.nombre)+'</b><small>'+escH(s.direccion||'')+' · '+(ab?'abierto':(s.pausada?'pausado':'cerrado'))+'</small></button>'; }).join('')+
+      '<button class="x">Cerrar</button></div>';
+    o.onclick=function(e){ var t=e.target.closest('[data-s]'); if(t){ TO.elegirSuc(t.getAttribute('data-s')); } if(t||e.target===o||e.target.classList.contains('x')) o.remove(); };
+    document.body.appendChild(o);
+  };
+  var _rp=renderProds;
+  renderProds=function(){
+    _rp.apply(this,arguments);
+    var items=searchResults!==null?searchResults:getItems(), nom=sucNom();
+    document.querySelectorAll('#prodList .pcard').forEach(function(card,i){
+      var it=items[i]; if(!it||!it.ago) return;
+      card.classList.add('agot');
+      var nm=card.querySelector('.pcard-name'); if(nm && !card.querySelector('.agot-tag')) nm.insertAdjacentHTML('afterend','<div class="agot-tag">Agotado'+(nom?' en '+escH(nom):'')+'</div>');
+    });
+    try{ TO.pintarSucBar(); }catch(e){}
+  };
+  var _oi=openItem;
+  openItem=function(p){ if(p&&p.ago){ var n=sucNom(); showToast(p.n+' está agotado'+(n?' en '+n:'')+'. Podés elegir otro local arriba del menú.',0); return; } return _oi.apply(this,arguments); };
+  var _gt=goTo;
+  goTo=function(s){ var r=_gt.apply(this,arguments); if(s==='carrito'&&TO.refrescarAgotados&&TO.sucs&&TO.sucs.length) TO.refrescarAgotados(); return r; };
 })();
 </script>
 </body>

@@ -517,9 +517,19 @@ $('#telOk').onclick=()=>{
 $('#tel4').addEventListener('keydown',e=>{if(e.key==='Enter')$('#telOk').click()});
 $('#retOk').onclick=async()=>{show('#ovRet',false);await estado(retId,'retirado')};
 
+/* Turno: cada local lo arranca a su hora de apertura y dura hasta la apertura del día siguiente.
+   Para cambiar un horario, tocá solo esta lista (hora de 0 a 23). */
+const TURNO_APERTURA={'bonpland':11,'humberto-primo':18};
+const TURNO_HORA_DEF=6;
+function turnoHora(){return (typeof suc!=='undefined'&&TURNO_APERTURA[suc]!=null)?TURNO_APERTURA[suc]:TURNO_HORA_DEF;}
+function inicioTurno(atras){const H=turnoHora(),d=new Date();if(d.getHours()<H)d.setDate(d.getDate()-1);d.setHours(H,0,0,0);d.setDate(d.getDate()-(atras||0));return d;}
+function finTurno(atras){const d=inicioTurno(atras);d.setDate(d.getDate()+1);return d;}
+function turnoTxt(atras){const a=inicioTurno(atras),b=finTurno(atras),ahora=new Date(),f=x=>x.toLocaleDateString('es-AR',{weekday:'long'})+' '+String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0'),h=x=>x.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false});
+  return 'Turno del '+f(a)+', desde las '+h(a)+(atras?' hasta las '+h(b)+' del '+f(b):' hasta ahora ('+f(ahora)+' '+h(ahora)+')');}
+let turnoAtras=0;
 /* ---------- HISTORIAL ---------- */
 $('#bHist').onclick=async()=>{
-  const h=new Date();h.setHours(0,0,0,0);
+  const h=inicioTurno(0);
   const {data}=await sb.from('pedidos').select('codigo,estado,total,creado,motivo_rechazo,clientes(nombre)').eq('sucursal_id',suc).in('estado',['retirado','rechazado']).gte('creado',h.toISOString()).order('creado',{ascending:false});
   const tot=(data||[]).filter(p=>p.estado==='retirado').reduce((a,p)=>a+Number(p.total),0);
   $('#histList').innerHTML=`<p><b>${(data||[]).filter(p=>p.estado==='retirado').length} entregados · ${money(tot)}</b></p>`+((data||[]).map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>#${esc(p.codigo)}</b> ${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})} · ${esc(p.clientes?p.clientes.nombre:'')} · ${money(p.total)} · ${p.estado==='rechazado'?'<span style="color:var(--red)">rechazado: '+esc(p.motivo_rechazo||'')+'</span>':'entregado'}</div>`).join('')||'<p>Nada todavía.</p>');
@@ -528,7 +538,7 @@ $('#bHist').onclick=async()=>{
 $('#hNo').onclick=()=>show('#ovHist',false);
 
 /* ---------- PANEL UNIFICADO: pestañas Pedidos · Menú · Local · Hoy ---------- */
-let tabAct='ped', menuData=null, menuFiltro={q:'',solo:''};
+let tabAct='ped', menuData=null, menuFiltro={q:'',solo:'',cat:''};
 const DIAS_N={lun:'Lunes',mar:'Martes',mie:'Miércoles',jue:'Jueves',vie:'Viernes',sab:'Sábado',dom:'Domingo'};
 function telWa(t){
   let d=String(t||'').replace(/\D/g,'');
@@ -601,17 +611,20 @@ function pintarMenu(){
   const q=menuFiltro.q.toLowerCase(), A=menuData.ago;
   const nAgo=menuData.prods.filter(p=>A[p.id]).length;
   const lista=menuData.cats.map(c=>{
+    if(menuFiltro.cat&&menuFiltro.cat!==c.id)return'';
     const ps=menuData.prods.filter(p=>p.categoria_id===c.id&&(!q||p.nombre.toLowerCase().includes(q)||p.id.toLowerCase().includes(q))&&(menuFiltro.solo!=='ago'||A[p.id]));
     if(!ps.length)return'';
     return `<div class="card2"><h2>${esc(c.nombre)}</h2>${ps.map(p=>`<div class="mrow"><span class="cd">${esc(p.id)}</span><span class="nm">${esc(p.nombre)}</span><button class="tg ${A[p.id]?'no':'si'}" data-ag="${esc(p.id)}">${A[p.id]?'Agotado':'Disponible'}</button></div>`).join('')}</div>`;
   }).join('')||'<p class="vacio">Sin resultados.</p>';
   $('#vMenu').innerHTML=`<div class="card2" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <input id="mq" placeholder="Buscar producto o código" value="${esc(menuFiltro.q)}" style="flex:1 1 220px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;width:100%"><button class="chipf ${menuFiltro.cat?'':'on'}" data-cat="">Todas</button>${menuData.cats.filter(c=>menuData.prods.some(p=>p.categoria_id===c.id)).map(c=>`<button class="chipf ${menuFiltro.cat===c.id?'on':''}" data-cat="${esc(c.id)}">${esc(c.nombre)}</button>`).join('')}</div>
     <button class="chipf ${menuFiltro.solo?'':'on'}" data-solo="">Todos</button>
     <button class="chipf ${menuFiltro.solo==='ago'?'on':''}" data-solo="ago">Agotados (${nAgo})</button>
     <span style="font-size:13px;color:var(--muted);width:100%">Lo que marques acá vale solo para ${esc(sucData?sucData.nombre:suc)}. Se ven los productos visibles en la app.</span></div>${lista}`;
   const mq=$('#mq'); mq.oninput=e=>{menuFiltro.q=e.target.value;const pos=e.target.selectionStart;pintarMenu();const n=$('#mq');n.focus();n.setSelectionRange(pos,pos)};
   document.querySelectorAll('[data-solo]').forEach(b=>b.onclick=()=>{menuFiltro.solo=b.dataset.solo;pintarMenu()});
+  document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{menuFiltro.cat=b.dataset.cat;pintarMenu()});
   document.querySelectorAll('[data-ag]').forEach(b=>b.onclick=async()=>{
     const id=b.dataset.ag, val=!menuData.ago[id]; b.disabled=true;
     const r=await sb.from('stock_sucursal').upsert({producto_id:id,sucursal_id:suc,agotado:val},{onConflict:'producto_id,sucursal_id'});
@@ -633,19 +646,20 @@ function pintarLocal(){
 /* Hoy: resumen del día */
 async function pintarHoy(){
   $('#vHoy').innerHTML='<p>Cargando…</p>';
-  const d=new Date();d.setHours(0,0,0,0);
-  const {data,error}=await sb.from('pedidos').select('codigo,estado,total,creado,metodo_pago,motivo_rechazo,clientes(nombre)').eq('sucursal_id',suc).gte('creado',d.toISOString()).order('creado',{ascending:false});
+  const d=inicioTurno(turnoAtras),d2=finTurno(turnoAtras);
+  const {data,error}=await sb.from('pedidos').select('codigo,estado,total,creado,metodo_pago,motivo_rechazo,clientes(nombre)').eq('sucursal_id',suc).gte('creado',d.toISOString()).lt('creado',d2.toISOString()).order('creado',{ascending:false});
   if(error){toast(error.message,true);return}
   const L=data||[], ent=L.filter(p=>p.estado==='retirado'), curso=L.filter(p=>['pagado','aceptado','listo'].includes(p.estado)), rech=L.filter(p=>p.estado==='rechazado');
   const sum=a=>a.reduce((x,p)=>x+Number(p.total),0);
   const mp=ent.filter(p=>p.metodo_pago!=='en_local'), loc=ent.filter(p=>p.metodo_pago==='en_local');
   const est={pagado:'Nuevo',aceptado:'En preparación',listo:'Listo',retirado:'Entregado',rechazado:'Rechazado',pendiente_pago:'Esperando pago',cancelado:'Cancelado'};
-  $('#vHoy').innerHTML=`<div class="kpis">
+  $('#vHoy').innerHTML=`<div class="card2" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="chipf ${turnoAtras?'':'on'}" data-turno="0">Turno de hoy</button><button class="chipf ${turnoAtras?'on':''}" data-turno="1">Turno anterior</button><span style="font-size:13px;color:var(--muted);width:100%">${esc(turnoTxt(turnoAtras))}</span></div><div class="kpis">
     <div class="kpi"><span>Entregados</span><b>${ent.length}</b><span>${money(sum(ent))}</span></div>
     <div class="kpi"><span>Pagados por Mercado Pago</span><b>${mp.length}</b><span>${money(sum(mp))}</span></div>
     <div class="kpi"><span>Cobrados en el local</span><b>${loc.length}</b><span>${money(sum(loc))}</span></div>
-    <div class="kpi"><span>En curso / rechazados</span><b>${curso.length} / ${rech.length}</b><span>hoy</span></div></div>
-    <div class="card2"><h2>Pedidos de hoy</h2>${L.map(p=>`<div class="mrow"><span class="cd">#${esc(p.codigo||'')}</span><span class="nm">${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})} · ${esc(p.clientes?p.clientes.nombre:'')}</span><span>${est[p.estado]||esc(p.estado)}${p.estado==='rechazado'&&p.motivo_rechazo?': '+esc(p.motivo_rechazo):''}</span><b>${money(p.total)}</b></div>`).join('')||'<p class="vacio">Todavía no hay pedidos hoy.</p>'}</div>`;
+    <div class="kpi"><span>En curso / rechazados</span><b>${curso.length} / ${rech.length}</b><span>${turnoAtras?'turno':'hoy'}</span></div></div>
+    <div class="card2"><h2>${turnoAtras?'Pedidos del turno anterior':'Pedidos del turno'}</h2>${L.map(p=>`<div class="mrow"><span class="cd">#${esc(p.codigo||'')}</span><span class="nm">${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})} · ${esc(p.clientes?p.clientes.nombre:'')}</span><span>${est[p.estado]||esc(p.estado)}${p.estado==='rechazado'&&p.motivo_rechazo?': '+esc(p.motivo_rechazo):''}</span><b>${money(p.total)}</b></div>`).join('')||'<p class="vacio">'+(turnoAtras?'No hubo pedidos en ese turno.':'Todavía no hay pedidos en este turno.')+'</p>'}</div>`;
+  document.querySelectorAll('[data-turno]').forEach(b=>b.onclick=()=>{turnoAtras=Number(b.dataset.turno);pintarHoy()});
 }
 
 /* ---------- PEDIDOS PROGRAMADOS ---------- */
