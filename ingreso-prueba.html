@@ -1305,6 +1305,7 @@ function irFila(p){
     f.txtQueda=it.texto?String(it.texto)+(k.unidad==='bolsa'&&!/b/i.test(it.texto)?' B':'')+(k.unidad==='taza'&&!/taza/i.test(it.texto)?' taza':''):(f.queda!==null?irQ(f.queda,upp):String(irN(it.cantidad)).replace('.',',')+({bolsa:' B',taza:' taza',litro:' L'}[k.unidad]||''));
   }
   var cons=vivo&&vivo.consumo?irN(vivo.consumo[suc]):0;
+  f.cons=cons;f.dias=(cons>0&&f.queda!==null)?Math.floor(f.queda/cons):null;
   if(cons>0&&f.queda!==null){var falta=cons*IR_DIAS-f.queda;f.sug=falta>0?Math.ceil(falta/upp):0;}
   else if(f.nivel==='critico'&&f.queda===null)f.sug=null;
   return f;
@@ -1335,7 +1336,7 @@ function irPintar(){
     var partes=[];
     if(f.nivel)partes.push('<span class="ir-n '+f.nivel+'">'+ic[f.nivel]+' '+nv[f.nivel]+'</span>');
     if(f.it)partes.push('quedan '+sbEsc(f.txtQueda));
-    if(f.sug!==null)partes.push(f.sug>0?'sugerido <b>'+f.sug+(f.upp>1?' pk':' u')+'</b>'+(qtys[f.p.id]!==f.sug?' <button class="ir-usar" onclick="irUsar(\''+f.p.id+'\')">Usar</button>':''):'no hace falta');
+    if(f.sug!==null)partes.push(f.sug>0?'sugerido <b>'+f.sug+(f.upp>1?' pk':' u')+'</b>'+(qtys[f.p.id]!==f.sug?' <button class="ir-usar" onclick="irUsar(\''+f.p.id+'\')">Usar</button>':''):(f.dias!==null?'alcanza para '+(f.dias>=30?'más de 30':f.dias)+(f.dias===1?' día':' días'):'no hace falta'));
     if(f.fab!==null)partes.push('fábrica '+irQ(f.fab,f.upp));
     if(!partes.length)return;
     var warn=f.nivel==='ok'&&qtys[f.p.id]>0;
