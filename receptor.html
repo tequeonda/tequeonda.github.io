@@ -90,6 +90,30 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
 .kpi b{display:block;font-family:'Bebas Neue';font-size:34px;line-height:1.1}
 .kpi span{font-size:13px;color:var(--muted)}
 @media(min-width:901px){.cols{grid-template-columns:repeat(4,1fr)}}
+/* Lista: un pedido por línea */
+.fila{background:#fff;border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;margin-bottom:6px;overflow:hidden}
+.fila.warn{border-left-color:#e39b00}.fila.late{border-left-color:var(--red)}.fila.lst{border-left-color:var(--green)}.fila.prog{border-left-color:#1d4ed8}
+.fila.lst.late{border-left-color:var(--red)}
+.lin{display:grid;grid-template-columns:auto 1fr auto;gap:3px 10px;align-items:center;padding:8px 10px;cursor:pointer;min-height:56px;-webkit-tap-highlight-color:transparent}
+.c2{font-family:'Oswald';font-size:19px;line-height:1}
+.nm2{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl{text-align:right;white-space:nowrap}
+.t2{font-family:'Oswald';font-size:17px}.t2.prog{color:#1d4ed8}
+.fl{display:inline-block;transition:transform .15s;color:var(--muted);margin-left:5px}
+.res2{grid-column:1/3;font-size:14px;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res2 b{font-family:'Oswald';font-weight:500}
+.pg2{font-size:12px;font-weight:700;border-radius:6px;padding:3px 7px;text-align:center;white-space:nowrap;color:#fff}
+.pg2.cob{background:var(--red)}.pg2.pag{background:#0b7a2a}
+.tags2{grid-column:1/4;display:flex;gap:6px;flex-wrap:wrap}
+.tg2{font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px}
+.tg2.ret{background:#1d4ed8;color:#fff}.tg2.ret.ya{background:var(--red)}.tg2.prg{background:#e8eefc;color:#1d4ed8}
+.tg2.env{background:#111;color:#FFC72C}.tg2.nt{background:#fff3cd;color:#5a3a00}.tg2.dv{background:#f1e8ff;color:#4c1d95}
+.fila .mas{display:none;border-top:1px dashed var(--line);padding:8px 10px 10px}
+.fila.abierta{border-color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.fila.abierta .mas{display:block}.fila.abierta .fl{transform:rotate(90deg)}
+.fila .mas .ped{border:0;box-shadow:none;animation:none;padding:0;margin:0;background:transparent}
+.fila .mas .ped>.top{display:none}
+
 </style>
 </head>
 <body>
@@ -446,25 +470,23 @@ const bloques=(p.pedido_items||[]).map(i=>{
 const L=tkLineas(i);
 L.forEach(x=>{if(x.k)tot[x.k]=(tot[x.k]||0)+x.n});
 const nom=esc(String(prods[i.producto_id]||i.producto_id).toUpperCase());
-return `<div style="margin-top:8px"><div style="${neg}padding:3px 6px;font-size:18px;font-weight:900;line-height:1.2">${i.cantidad} x ${nom}${Number(i.precio_unit)===0?' (GRATIS)':''}</div>`+
-`<div style="font-size:17px;line-height:1.45;padding:2px 0 0 2px">${L.map(x=>x.nota?`<div style="${x.fuerte?'font-size:18px;font-weight:900;border:2px solid #000;display:inline-block;padding:0 6px;margin:3px 0':'font-size:14px;font-style:italic;padding-left:4px'}">${esc(x.t)}</div>`:`<div>[&nbsp;&nbsp;] <b>${x.n}</b> ${esc(x.t)}</div>`).join('')}</div></div>`;
+return `<div style="margin-top:5px"><div style="${neg}padding:2px 5px;font-size:17px;font-weight:900;line-height:1.15">${i.cantidad} x ${nom}${Number(i.precio_unit)===0?' (GRATIS)':''}</div>`+
+`<div style="font-size:16px;line-height:1.25;padding:2px 0 0 2px">${L.map(x=>x.nota?`<div style="${x.fuerte?'font-size:17px;font-weight:900;border:2px solid #000;display:inline-block;padding:0 6px;margin:2px 0':'font-size:14px;font-style:italic;padding-left:4px'}">${esc(x.t)}</div>`:`<div>[&nbsp;&nbsp;] <b>${x.n}</b> ${esc(x.t)}</div>`).join('')}</div></div>`;
 }).join('');
 const resumen=TK_TIPOS.filter(([k])=>tot[k]).map(([k,n])=>`<span>${n}: <b>${tot[k]}</b></span>`).join('');
-$('#ticket').innerHTML=`<div style="text-align:center;border-bottom:2px dashed #000;padding-bottom:6px"><div style="font-size:30px;font-weight:900;letter-spacing:2px">TEQUE ONDA</div><div style="font-size:17px;font-weight:700">${esc((sucData?sucData.nombre:'').toUpperCase())} · APP</div></div>
-<div style="${neg}text-align:center;font-size:46px;font-weight:900;margin-top:8px;padding:4px 0;line-height:1.1">#${esc(p.codigo||p.id)}</div>
-<div style="display:flex;justify-content:space-between;font-size:16px;font-weight:700;margin-top:6px"><span>Entró ${hr(p.creado)}</span><span>${new Date(p.creado).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})}</span></div>
-${p.tipo_entrega==='envio'?`<div style="${neg}padding:6px;margin-top:6px"><div style="font-size:22px;font-weight:900">ENVÍO · ${esc(p.zona||'')}</div><div style="font-size:16px;font-weight:700">${esc(p.direccion||'')}</div></div>`:''}
-${p.retira_hora?`<div style="border:3px solid #000;text-align:center;font-size:24px;font-weight:900;padding:4px;margin-top:6px">RETIRA ${esc(String(p.retira_hora).slice(0,5))}</div>`:''}
-<div style="font-size:20px;font-weight:700;margin-top:8px">${esc(p.clientes?p.clientes.nombre:'Cliente')}${p.clientes&&p.clientes.es_conductor?' (conductor)':''}</div>
-${tel.length>=4?`<div style="font-size:15px">Tel. termina en ${tel.slice(-4)}</div>`:''}
-<div style="border-top:2px solid #000;margin-top:8px;padding-top:6px;font-size:15px;font-weight:900;letter-spacing:1px">ARMAR EL PEDIDO${(p.pedido_items||[]).some(i=>i.detalle&&i.detalle.verificado)?' · ✔ VERIFICADO':''}</div>
+$('#ticket').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px dashed #000;padding-bottom:3px"><span style="font-size:22px;font-weight:900;letter-spacing:1px">TEQUE ONDA</span><span style="font-size:14px;font-weight:700">${esc((sucData?sucData.nombre:'').toUpperCase())} · APP</span></div>
+<div style="${neg}display:flex;justify-content:space-between;align-items:center;margin-top:5px;padding:2px 6px"><span style="font-size:38px;font-weight:900;line-height:1.05">#${esc(p.codigo||p.id)}</span><span style="font-size:15px;font-weight:700;text-align:right;line-height:1.2">${hr(p.creado)}<br>${new Date(p.creado).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})}</span></div>
+${p.tipo_entrega==='envio'?`<div style="${neg}padding:3px 6px;margin-top:4px"><div style="font-size:20px;font-weight:900">ENVÍO · ${esc(p.zona||'')}</div><div style="font-size:15px;font-weight:700">${esc(p.direccion||'')}</div></div>`:''}
+${p.retira_hora?`<div style="border:3px solid #000;text-align:center;font-size:22px;font-weight:900;padding:1px;margin-top:4px">RETIRA ${esc(String(p.retira_hora).slice(0,5))}</div>`:''}
+<div style="font-size:18px;font-weight:700;margin-top:5px;line-height:1.2">${esc(p.clientes?p.clientes.nombre:'Cliente')}${p.clientes&&p.clientes.es_conductor?' (conductor)':''}${tel.length>=4?`<span style="font-size:14px;font-weight:400"> · tel. …${tel.slice(-4)}</span>`:''}</div>
+<div style="border-top:2px solid #000;margin-top:5px;padding-top:3px;font-size:13px;font-weight:900;letter-spacing:1px">ARMAR EL PEDIDO${(p.pedido_items||[]).some(i=>i.detalle&&i.detalle.verificado)?' · ✔ VERIFICADO':''}</div>
 ${bloques}
-${p.nota?`<div style="border:2px dashed #000;padding:6px;font-size:17px;margin-top:8px"><b>NOTA DEL CLIENTE:</b><br>${esc(p.nota)}</div>`:''}
-${resumen?`<div style="border:2px solid #000;padding:6px 8px;margin-top:10px"><div style="font-size:15px;font-weight:900;letter-spacing:1px">TOTAL PARA EMBOLSAR</div><div style="font-size:16px;line-height:1.4;display:grid;grid-template-columns:1fr 1fr;column-gap:6px">${resumen}</div></div>`:''}
-<div style="display:flex;justify-content:space-between;font-size:26px;font-weight:900;margin-top:8px"><span>TOTAL</span><span>${money(p.total)}</span></div>
-<div style="${neg}text-align:center;padding:8px 2px;margin-top:6px"><div style="font-size:21px;font-weight:900">${pag?'PAGADO · NO COBRAR':'COBRAR AL RETIRAR'}</div><div style="font-size:14px;font-weight:700">${pag?'Mercado Pago'+(op?' · Op. '+esc(op):''):'No está pago · efectivo o tarjeta'}</div></div>
-<div style="border-top:2px dashed #000;margin-top:10px;padding-top:6px;font-size:16px;line-height:1.7">[&nbsp;&nbsp;] Pedido completo y cerrado<br>[&nbsp;&nbsp;] Cargado en Fudo / Ganapan<br>Armó: ____________________</div>
-<div style="height:12mm"></div>`;
+${p.nota?`<div style="border:2px dashed #000;padding:4px 6px;font-size:16px;line-height:1.25;margin-top:6px"><b>NOTA DEL CLIENTE:</b> ${esc(p.nota)}</div>`:''}
+${resumen?`<div style="border:2px solid #000;padding:3px 6px;margin-top:6px"><div style="font-size:13px;font-weight:900;letter-spacing:1px">TOTAL PARA EMBOLSAR</div><div style="font-size:15px;line-height:1.25;display:grid;grid-template-columns:1fr 1fr;column-gap:6px">${resumen}</div></div>`:''}
+<div style="display:flex;justify-content:space-between;font-size:22px;font-weight:900;margin-top:5px;line-height:1.15"><span>TOTAL</span><span>${money(p.total)}</span></div>
+<div style="${neg}text-align:center;padding:3px 2px;margin-top:3px"><div style="font-size:19px;font-weight:900;line-height:1.15">${pag?'PAGADO · NO COBRAR':'COBRAR AL RETIRAR'}</div><div style="font-size:13px;font-weight:700">${pag?'Mercado Pago'+(op?' · Op. '+esc(op):''):'No está pago · efectivo o tarjeta'}</div></div>
+<div style="border-top:2px dashed #000;margin-top:6px;padding-top:3px;font-size:14px;line-height:1.4">[&nbsp;&nbsp;] Completo &nbsp;&nbsp;[&nbsp;&nbsp;] En Fudo/Ganapan<br>Armó: ____________________</div>
+<div style="height:8mm"></div>`;
 setTimeout(()=>window.print(),50);
 }
 
@@ -758,6 +780,61 @@ pintar=function(){
     if(error){toast(error.message,true);b.disabled=false;return}
     peds.delete(p.id); pintar(); toast('Pedido cancelado: no retiró');
   });
+};
+
+/* ---------- LISTA: un pedido por línea (Nuevos quedan grandes) ---------- */
+let filaAbierta=null;
+const TK_CORTO={teque:['teq','teq'],yoyo:['yoyo','yoyos'],emp:['emp','emp'],past:['past','past'],salsa:['salsa','salsas'],beb:['bebida','bebidas']};
+function resumenPed(p){
+  const tot={};
+  (p.pedido_items||[]).forEach(i=>{try{tkLineas(i).forEach(x=>{if(x.k)tot[x.k]=(tot[x.k]||0)+x.n})}catch(e){}});
+  const r=TK_TIPOS.filter(([k])=>tot[k]).map(([k])=>`<b>${tot[k]}</b> ${TK_CORTO[k][tot[k]===1?0:1]}`);
+  if(r.length)return r.join(' · ');
+  const n=(p.pedido_items||[]).reduce((a,i)=>a+(Number(i.cantidad)||1),0);
+  return `<b>${n}</b> producto${n===1?'':'s'}`;
+}
+function faltaTxt(m){return m<=0?'ya es la hora':'en '+(m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min')}
+function horaMenos(h,min){const [a,b]=String(h).split(':').map(Number);const t=new Date();t.setHours(a,b-min,0,0);return t.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})}
+const _cardFull=card;
+card=function(p){
+  const full=_cardFull(p);
+  if(p.estado==='pagado'&&!esFuturo(p))return full; // Nuevos: tarjeta grande
+  const fut=esFuturo(p), est=p.estado;
+  const base=est==='pagado'?(p.pagado_en||p.creado):est==='aceptado'?p.aceptado_en:p.listo_en;
+  const loc=p.metodo_pago==='en_local';
+  const cli=esc(p.clientes&&p.clientes.nombre||'Cliente')+(p.clientes&&p.clientes.es_conductor?' 🚗':'');
+  const tags=[];
+  if(p.retira_hora&&!fut){const m=minHasta(p.retira_hora);tags.push(`<span class="tg2 ret${m!==null&&m<=5?' ya':''}">⏰ RETIRA ${esc(String(p.retira_hora).slice(0,5))}${m!==null?' · '+faltaTxt(m):''}</span>`)}
+  if(fut){const m=minHasta(p.retira_hora);tags.push(`<span class="tg2 prg">pasa a Nuevos a las ${horaMenos(p.retira_hora,PROG_AVISO_MIN)} · faltan ${faltaTxt(m).replace(/^en /,'')}</span>`)}
+  if(p.tipo_entrega==='envio')tags.push(`<span class="tg2 env">🛵 ENVÍO${p.zona?' · '+esc(p.zona):''}</span>`);
+  if(p.nota)tags.push('<span class="tg2 nt">📝 Nota</span>');
+  if(p.derivado_de)tags.push('<span class="tg2 dv">🔁 Derivado</span>');
+  const reloj=fut?`<span class="t2 prog">⏰ ${esc(String(p.retira_hora).slice(0,5))}</span>`:`<span class="timer t2" data-since="${base}" data-est="${est}">${fmt(base)}</span>`;
+  return `<div class="fila${fut?' prog':est==='listo'?' lst':''}${filaAbierta===p.id?' abierta':''}" data-fila="${p.id}">
+   <div class="lin" data-lin="${p.id}"><span class="c2">#${esc(p.codigo||p.id)}</span><span class="nm2">${cli}</span><span class="rl">${reloj}<span class="fl">▸</span></span>
+   <span class="res2">${resumenPed(p)}</span><span class="pg2 ${loc?'cob':'pag'}">${loc?'COBRAR '+money(p.total):'PAGADO'}</span>
+   ${tags.length?`<div class="tags2">${tags.join('')}</div>`:''}</div>
+   <div class="mas">${full}</div></div>`;
+};
+const _tickLista=tick;
+tick=function(){
+  _tickLista();
+  document.querySelectorAll('.fila').forEach(f=>{const t=f.querySelector('.lin .timer');if(!t)return;
+    f.classList.toggle('late',t.classList.contains('late'));f.classList.toggle('warn',!t.classList.contains('late')&&t.classList.contains('warn'))});
+};
+const _pintarLista=pintar;
+pintar=function(){
+  _pintarLista();
+  // En preparación: los que retiran en 10 min o menos van primero
+  const cP=$('#cP');
+  if(cP){const urg=[...cP.querySelectorAll(':scope > .fila')].filter(f=>{const p=peds.get(+f.dataset.fila);const m=p&&p.retira_hora?minHasta(p.retira_hora):null;return m!==null&&m<=10});
+    urg.reverse().forEach(f=>cP.prepend(f));}
+  document.querySelectorAll('[data-lin]').forEach(l=>l.onclick=()=>{
+    const id=+l.dataset.lin, f=l.parentElement, ab=f.classList.contains('abierta');
+    document.querySelectorAll('.fila.abierta').forEach(x=>x.classList.remove('abierta'));
+    filaAbierta=ab?null:id; if(!ab)f.classList.add('abierta');
+  });
+  tick();
 };
 
 sb.auth.getSession().then(({data})=>{if(data.session)init()});
