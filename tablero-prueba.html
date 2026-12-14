@@ -93,6 +93,13 @@ ol.pasos{margin:6px 0 8px 20px;font-size:.82rem;line-height:1.5}
 .rows div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #262626;padding:6px 0;font-size:.85rem}.rows span{color:#999}
 .dws{display:flex;gap:8px;align-items:flex-end;height:170px}.dw{flex:1;text-align:center}.db{height:120px;display:flex;align-items:flex-end}.db i{display:block;width:100%;background:var(--gold);border-radius:4px 4px 0 0}.dv{font-size:.68rem;color:#bbb}.dl{font-size:.75rem;color:#999;margin-top:4px}
 .form label{display:flex;flex-direction:column;gap:2px;font-size:.72rem}
+
+.rc{display:block;font-size:.62rem;color:#2fd15a;font-weight:600;white-space:nowrap}
+.tl .rc{display:inline;margin-left:4px}
+.pn.tr{border-color:#6b5512;margin-bottom:10px}
+.trit .trb{margin-left:auto;display:flex;gap:6px;flex:none}
+.trit .tre{margin-left:auto;font-size:.68rem;color:#aaa;white-space:nowrap;flex:none}
+.led.b{background:#4d8dff}
 </style></head><body>
 <div class="top"><div class="brand">TEQUE <i>ONDA</i><small>CENTRO DE CONTROL</small></div>
 <div class="health" id="health"></div>
@@ -167,6 +174,17 @@ function fabNivel(p){
   return{c:'g',t};
 }
 const locTxt=s=>s?(s.texto||nf(s.cantidad)+(num(s.sueltas)?'+'+nf(s.sueltas):'')):'—';
+/* lo que llegó a cada local después de su último cierre (ingresos de fábrica y transferencias) */
+function recMap(d){const m={};for(const x of (d.locvivo&&d.locvivo.filas)||[]){const r=num(x.recibido)+num(x.t_in),o=num(x.t_out);if(r||o)(m[x.suc]=m[x.suc]||{})[x.codigo]={r,o}}return m}
+function qPk(u,upk){u=Math.round(num(u));if(!upk||upk<=1)return nf(u)+' u';const pk=Math.floor(u/upk),r=u-pk*upk;return pk?pk+' pk'+(r?' + '+r:''):r+' u'}
+function recTxt(d,suc,cod,upk){const x=(recMap(d)[suc]||{})[cod];if(!x)return'';return(x.r?' +'+qPk(x.r,upk)+' recib.':'')+(x.o?' −'+qPk(x.o,upk)+' transf.':'')}
+/* transferencias entre locales */
+const TR_EST={pedida:'Para autorizar',autorizada:'Autorizada · en camino',recibida:'Recibida',rechazada:'Rechazada',cancelada:'Cancelada'};
+function trItems(t){return(t.items||[]).map(i=>i.codigo+' '+qPk(i.unidades,i.unidad==='pack'?num(i.upk):1)+(i.recibidas!=null&&num(i.recibidas)!==num(i.unidades)?' (llegaron '+qPk(i.recibidas,i.unidad==='pack'?num(i.upk):1)+')':'')).join(', ')}
+function trPanel(d,todas){
+  const L=(d.transf||[]).filter(t=>todas||t.estado==='pedida');if(!L.length)return todas?'<div class="pn"><h6>TRANSFERENCIAS ENTRE LOCALES</h6><div class="empty">Sin transferencias en los últimos 30 días. Se piden desde la app de ingreso.</div></div>':'';
+  return `<div class="pn tr"><h6>TRANSFERENCIAS ENTRE LOCALES <span>${L.filter(t=>t.estado==='pedida').length} para autorizar</span></h6>${L.map(t=>`<div class="it trit"><span class="led ${t.estado==='pedida'?'o':t.estado==='autorizada'?'b':t.estado==='recibida'?'g':'n'}"></span><div><b>${esc(t.numero)} · ${esc(SUC[t.origen]||t.origen)} → ${esc(SUC[t.destino]||t.destino)}</b><small>${esc(trItems(t))}</small>${t.nota?`<small>Motivo: ${esc(t.nota)}${t.pedido_por?' · pidió '+esc(t.pedido_por):''}</small>`:t.pedido_por?`<small>Pidió ${esc(t.pedido_por)} · ${esc(diaHora(t.pedido_en))}</small>`:''}${t.recibido_nota?`<small>Al recibir: ${esc(t.recibido_nota)}</small>`:''}</div>${t.estado==='pedida'?`<span class="trb"><button class="btn gold" data-trok="${t.id}">Autorizar</button><button class="btn" data-trno="${t.id}">Rechazar</button></span>`:`<span class="tre">${esc(TR_EST[t.estado]||t.estado)}</span>`}</div>`).join('')}<div class="muted" style="margin-top:6px">Al autorizar, el local que recibe la ve en su cierre. Cuando la confirma, se resta del local que manda y se suma al que recibe. La fábrica no cambia.</div></div>`;
+}
 const CAT_ORD=['TEQUEÑOS','PASTELITOS','EMPANADAS','CACHITOS','POSTRES','BEBIDAS','SALSAS','ACEITE','CAJAS'];
 
 /* ---------- el estado de cada parte ---------- */
@@ -254,6 +272,8 @@ function adsEstado(d){
 /* ---------- lo que hay que resolver ---------- */
 function pendientes(d){
   const L=[],loc=locales(d),fp=fabProd(d),T=estado(d);
+  for(const t of (d.transf||[]).filter(t=>t.estado==='pedida'))L.push({n:'o',b:'Transferencia '+t.numero+' para autorizar',s:(SUC[t.origen]||t.origen)+' → '+(SUC[t.destino]||t.destino)+': '+trItems(t),tab:'stock'});
+  for(const t of (d.transf||[]).filter(t=>t.estado==='autorizada'))L.push({n:'o',b:'Transferencia '+t.numero+' sin confirmar en '+(SUC[t.destino]||t.destino),s:'Autorizada el '+diaHora(t.resuelto_en)+': '+trItems(t),tab:'stock'});
   for(const t of T.filter(t=>t.id.startsWith('cierre')&&t.n==='r'))L.push({n:'r',b:t.h+': '+t.v.toLowerCase(),s:t.s,tab:t.tab});
   const tcaja=T.find(t=>t.id==='caja');if(tcaja.n!=='g')L.push({n:tcaja.n,b:'Caja del día: '+tcaja.v.toLowerCase(),s:tcaja.s,tab:'ventas'});
   const amb=Object.entries(loc).filter(([c,x])=>SUCS.every(s=>x[s]&&x[s].nivel==='critico'));
@@ -280,6 +300,7 @@ function movimientos(d){
   for(const c of d.cierres||[])M.push({ts:c.actualizado,t:'Cierre de stock de '+SUC[c.sucursal_id]+' ('+ddmm(c.fecha)+')'});
   for(const v of (d.ventas||[]).filter(v=>v.fecha>=add(d.turno,-2)))M.push({ts:v.actualizado,t:'Caja del '+ddmm(v.fecha)+' de '+SUC[v.sucursal_id]+': '+money(v.total)});
   for(const e of d.envios||[]){M.push({ts:e.creado,t:'Ingreso '+e.numero+' a '+SUC[e.sucursal_id]+' armado'});if(e.recibido_en)M.push({ts:e.recibido_en,t:SUC[e.sucursal_id]+' recibió el '+e.numero+(e.recibido_estado==='ok'?' ✓':' con diferencias')})}
+  for(const t of d.transf||[]){if(t.estado==='pedida')M.push({ts:t.pedido_en,t:'Pidieron la transferencia '+t.numero+' de '+SUC[t.origen]+' a '+SUC[t.destino]});if(t.recibido_en)M.push({ts:t.recibido_en,t:SUC[t.destino]+' recibió la transferencia '+t.numero+(t.recibido_estado==='ok'?' ✓':' con diferencias')})}
   for(const r of d.fab_reportes||[])if(r.ts)M.push({ts:r.ts,t:'Fábrica: '+(r.tipo==='produccion'?'producción':r.tipo==='inventario'?'conteo de freezers':'producción y conteo')+' del '+ddmm(r.fecha)});
   const vist={};for(const x of (d.fabrica&&d.fabrica.movimientos)||[])if(x.tipo==='mayorista'&&!vist[x.ref]){vist[x.ref]=1;M.push({ts:x.ts,t:'Mayorista '+x.ref+' salió de la fábrica'})}
   for(const p of (d.app&&d.app.pedidos)||[])if(p.turno>=add(d.turno,-1))M.push({ts:p.ultimo,t:'Último pedido de la app en '+SUC[p.sucursal_id]});
@@ -324,14 +345,14 @@ function bloqueMedios(d,desde,hasta,suc){
 function mapa(d,filtro){
   const loc=locales(d),fp=fabProd(d),cods=new Set([...Object.keys(loc),...Object.keys(fp)]);
   const filas=[...cods].map(c=>{const l=loc[c]||{},p=fp[c];return{c,nombre:l.nombre||(p&&p.nombre)||c,cat:(l.categoria||(p&&p.categoria)||'OTROS').toUpperCase(),f:fabNivel(p),b:l.bonpland,h:l['humberto-primo']}});
-  const lv=x=>x?NIV[x.nivel]||'n':'n';
+  const lv=x=>x?NIV[x.nivel]||'n':'n';const rv=recMap(d),upk=c=>fp[c]&&fp[c].unidad==='pack'?num(fp[c].upk):1;
   const pasa=r=>filtro==='todo'||(filtro==='rojo'&&[r.f.c,lv(r.b),lv(r.h)].some(x=>x==='r'||x==='x'))||(filtro==='bajo'&&[r.f.c,lv(r.b),lv(r.h)].some(x=>x==='r'||x==='o'||x==='x'));
   const cats=[...new Set(filas.map(r=>r.cat))].sort((a,b)=>{const ia=CAT_ORD.indexOf(a),ib=CAT_ORD.indexOf(b);return(ia<0?99:ia)-(ib<0?99:ib)});
   let h='';for(const cat of cats){const rs=filas.filter(r=>r.cat===cat&&pasa(r));if(!rs.length)continue;
-    h+=`<tr class="hc"><td colspan="4">${esc(cat)}</td></tr>`+rs.map(r=>`<tr><td>${esc(r.nombre)}</td><td class="c ${fp[r.c]?r.f.c:'n'}">${fp[r.c]?esc(r.f.t):'—'}</td><td class="c ${lv(r.b)}">${esc(locTxt(r.b))}</td><td class="c ${lv(r.h)}">${esc(locTxt(r.h))}</td></tr>`).join('')}
+    h+=`<tr class="hc"><td colspan="4">${esc(cat)}</td></tr>`+rs.map(r=>`<tr><td>${esc(r.nombre)}</td><td class="c ${fp[r.c]?r.f.c:'n'}">${fp[r.c]?esc(r.f.t):'—'}</td><td class="c ${lv(r.b)}">${esc(locTxt(r.b))}${r.b||rv.bonpland&&rv.bonpland[r.c]?`<small class="rc">${esc(recTxt(d,'bonpland',r.c,upk(r.c)))}</small>`:''}</td><td class="c ${lv(r.h)}">${esc(locTxt(r.h))}${`<small class="rc">${esc(recTxt(d,'humberto-primo',r.c,upk(r.c)))}</small>`}</td></tr>`).join('')}
   const fc=d.fabrica&&d.fabrica.conteo,cf=(d.cierres||[]).map(c=>ddmm(c.fecha));
   return `<table class="hm"><tr><th></th><th style="text-align:center">FÁBRICA</th><th style="text-align:center">BONPLAND</th><th style="text-align:center">H. PRIMO</th></tr>${h||'<tr><td colspan="4" class="empty">Nada para mostrar con este filtro.</td></tr>'}</table>
-  <div class="legend"><span><span class="dot" style="background:#2fd15a"></span> bien</span><span><span class="dot" style="background:#ffa62b"></span> bajo</span><span><span class="dot" style="background:#ff4d4d"></span> crítico</span><span><span class="dot" style="background:#555;outline:1px dashed #999"></span> recontar</span><span>fábrica en vivo${fc?' desde el conteo del '+ddmm(fc.fecha):''} · locales al último cierre</span></div>`;
+  <div class="legend"><span><span class="dot" style="background:#2fd15a"></span> bien</span><span><span class="dot" style="background:#ffa62b"></span> bajo</span><span><span class="dot" style="background:#ff4d4d"></span> crítico</span><span><span class="dot" style="background:#555;outline:1px dashed #999"></span> recontar</span><span>fábrica en vivo${fc?' desde el conteo del '+ddmm(fc.fecha):''} · locales al último cierre${d.locvivo?', más lo que recibieron después':''}</span></div>`;
 }
 function listaPend(P,max){if(!P.length)return'<div class="empty">Nada pendiente. Todo al día.</div>';
   return P.slice(0,max||99).map(p=>`<div class="it"><span class="led ${p.n}"></span><div><b>${esc(p.b)}</b><small>${esc(p.s)}</small></div><button class="btn" data-tab="${p.tab}">Ver</button></div>`).join('')}
@@ -344,7 +365,7 @@ function vResumen(d){
   const pa=((d.app&&d.app.pedidos)||[]).filter(p=>p.turno>add(esp,-7)&&p.turno<=esp&&p.estado!=='rechazado');
   const mp=((d.mayorista&&d.mayorista.pedidos)||[]).filter(p=>p.fecha>=lun&&p.fecha<=esp&&p.estado!=='cancelado');
   const cl=(d.app&&d.app.clientes)||{};const k=adsCalc(d);
-  return `<div class="sec">ESTADO DEL SISTEMA · ¿SE CARGÓ TODO?</div><div class="status">${T.map(tile).join('')}</div>
+  return `${trPanel(d,false)}<div class="sec">ESTADO DEL SISTEMA · ¿SE CARGÓ TODO?</div><div class="status">${T.map(tile).join('')}</div>
   <div class="sec">NÚMEROS</div><div class="kpis">
    <div class="kp"><div class="l">Ventas ${DIASL[dow(esp)]} ${ddmm(esp)}</div><div class="v">${ta!=null?money(ta):'—'}</div><div class="s">${ta!=null&&tb?`<span class="${ta>=tb?'up':'dn'}">${pct((ta/tb-1)*100)}</span> vs ${DIASL[dow(ant)]} ${ddmm(ant)}`:'sin comparación'}</div></div>
    ${(()=>{const k=mesCalc(d);return k.t.meta?`<div class="kp"><div class="l">${MESES[+k.ym.slice(5)-1][0].toUpperCase()+MESES[+k.ym.slice(5)-1].slice(1)} contra la meta</div><div class="v">${Math.round(k.t.acum/k.t.meta*100)}% <small style="font-size:.9rem;color:#999">de ${Mm(k.t.meta)}</small></div><div class="s">deberías ir por el ${Math.round(k.pctEsp)}% · cierre estimado ${Mm(k.t.proy)}</div></div>`:''})()}
@@ -379,10 +400,11 @@ function vVentasDias(d){
 function vStock(d){
   const lv=['critico','bajo','ok'],nm={critico:'🔴 Crítico',bajo:'🟠 Bajo',ok:'🟢 Bien'};
   const cols=SUCS.filter(s=>CC.suc==='todas'||CC.suc===s).map(s=>{const it=(d.stock_locales||[]).filter(x=>x.sucursal_id===s);const c=(d.cierres||[]).find(x=>x.sucursal_id===s);
-    return `<div class="pn"><h6>${SUC[s].toUpperCase()} <span>${c?'cierre del '+ddmm(c.fecha)+', '+diaHora(c.actualizado):'sin cierre'}</span></h6>${lv.map(n=>{const r=it.filter(x=>x.nivel===n);return r.length?`<div class="sec" style="margin:8px 0 2px">${nm[n]} · ${r.length}</div>`+r.map(x=>`<div class="tl"><span>${esc(locTxt(x))}</span>${esc(x.nombre)}</div>`).join(''):''}).join('')||'<div class="empty">Sin datos.</div>'}</div>`});
+    return `<div class="pn"><h6>${SUC[s].toUpperCase()} <span>${c?'cierre del '+ddmm(c.fecha)+', '+diaHora(c.actualizado):'sin cierre'}</span></h6>${lv.map(n=>{const r=it.filter(x=>x.nivel===n);return r.length?`<div class="sec" style="margin:8px 0 2px">${nm[n]} · ${r.length}</div>`+r.map(x=>{const fp=fabProd(d)[x.codigo];return `<div class="tl"><span>${esc(locTxt(x))}${(()=>{const t=recTxt(d,s,x.codigo,fp&&fp.unidad==='pack'?num(fp.upk):1);return t?`<small class="rc">${esc(t)}</small>`:''})()}</span>${esc(x.nombre)}</div>`}).join(''):''}).join('')||'<div class="empty">Sin datos.</div>'}</div>`});
   const env=(d.envios||[]).slice(0,10).map(e=>`<tr><td>${esc(e.numero)}</td><td>${ddmm(e.fecha)}</td><td>${SUC[e.sucursal_id]||esc(e.sucursal_id)}</td><td>${e.recibido_estado?(e.recibido_estado==='ok'?'✓ recibido '+diaHora(e.recibido_en):'⚠ '+esc(e.recibido_estado)):'sin confirmar'}</td></tr>`).join('');
   return `<div class="chips">${[['todas','Los dos'],...SUCS.map(s=>[s,SUC[s]])].map(([k,n])=>`<button class="chip${CC.suc===k?' on':''}" data-suc2="${k}">${n}</button>`).join('')}</div>
   <div class="two">${cols.join('')}</div>
+  ${trPanel(d,true)}
   <div class="pn"><h6>MAPA DE STOCK</h6><div class="chips">${[['todo','Todo'],['bajo','🟠 Bajo o peor'],['rojo','🔴 Solo rojo']].map(([k,n])=>`<button class="chip${CC.nivel===k?' on':''}" data-nivel="${k}">${n}</button>`).join('')}</div>${mapa(d,CC.nivel)}</div>
   <div class="pn"><h6>INGRESOS A LOCALES <span>últimos 14 días</span></h6><table><tr><th>Orden</th><th>Fecha</th><th>Local</th><th>Recibido</th></tr>${env||'<tr><td colspan="4" class="empty">Sin ingresos.</td></tr>'}</table></div>`;
 }
@@ -576,17 +598,23 @@ function dibujar(){
 }
 async function cargar(){
   $('#estado').textContent='Actualizando…';
-  const [{data,error},mt,cr]=await Promise.all([sb.rpc('centro_control'),
+  const opc=p=>Promise.resolve(p).then(r=>r&&!r.error?r.data:null,()=>null);
+  const [{data,error},mt,cr,tl,lv]=await Promise.all([sb.rpc('centro_control'),
     sb.from('ventas_metas').select('mes,sucursal_id,meta').order('mes'),
-    sb.from('dias_cerrados').select('fecha,motivo').order('fecha')]);
+    sb.from('dias_cerrados').select('fecha,motivo').order('fecha'),
+    opc(sb.rpc('transferencias_lista',{p_dias:30})),opc(sb.rpc('stock_locales_vivo'))]);
   if(error){$('#estado').textContent='';$('#vista').innerHTML='<div class="err">No pude leer la base: '+esc(error.message)+'</div>';return}
-  data.metas=mt.data||[];data.cerrados=cr.data||[];CC.d=data;$('#estado').textContent='';dibujar();
+  data.metas=mt.data||[];data.cerrados=cr.data||[];data.transf=tl||[];data.locvivo=lv;CC.d=data;$('#estado').textContent='';dibujar();
 }
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar');if(!b)return;
+  const b=e.target.closest('[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar');if(!b)return;
   if(b.id==='recargar')return cargar();
+  if(b.dataset.trok||b.dataset.trno){const id=Number(b.dataset.trok||b.dataset.trno),ok=!!b.dataset.trok,t=(CC.d.transf||[]).find(x=>x.id===id);
+    let nota=null;if(ok){if(!confirm('¿Autorizás la '+(t?t.numero+' de '+SUC[t.origen]+' a '+SUC[t.destino]+': '+trItems(t):'transferencia')+'?'))return}
+    else{nota=prompt('¿Por qué la rechazás? (opcional)','');if(nota===null)return}
+    b.disabled=true;const r=await sb.rpc('resolver_transferencia',{p_id:id,p_autorizar:ok,p_nota:nota||null});b.disabled=false;if(r.error)return alert(r.error.message);return cargar()}
   if(b.dataset.vv){CC.vv=b.dataset.vv;return dibujar()}
   if(b.id==='mtOk'){const mes=$('#mtMes').value+'-01',filas=SUCS.map(s=>({mes,sucursal_id:s,meta:Number($('#mt_'+s).value)})).filter(x=>x.meta>0);
     if(!filas.length)return alert('Poné al menos una meta.');const r=await sb.from('ventas_metas').upsert(filas,{onConflict:'mes,sucursal_id'});if(r.error)return alert(r.error.message);CC.ymMeta=null;return cargar()}

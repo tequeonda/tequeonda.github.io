@@ -1201,9 +1201,17 @@ async function cargarEnvios(){
   if (!envPuedeVer()) { envPend = []; box.innerHTML = ''; return; }
   const suc = SUC_DB[currentBranch];
   try {
-    const { data, error } = await sb.rpc('envios_del_local', { p_sucursal:suc, p_dias:10 });
-    if (error || SUC_DB[currentBranch] !== suc) return;
-    envPend = (data || []).filter(e => !e.recibido_estado);
+    const [r1, r2] = await Promise.all([
+      sb.rpc('envios_del_local', { p_sucursal:suc, p_dias:10 }),
+      sb.rpc('transferencias_lista', { p_dias:10 }).then(r => r, () => ({ data:null }))
+    ]);
+    if (r1.error || SUC_DB[currentBranch] !== suc) return;
+    envPend = (r1.data || []).filter(e => !e.recibido_estado);
+    // transferencias autorizadas que vienen a este local (id negativo para no chocar con los envíos)
+    ((r2 && !r2.error && r2.data) || []).filter(t => t.estado === 'autorizada' && t.destino === suc).forEach(t => {
+      envPend.push({ id:-Number(t.id), tipo:'t', numero:t.numero, origen:t.origen, fecha:new Intl.DateTimeFormat('en-CA', { timeZone:'America/Argentina/Buenos_Aires' }).format(new Date(t.resuelto_en || t.pedido_en)), obs:t.nota,
+        items:(t.items || []).map(i => ({ linea:i.linea, codigo:i.codigo, nombre:i.nombre, unidades:i.unidades })) });
+    });
   } catch(e) { return; }
   renderEnvios();
 }
@@ -1214,7 +1222,10 @@ function renderEnvios(){
     const ed = envEdit[e.id];
     const [y,m,d] = String(e.fecha).split('-').map(Number);
     const dia = new Date(y, m-1, d).toLocaleDateString('es-AR', { weekday:'short', day:'numeric', month:'numeric' });
-    h += '<div class="env-card" data-id="' + e.id + '"><h4>📦 LLEGÓ UN ENVÍO DE LA FÁBRICA</h4>'
+    const TNOM = { 'bonpland':'Bonpland', 'humberto-primo':'Humberto Primo' };
+    if (e.tipo === 't') h += '<div class="env-card" data-id="' + e.id + '"><h4>🔁 LLEGA UNA TRANSFERENCIA DE ' + envEsc((TNOM[e.origen] || e.origen).toUpperCase()) + '</h4>'
+      + '<div class="env-sub">' + envEsc(e.numero) + ' · autorizada el ' + envEsc(dia) + '. Al confirmar, se resta de ' + envEsc(TNOM[e.origen] || e.origen) + ' y se suma a este local. La fábrica no cambia.</div>';
+    else h += '<div class="env-card" data-id="' + e.id + '"><h4>📦 LLEGÓ UN ENVÍO DE LA FÁBRICA</h4>'
       + '<div class="env-sub">Envío ' + envEsc(e.numero) + ' · ' + envEsc(dia) + (e.entrega ? ' · entrega ' + envEsc(e.entrega) : '') + '</div>';
     (e.items || []).forEach(it => {
       const n = it.nombre || it.codigo;
@@ -1226,7 +1237,7 @@ function renderEnvios(){
         h += '<div class="env-row"><span>' + envEsc(n) + '</span><b>' + envNum(it.unidades) + ' u</b></div>';
       }
     });
-    if (e.obs) h += '<div class="env-sub" style="margin-top:6px">Nota de la fábrica: ' + envEsc(e.obs) + '</div>';
+    if (e.obs) h += '<div class="env-sub" style="margin-top:6px">' + (e.tipo === 't' ? 'Motivo: ' : 'Nota de la fábrica: ') + envEsc(e.obs) + '</div>';
     if (ed) {
       h += '<textarea rows="2" placeholder="¿Qué pasó? (opcional)" oninput="envEdit[' + e.id + '].nota=this.value">' + envEsc(ed.nota) + '</textarea>'
         + '<div class="env-btns"><button class="env-dif" onclick="envCancelar(' + e.id + ')">VOLVER</button><button class="env-ok" onclick="envConfirmar(' + e.id + ',true)">CONFIRMAR LO QUE LLEGÓ</button></div>';
@@ -1265,10 +1276,12 @@ async function envConfirmar(id, conDif){
   msg.className = 'env-msg'; msg.textContent = 'Guardando...';
   document.querySelectorAll('.env-card[data-id="' + id + '"] button').forEach(b => b.disabled = true);
   try {
-    const { data, error } = await sb.rpc('confirmar_envio', { p_id:id, p_items:items, p_nota:nota });
+    const { data, error } = e.tipo === 't'
+      ? await sb.rpc('recibir_transferencia', { p_id:-id, p_items:items, p_nota:nota })
+      : await sb.rpc('confirmar_envio', { p_id:id, p_items:items, p_nota:nota });
     if (error) throw error;
     const difs = conDif ? e.items.filter(it => items.find(x => x.linea === it.linea).recibidas !== Number(it.unidades)).length : 0;
-    envHecho = '✓ Envío ' + e.numero + ' confirmado' + (difs ? ' con ' + difs + (difs === 1 ? ' diferencia' : ' diferencias') + '. Queda anotado.' : ': llegó todo.');
+    envHecho = '✓ ' + (e.tipo === 't' ? 'Transferencia ' : 'Envío ') + e.numero + ' confirmad' + (e.tipo === 't' ? 'a' : 'o') + (difs ? ' con ' + difs + (difs === 1 ? ' diferencia' : ' diferencias') + '. Queda anotado.' : ': llegó todo.');
     delete envEdit[id]; envPend = envPend.filter(x => x.id !== id); renderEnvios();
   } catch(err) {
     document.querySelectorAll('.env-card[data-id="' + id + '"] button').forEach(b => b.disabled = false);
