@@ -62,7 +62,7 @@ td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
 .pwarn{background:#fff3e0;color:#8a4b00;border-radius:8px;padding:10px;margin-top:10px;font-weight:600}
 .pwarn.err{background:#fde8e8;color:var(--red)}.pwarn.ok{background:#e8f6ec;color:#1b5e20}
 .ok{color:#2e7d32;font-weight:600}.ko{color:var(--red);font-weight:600}.ex{color:#999;font-weight:600}
-.rolchip{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600}.rolchip.admin{background:var(--ink);color:var(--gold)}.rolchip.encargado{background:#fff3c4;color:#7a5a00}
+.rolchip{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600}.rolchip.admin{background:var(--ink);color:var(--gold)}.rolchip.encargado{background:#fff3c4;color:#7a5a00}.rolchip.fabrica{background:#e8eefc;color:#2a4ea8}
 .linkbox{word-break:break-all;background:#f4f3ee;border-radius:8px;padding:8px;font-size:12px;margin:8px 0}
 @media(max-width:600px){.row{grid-template-columns:1fr 100px}.row .code{grid-column:1/-1}.grid2{grid-template-columns:1fr}}
 </style>
@@ -155,6 +155,11 @@ async function start(){
   const {data:eq}=await sb.from('equipo').select('*').eq('user_id',user.id).maybeSingle();
   if(!eq||eq.activo===false){$('#loginMsg').textContent='Tu usuario no está dado de alta en el equipo.';await sb.auth.signOut();return}
   me=eq;
+  if(eq.rol==='fabrica'){$('#login').hidden=true;$('#app').hidden=false;$('#salir').hidden=false;
+    $('#who').textContent=(eq.nombre||user.email)+' · fábrica';
+    const nav=document.querySelector('#app nav');if(nav)nav.innerHTML='';
+    $('#view').innerHTML='<div class="card" style="max-width:520px;margin:30px auto;text-align:center"><h2 style="margin-top:0">Tu usuario es de fábrica</h2><p>Tu contraseña ya está lista. Entrá con tu email y esa contraseña en la app de fábrica.</p><p><a class="btn gold" href="https://tequeonda.github.io/fabrica-tequeonda/">Abrir la app de fábrica</a></p></div>';
+    return}
   $('#login').hidden=true;$('#app').hidden=false;$('#salir').hidden=false;
   $('#who').textContent=(eq.nombre||user.email)+' · '+eq.rol+(eq.sucursal_id?' · '+eq.sucursal_id:'');
   await load();
@@ -391,8 +396,8 @@ async function vEquipo(){
   <div class="card" style="overflow-x:auto"><table><tr><th>Nombre</th><th>Rol</th><th>Local</th><th>Último ingreso</th><th>Estado</th><th></th></tr>
   ${L.map(x=>{const vieja=x.activo&&!x.soy_yo&&(dias(x.ultimo_ingreso)??999)>30;const id=esc(x.user_id);
    return `<tr style="${x.activo?'':'color:#999'}"><td><b>${esc(x.nombre)}</b><div class="muted">${esc(x.email||'')}</div></td>
-   <td><span class="rolchip ${x.rol==='admin'?'admin':'encargado'}">${x.rol==='admin'?'Admin':'Encargado'}</span></td>
-   <td>${esc(x.rol==='admin'?'Todos':sucN(x.sucursal_id))}</td>
+   <td><span class="rolchip ${x.rol==='admin'?'admin':x.rol==='fabrica'?'fabrica':'encargado'}">${x.rol==='admin'?'Admin':x.rol==='fabrica'?'Fábrica':'Encargado'}</span></td>
+   <td>${esc(x.rol==='admin'?'Todos':x.rol==='fabrica'?'Fábrica':sucN(x.sucursal_id))}</td>
    <td>${x.activo?cuando(x.ultimo_ingreso):'baja '+(x.baja_en?new Date(x.baja_en).toLocaleDateString('es-AR'):'')}${vieja?'<div class="ko" style="font-size:12px">⚠️ Más de 30 días sin entrar</div>':''}</td>
    <td class="${x.activo?'ok':'ex'}">${x.activo?'● Activo':'○ De baja'}</td>
    <td style="white-space:nowrap">${x.soy_yo?'<span class="muted">vos</span>':x.activo
@@ -421,12 +426,12 @@ function formEquipo(x){
   ov.innerHTML=`<div class="ovbox"><h2 style="margin-top:0">${alta?'Agregar persona o tablet':'Editar '+esc(x.nombre)}</h2>
    <label class="muted">Nombre</label><input id="eNom" value="${esc(x?x.nombre:'')}" placeholder="Ej: Lucía o Tablet Bonpland">
    ${alta?'<label class="muted" style="display:block;margin-top:8px">Email (para entrar)</label><input id="eMail" type="email" placeholder="nombre@gmail.com">':''}
-   <div class="grid2" style="margin-top:8px"><div><label class="muted">Rol</label><select id="eRol"><option value="encargado">Encargado (receptor y agotados)</option><option value="admin" ${x&&x.rol==='admin'?'selected':''}>Admin (todo)</option></select></div>
+   <div class="grid2" style="margin-top:8px"><div><label class="muted">Rol</label><select id="eRol"><option value="encargado">Encargado (receptor y agotados)</option><option value="fabrica" ${x&&x.rol==='fabrica'?'selected':''}>Fábrica (producción, conteo y stock de fábrica)</option><option value="admin" ${x&&x.rol==='admin'?'selected':''}>Admin (todo)</option></select></div>
    <div><label class="muted">Local</label><select id="eSuc">${opS}</select></div></div>
    ${alta?'<p class="muted">Se genera un link de un solo uso para que elija su contraseña. Vos nunca la ves.</p>':''}
    <div id="eRes"></div>
    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn gold" id="eOk">${alta?'Dar de alta':'Guardar'}</button><button class="btn gray" id="eNo">Cerrar</button></div></div>`;
-  const sync=()=>{$('#eSuc').disabled=$('#eRol').value==='admin'};$('#eRol').onchange=sync;sync();
+  const sync=()=>{$('#eSuc').disabled=$('#eRol').value!=='encargado'};$('#eRol').onchange=sync;sync();
   $('#eNo').onclick=()=>{ov.style.display='none'};
   $('#eOk').onclick=async()=>{
     const b=$('#eOk');b.disabled=true;
