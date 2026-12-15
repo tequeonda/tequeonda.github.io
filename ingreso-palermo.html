@@ -466,10 +466,53 @@ function saveHistory(h){ try{localStorage.setItem('to_ingreso_history',JSON.stri
 window.addEventListener('beforeunload',function(e){
   if(_cambiosSinBackup||(!window._currentOrden&&catalog.some(function(p){return qtys[p.id]>0;}))){e.preventDefault();e.returnValue='Tenés órdenes sin respaldar. ¿Querés salir sin hacer backup?';return e.returnValue;}
 });
+function ingNumN(s){return parseInt(String(s||'0').replace(/[^0-9]/g,''))||0;}
+function ingBaseMax(){try{return parseInt(localStorage.getItem('to_ingreso_basemax')||'0')||0;}catch(e){return 0;}}
+function ingSetBaseMax(n){try{if(n>ingBaseMax())localStorage.setItem('to_ingreso_basemax',String(n));}catch(e){}}
 function getNextNum(){
   const h=loadHistory();
-  const nums=h.map(o=>parseInt((o.num||'0').replace(/[^0-9]/g,''))||0);
-  return 'OI-'+String((nums.length?Math.max(...nums):0)+1).padStart(3,'0');
+  const nums=h.map(o=>ingNumN(o.num));
+  nums.push(ingBaseMax());
+  return 'OI-'+String(Math.max(0,...nums)+1).padStart(3,'0');
+}
+// Pide a la base el último número usado por cualquier teléfono y actualiza el número de la orden en curso
+function ingRefrescarNumero(){
+  if(typeof sb==='undefined'||!sb||typeof SB==='undefined'||!SB.puede())return Promise.resolve();
+  return sb.rpc('proximo_envio').then(function(r){
+    if(r.error||!r.data)return;
+    ingSetBaseMax(ingNumN(r.data)-1);
+    var f=document.getElementById('numOrden');
+    if(f&&!window._currentOrden&&ingNumN(f.value)<ingNumN(getNextNum()))f.value=getNextNum();
+  }).catch(function(){});
+}
+// Si la base guardó una orden con otro número (porque el del teléfono ya era de otra orden), lo corrige acá
+function ingAplicarNumeros(lista){
+  if(!Array.isArray(lista))return;
+  var h=loadHistory(),cambio=false,avisos=[];
+  lista.forEach(function(x){
+    ingSetBaseMax(ingNumN(x.numero));
+    if(!x||!x.renumerada)return;
+    h.forEach(function(o){
+      if(String(o.ts)===String(x.ts)&&o.num!==x.numero){avisos.push(o.num+' quedó como '+x.numero);o.num=x.numero;cambio=true;}
+    });
+    var c=window._currentOrden;
+    if(c&&String(c.ts)===String(x.ts)&&c.num!==x.numero){
+      c.num=x.numero;
+      var tw=document.getElementById('ticketWrap');
+      if(tw)tw.innerHTML='<div style="margin-bottom:12px">'+buildTicketHTML(c,1)+'</div><div>'+buildTicketHTML(c,2)+'</div>';
+    }
+  });
+  if(cambio){try{localStorage.setItem('to_ingreso_history',JSON.stringify(h));}catch(e){}renderHistory();}
+  var f=document.getElementById('numOrden');
+  if(f&&!window._currentOrden)f.value=getNextNum();
+  if(avisos.length)ingAvisoNumero('La orden '+avisos.join(', ')+': ese número ya era de otra orden en la base. Si ya la imprimiste o la mandaste, avisá el número nuevo.');
+}
+function ingAvisoNumero(txt){
+  var d=document.getElementById('ingAvisoNum');
+  if(!d){d=document.createElement('div');d.id='ingAvisoNum';
+    d.style.cssText='position:fixed;left:10px;right:10px;bottom:14px;z-index:9999;background:#FFD400;color:#111;border:2px solid #111;border-radius:12px;padding:12px 14px;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35)';
+    d.onclick=function(){d.remove();};document.body.appendChild(d);}
+  d.innerHTML='🔢 '+txt.replace(/[<>&]/g,'')+'<div style="font-weight:400;font-size:12px;margin-top:4px">Tocá para cerrar</div>';
 }
 
 // ── FORM ──────────────────────────────────────────────────────────────────
@@ -653,6 +696,7 @@ function generarOrden(){
     total: lines.reduce((a,p)=>a+qtys[p.id]*prices[p.id],0),
     status:'pendiente', ts:Date.now()
   };
+  if(window._currentOrden&&window._currentOrden.num===orden.num&&window._currentOrden.ts)orden.ts=window._currentOrden.ts;
   document.getElementById('ticketWrap').innerHTML=
     `<div style="margin-bottom:12px">${buildTicketHTML(orden,1)}</div>
      <div>${buildTicketHTML(orden,2)}</div>`;
@@ -1036,6 +1080,7 @@ function ingHoy(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Arge
 function nuevaOrden(){
   catalog.forEach(p=>{ qtys[p.id]=0; prices[p.id]=loadPrice(p.id); const pe=document.getElementById('price-'+p.id); if(pe)pe.value=prices[p.id]||''; const el=document.getElementById('qty-'+p.id); if(el)el.value=0; updateSub(p.id); updateLive(p.id); });
   document.getElementById('numOrden').value=getNextNum();
+  ingRefrescarNumero();
   const fe=document.getElementById('fechaOrden'); if(fe)fe.value=ingHoy();
   ['entregaInput','recibeInput','obsInput'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
   window._currentOrden=null;
@@ -1286,14 +1331,14 @@ function ingPayload(o){
       return {cod:ING_COD[it.id]||it.abbr||it.id,label:it.label||'',qty:Number(it.qty)||0,pu:u.pu,ur:u.ur,price:Number(it.price)||0,sub:Number(it.sub)||0};})};
 }
 var SB=SBSync({
-  pend:'tq_ingresoprueba_pend',alCambiarSesion:function(){if(typeof irCargar==='function')irCargar(true);},prueba:false,roles:['fabrica','admin'],
+  pend:'tq_ingresoprueba_pend',alCambiarSesion:function(){if(typeof irCargar==='function')irCargar(true);ingRefrescarNumero();},prueba:false,roles:['fabrica','admin'],
   tipos:{envio:{nombreLista:'órdenes de ingreso',
     lista:function(){return loadHistory();},
-    clave:function(o){return o&&o.num;},
+    clave:function(o){return o&&(o.ts?'t'+o.ts:(o.num?'n'+o.num:null));},
     valido:function(o){return !!(o&&o.num&&ingFecha(o));},
     payload:ingPayload,
-    guardar:function(arr,origen){return sb.rpc('guardar_envios',{p_envios:arr,p_origen:origen});},
-    borrar:function(k){return sb.rpc('borrar_envio',{p_numero:k});}}},
+    guardar:function(arr,origen){return sb.rpc('guardar_envios_v2',{p_envios:arr,p_origen:origen}).then(function(r){if(!r.error)ingAplicarNumeros(r.data);return r;});},
+    borrar:function(k){return k&&k[0]==='t'?sb.rpc('borrar_envio',{p_ts:Number(k.slice(1))}):Promise.resolve({error:null});}}},
   historial:{tipo:'envio',xNombre:'Unidades',
     aviso:'Copia a la base todas las órdenes de ingreso que hay en este teléfono y compara mes por mes cantidad de órdenes y unidades. No cambia nada en el teléfono y se puede repetir sin duplicar.',
     resumenLocal:function(arr){var m={};arr.forEach(function(o){var k=ingFecha(o).slice(0,7);m[k]=m[k]||{n:0,x:0};m[k].n++;
@@ -1303,6 +1348,16 @@ var SB=SBSync({
 });
 (function(){var orig=saveHistory;
   saveHistory=function(h){var viejo=loadHistory();orig(h);SB.cambio('envio',viejo,h);};})();
+(function(){try{
+  var K=SB.cfg.pend,c=JSON.parse(localStorage.getItem(K)||'[]'),h=loadHistory(),out=[];
+  c.forEach(function(x){
+    if(x.indexOf('envio|')===0){var num=x.slice(6);if(/^[tn]\d/.test(num)||num[0]==='n'){out.push(x);return;}
+      var o=h.find(function(y){return y.num===num;});if(o)out.push('envio|'+(o.ts?'t'+o.ts:'n'+o.num));}
+    else if(x.indexOf('-envio|')===0){var k=x.slice(7);if(k[0]==='t')out.push(x);}   // borrados viejos por número: no se borran
+    else out.push(x);
+  });
+  if(JSON.stringify(out)!==JSON.stringify(c))localStorage.setItem(K,JSON.stringify(out));
+}catch(e){}})();
 SB.montar();
 /* ===== Orden de ingreso comparada con el Reponer del local ===== */
 var IR={data:null,cat:{},cierres:{},items:[],ts:0,err:null,cargando:false,abierto:true};
