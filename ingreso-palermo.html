@@ -446,6 +446,8 @@ function setDestino(k){
   if(!BRANCHES[k]) return; _destino = k;
   try { localStorage.setItem('to_last_dest', k); } catch(e) {}
   renderDestino();
+  var f=document.getElementById('numOrden');
+  if(f&&!window._currentOrden){f.value=getNextNum();if(typeof ingRefrescarNumero==='function')ingRefrescarNumero();}
 }
 function renderDestino(){
   const t = document.getElementById('destTabs');
@@ -467,33 +469,37 @@ window.addEventListener('beforeunload',function(e){
   if(_cambiosSinBackup||(!window._currentOrden&&catalog.some(function(p){return qtys[p.id]>0;}))){e.preventDefault();e.returnValue='Tenés órdenes sin respaldar. ¿Querés salir sin hacer backup?';return e.returnValue;}
 });
 function ingNumN(s){return parseInt(String(s||'0').replace(/[^0-9]/g,''))||0;}
-function ingBaseMax(){try{return parseInt(localStorage.getItem('to_ingreso_basemax')||'0')||0;}catch(e){return 0;}}
-function ingSetBaseMax(n){try{if(n>ingBaseMax())localStorage.setItem('to_ingreso_basemax',String(n));}catch(e){}}
+// Cada local tiene su numeración: OIB- Bonpland, OIH- Humberto Primo (las viejas quedan OI-)
+function ingPref(k){return (k||_destino)==='humberto'?'OIH-':'OIB-';}
+function ingPrefDe(s){var m=String(s||'').match(/^[A-Z]+-/);return m?m[0]:'';}
+function ingBaseMax(pf){try{return parseInt(localStorage.getItem('to_ingreso_basemax_'+(pf||ingPref()))||'0')||0;}catch(e){return 0;}}
+function ingSetBaseMax(n,pf){pf=pf||ingPref();if(pf!=='OIB-'&&pf!=='OIH-')return;try{if(n>ingBaseMax(pf))localStorage.setItem('to_ingreso_basemax_'+pf,String(n));}catch(e){}}
 function getNextNum(){
-  const h=loadHistory();
-  const nums=h.map(o=>ingNumN(o.num));
-  nums.push(ingBaseMax());
-  return 'OI-'+String(Math.max(0,...nums)+1).padStart(3,'0');
+  const pf=ingPref(),h=loadHistory();
+  const nums=h.filter(o=>ingPrefDe(o.num)===pf).map(o=>ingNumN(o.num));
+  nums.push(ingBaseMax(pf));
+  return pf+String(Math.max(0,...nums)+1).padStart(3,'0');
 }
 // Pide a la base el último número usado por cualquier teléfono y actualiza el número de la orden en curso
 function ingRefrescarNumero(){
   if(typeof sb==='undefined'||!sb||typeof SB==='undefined'||!SB.puede())return Promise.resolve();
-  return sb.rpc('proximo_envio').then(function(r){
+  return sb.rpc('proximo_envio',{p_sucursal:_destino==='humberto'?'humberto-primo':'bonpland'}).then(function(r){
     if(r.error||!r.data)return;
-    ingSetBaseMax(ingNumN(r.data)-1);
-    var f=document.getElementById('numOrden');
-    if(f&&!window._currentOrden&&ingNumN(f.value)<ingNumN(getNextNum()))f.value=getNextNum();
+    ingSetBaseMax(ingNumN(r.data)-1,ingPrefDe(r.data));
+    var f=document.getElementById('numOrden'),nx=getNextNum();
+    if(f&&!window._currentOrden&&(ingPrefDe(f.value)!==ingPrefDe(nx)||ingNumN(f.value)<ingNumN(nx)))f.value=nx;
   }).catch(function(){});
 }
 // Si la base guardó una orden con otro número (porque el del teléfono ya era de otra orden), lo corrige acá
 function ingAplicarNumeros(lista){
   if(!Array.isArray(lista))return;
-  var h=loadHistory(),cambio=false,avisos=[];
+  var h=loadHistory(),cambio=false,avisos=[],nuevos=[];
   lista.forEach(function(x){
-    ingSetBaseMax(ingNumN(x.numero));
-    if(!x||!x.renumerada)return;
+    if(!x)return;
+    ingSetBaseMax(ingNumN(x.numero),ingPrefDe(x.numero));
+    if(!x.renumerada)return;
     h.forEach(function(o){
-      if(String(o.ts)===String(x.ts)&&o.num!==x.numero){avisos.push(o.num+' quedó como '+x.numero);o.num=x.numero;cambio=true;}
+      if(String(o.ts)===String(x.ts)&&o.num!==x.numero){(ingPrefDe(o.num)==='OI-'&&ingPrefDe(x.numero)!=='OI-'?nuevos:avisos).push(o.num+' quedó como '+x.numero);o.num=x.numero;cambio=true;}
     });
     var c=window._currentOrden;
     if(c&&String(c.ts)===String(x.ts)&&c.num!==x.numero){
@@ -505,6 +511,7 @@ function ingAplicarNumeros(lista){
   if(cambio){try{localStorage.setItem('to_ingreso_history',JSON.stringify(h));}catch(e){}renderHistory();}
   var f=document.getElementById('numOrden');
   if(f&&!window._currentOrden)f.value=getNextNum();
+  if(nuevos.length&&!avisos.length)ingAvisoNumero('La orden '+nuevos.join(', ')+': ahora cada local tiene su numeración (OIB Bonpland, OIH Humberto Primo). Si ya la imprimiste o la mandaste, avisá el número nuevo.');
   if(avisos.length)ingAvisoNumero('La orden '+avisos.join(', ')+': ese número ya era de otra orden en la base. Si ya la imprimiste o la mandaste, avisá el número nuevo.');
 }
 function ingAvisoNumero(txt){
@@ -1081,6 +1088,7 @@ function nuevaOrden(){
   catalog.forEach(p=>{ qtys[p.id]=0; prices[p.id]=loadPrice(p.id); const pe=document.getElementById('price-'+p.id); if(pe)pe.value=prices[p.id]||''; const el=document.getElementById('qty-'+p.id); if(el)el.value=0; updateSub(p.id); updateLive(p.id); });
   document.getElementById('numOrden').value=getNextNum();
   ingRefrescarNumero();
+  if(typeof irCargar==='function')irCargar(false);
   const fe=document.getElementById('fechaOrden'); if(fe)fe.value=ingHoy();
   ['entregaInput','recibeInput','obsInput'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
   window._currentOrden=null;
@@ -1359,6 +1367,8 @@ var SB=SBSync({
   if(JSON.stringify(out)!==JSON.stringify(c))localStorage.setItem(K,JSON.stringify(out));
 }catch(e){}})();
 SB.montar();
+// Al volver a la pestaña (o al celular) se relee el número de la base y el último cierre de cada local
+document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')return;ingRefrescarNumero();if(typeof irCargar==='function')irCargar(false);});
 /* ===== Orden de ingreso comparada con el Reponer del local ===== */
 var IR={data:null,cat:{},cierres:{},items:[],ts:0,err:null,cargando:false,abierto:true};
 var IR_SUC={palermo:'bonpland',humberto:'humberto-primo'};
