@@ -207,7 +207,7 @@ function trPanel(d,todas){
   return `<div class="pn tr"><h6>TRANSFERENCIAS ENTRE LOCALES <span>${L.filter(t=>t.estado==='pedida').length} para autorizar</span></h6>${L.map(t=>`<div class="it trit"><span class="led ${t.estado==='pedida'?'o':t.estado==='autorizada'?'b':t.estado==='recibida'?'g':'n'}"></span><div><b>${esc(t.numero)} · ${esc(SUC[t.origen]||t.origen)} → ${esc(SUC[t.destino]||t.destino)}</b><small>${esc(trItems(t))}</small>${t.nota?`<small>Motivo: ${esc(t.nota)}${t.pedido_por?' · pidió '+esc(t.pedido_por):''}</small>`:t.pedido_por?`<small>Pidió ${esc(t.pedido_por)} · ${esc(diaHora(t.pedido_en))}</small>`:''}${t.recibido_nota?`<small>Al recibir: ${esc(t.recibido_nota)}</small>`:''}</div>${t.estado==='pedida'?`<span class="trb"><button class="btn gold" data-trok="${t.id}">Autorizar</button><button class="btn" data-trno="${t.id}">Rechazar</button></span>`:`<span class="tre">${esc(TR_EST[t.estado]||t.estado)}</span>`}</div>`).join('')}<div class="muted" style="margin-top:6px">Al autorizar, el local que recibe la ve en su cierre. Cuando la confirma, se resta del local que manda y se suma al que recibe. La fábrica no cambia.</div></div>`;
 }
 /* orden dentro de cada categoría: primero los que fijó Antonio, después lo que más sale (locales + mayorista por día) */
-const ORDEN_FIJO={'TEQUEÑOS':['TO','TF'],'EMPANADAS':['EME','EPO','EJQ'],'PASTELITOS':['PME','PPO','PJQ']};
+const ORDEN_FIJO={'TEQUEÑOS':['TO','TF'],'EMPANADAS':['EME','EPO','EJQ']};
 function rotacion(p){return p?Object.values(p.consumo||{}).reduce((a,x)=>a+num(x),0)+num(p.may_dia):0}
 const CAT_ORD=['TEQUEÑOS','PASTELITOS','EMPANADAS','CACHITOS','POSTRES','BEBIDAS','SALSAS','ACEITE','CAJAS'];
 
