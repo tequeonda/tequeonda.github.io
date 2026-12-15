@@ -4409,21 +4409,26 @@ document.getElementById('toIOS').onclick=function(e){ if(e.target===this) this.c
 // En iPhone (Safari) no hay evento automático: mostramos el cartel con instrucciones
 if((esIOS || desdeQR) && !instalada) programarCartel();
 
-/* ---------- CARTEL "ACTIVÁ LOS AVISOS" ---------- */
+/* ---------- TARJETA "ACTIVÁ LOS AVISOS" ---------- */
 (function(){
-  var el=document.createElement('div'); el.id='toAvisos'; el.className='to-inst';
-  el.innerHTML='<img src="/favicon-192.png" alt=""><div style="flex:1;min-width:0"><b>Activá los avisos 🔔</b><small>Te avisamos cuando tu pedido está listo</small></div><button class="ok" id="toAvOk">Activar</button><button class="x" id="toAvX" aria-label="Cerrar">✕</button>';
+  var st=document.createElement('style');
+  st.textContent='#toAvisos .to-sheet{text-align:center;padding-top:0;overflow:visible}#toAvisos .lg{width:64px;height:64px;border-radius:50%;margin:-32px auto 6px;display:block;border:4px solid #1a1a1a;background:#1a1a1a}#toAvisos h3{line-height:1.1;margin-top:4px}#toAvisos .ls{display:grid;gap:6px;margin:0 0 14px;text-align:left}#toAvisos .ls div{display:flex;gap:10px;align-items:center;background:#222;border-radius:12px;padding:9px 11px;font-size:13px;font-weight:700;color:#fff}#toAvisos .ls span{font-size:18px;flex:none}#toAvisos .no{display:block;width:100%;background:none;border:0;color:rgba(255,255,255,.55);font:700 14px Barlow,sans-serif;margin-top:6px;padding:10px;cursor:pointer}';
+  document.head.appendChild(st);
+  var el=document.createElement('div'); el.id='toAvisos'; el.className='to-modal';
+  el.innerHTML='<div class="to-sheet"><img class="lg" src="/favicon-192.png" alt="Teque Onda"><h3>¿Te avisamos al celular?</h3><p>Solo lo importante, sin spam.</p>'
+    +'<div class="ls"><div><span>🛍️</span>Cuando tu pedido está listo para retirar</div><div><span>⭐</span>Martes y miércoles: TequePuntos dobles</div><div><span>🔥</span>Combos y promos nuevas</div></div>'
+    +'<button class="to-btn" id="toAvOk">🔔 Activar avisos</button><button class="no" id="toAvNo">Ahora no</button></div>';
   (document.querySelector('.phone')||document.body).appendChild(el);
   function hoyBA(){ try{ return new Date().toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}); }catch(e){ return new Date().toDateString(); } }
-  function cerrar(descartado){ el.classList.remove('on'); if(TO.avTimer){ clearTimeout(TO.avTimer); TO.avTimer=null; }
+  function cerrar(descartado){ el.classList.remove('on');
     if(descartado){ lsSet('to_av_x', String(Date.now())); lsSet('to_av_n', String(Number(lsGet('to_av_n')||0)+1)); } }
   TO.cartelAvisosPuede=function(){
     if(!puedePush || TO.avisosOn) return false;
     if(Notification.permission==='denied') return false;          // bloqueado: no se puede volver a preguntar
     if(!instalada) return false;                                  // solo a quien tiene la app instalada
     if(TO.hoyDoble && TO.hoyDoble()) return false;                // martes y miércoles ya está el de puntos dobles
-    if(Number(lsGet('to_av_n')||0) >= 3) return false;            // cerrado 3 veces: no vuelve más
-    if(Date.now()-Number(lsGet('to_av_x')||0) < 7*24*3600*1000) return false; // cerrado: vuelve a los 7 días
+    if(Number(lsGet('to_av_n')||0) >= 3) return false;            // "Ahora no" 3 veces: no vuelve más
+    if(Date.now()-Number(lsGet('to_av_x')||0) < 7*24*3600*1000) return false; // "Ahora no": vuelve a los 7 días
     if(lsGet('to_av_dia')===hoyBA()) return false;                // como mucho una vez por día
     var inst=document.getElementById('toInst'); if(inst && inst.classList.contains('on')) return false;
     if(TO.instTimer) return false;                                // esta visita ya le toca el de "Instalá la app"
@@ -4434,17 +4439,12 @@ if((esIOS || desdeQR) && !instalada) programarCartel();
   TO.mostrarCartelAvisos=function(){
     if(!TO.cartelAvisosPuede()) return false;
     lsSet('to_av_dia', hoyBA()); el.classList.add('on');
-    TO.avTimer=setTimeout(function(){ cerrar(false); }, 12000);
     return true;
   };
   setTimeout(TO.mostrarCartelAvisos, 7000);
   G('toAvOk').onclick=function(e){ e.stopPropagation(); cerrar(false); TO.activarAvisos(null); };
-  G('toAvX').onclick=function(e){ e.stopPropagation(); cerrar(true); };
-  G('toAvX').addEventListener('touchend',function(e){ e.preventDefault(); e.stopPropagation(); cerrar(true); });
-  el.addEventListener('click',function(e){ if(!e.target.closest('#toAvOk')) cerrar(true); });
-  document.querySelectorAll('.screen').forEach(function(sc){
-    sc.addEventListener('scroll',function(){ if(el.classList.contains('on') && sc.scrollTop>40) cerrar(false); },{passive:true});
-  });
+  G('toAvNo').onclick=function(e){ e.stopPropagation(); cerrar(true); };
+  el.addEventListener('click',function(e){ if(e.target===el) cerrar(true); });   // tocar afuera = "Ahora no"
 })();
 
 /* ---------- CARRITO DESTACADO ---------- */
