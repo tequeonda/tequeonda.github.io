@@ -48,6 +48,15 @@ main{padding:12px;max-width:1400px;margin:0 auto;display:grid;gap:10px}
 .cl{font-size:.55rem;color:#555;writing-mode:vertical-rl;margin:auto}
 .bl{font-size:.58rem;color:#777;text-align:center;line-height:1.1;padding-top:3px;height:26px}
 .bc.hl .bl{color:#fff;font-weight:700}
+.bc[data-dia],tr[data-dia]{cursor:pointer}.bc[data-dia]:active .bw{opacity:.7}tr[data-dia]:hover td{background:#1c1c1c}
+.ddv{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.ddp{background:#141414;border:1px solid var(--ln);border-radius:16px 16px 0 0;width:100%;max-width:560px;max-height:88vh;overflow:auto;padding:14px 16px 22px}
+@media(min-width:700px){.ddv{align-items:center}.ddp{border-radius:16px}}
+.ddh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.ddh b{font-size:1.05rem}.ddh small{color:#999;display:block;font-size:.75rem}.ddh button{margin-left:auto;background:none;border:1px solid #444;color:#ddd;border-radius:8px;padding:4px 10px;font-size:1rem}
+.ddl{border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-top:10px}.ddl h6{margin:0 0 4px;font-size:.72rem;letter-spacing:.08em;color:#aaa;display:flex;justify-content:space-between}
+.ddl .big{font-size:1.4rem;font-weight:800}.ddl .sub{color:#999;font-size:.78rem;margin-bottom:6px}
+.ddr{display:flex;justify-content:space-between;font-size:.85rem;padding:3px 0;border-top:1px dashed #262626}.ddr span{color:#bbb}.ddr i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.ddf{color:#ffcf7a;font-size:.9rem;padding:6px 0}
 .legend{display:flex;gap:12px;font-size:.68rem;color:#aaa;margin-top:6px;flex-wrap:wrap}
 .dot{width:9px;height:9px;border-radius:3px;display:inline-block;vertical-align:-1px}
 .stack{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:6px 0 8px;background:#222}.stack i{display:block}
@@ -333,6 +342,27 @@ function aviso(d){
   return s.trim();
 }
 
+/* ---------- detalle de un día (se abre al tocar una barra o una fila) ---------- */
+function detalleDia(d,f){
+  const m=ventasPorDia(d),x=m[f]||{},ant=add(f,-7),pres=conCaja(m,f);
+  const falta=s=>!abierto(f)?'Cerrado ese día':enCurso(d,f)?'Todavía no cerró':'Sin caja cargada';
+  const card=s=>{const v=x[s];if(!v)return `<div class="ddl"><h6>${SUC[s].toUpperCase()}</h6><div class="ddf">${falta(s)}</div></div>`;
+    const mm={efectivo:num(v.efectivo),mp:num(v.mp),alias:num(v.alias),tarjeta:num(v.tarjeta),pya:num(v.pya)+num(v.pya_ef),rappi:num(v.rappi)+num(v.rappi_ef),mdelivery:num(v.mdelivery)};
+    const T=tot(v),pv=m[ant]&&m[ant][s],tk=num(v.tickets);
+    const top=(v.top5||[]).map(t=>(t.nombre||t.producto||'')+(t.cantidad!=null?' '+nf(t.cantidad):'')).filter(Boolean);
+    return `<div class="ddl"><h6>${SUC[s].toUpperCase()}<span>${v.origen==='fotos'?'cargado de foto':v.origen==='tablero'?'tablero viejo':'cierre'}${v.actualizado?' · '+esc(diaHora(v.actualizado)):''}</span></h6>
+    <div class="big">${money(T)}</div><div class="sub">${tk?tk+' tickets · '+money(T/tk)+' promedio':'sin tickets cargados'}${pv?' · <span class="'+(T>=tot(pv)?'up':'dn')+'">'+pct((T/tot(pv)-1)*100)+'</span> vs '+DIASL[dow(ant)]+' '+ddmm(ant):''}</div>
+    ${MEDIOS.filter(([k])=>mm[k]).map(([k,n,c])=>`<div class="ddr"><span><i style="background:${c}"></i>${n}</span><b>${money(mm[k])} <small style="color:#888">${T?Math.round(mm[k]/T*100)+'%':''}</small></b></div>`).join('')}
+    ${num(v.consumo)?`<div class="ddr"><span>Consumo interno (no suma)</span><b>${money(v.consumo)}</b></div>`:''}
+    ${top.length?`<div class="ddr" style="display:block"><span>Más vendidos:</span> ${esc(top.join(' · '))}</div>`:''}</div>`};
+  const tt=diaTotal(m,f);
+  return `<div class="ddv" id="ddv"><div class="ddp"><div class="ddh"><div><b>${DIASL[dow(f)][0].toUpperCase()+DIASL[dow(f)].slice(1)} ${ddmm(f)}</b><small>${tt!=null?money(tt)+(pres.length<SUCS.length?' · '+esc(faltaTxt(d,m,f)):' entre los dos locales'):'sin cajas cargadas'}</small></div><button id="ddX">✕</button></div>
+  ${SUCS.map(card).join('')}</div></div>`;
+}
+function abrirDia(f){cerrarDia();document.body.insertAdjacentHTML('beforeend',detalleDia(CC.d,f))}
+function cerrarDia(){const v=document.getElementById('ddv');if(v)v.remove()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cerrarDia()});
+
 /* ---------- dibujo ---------- */
 function tile(t){return `<button class="st ${t.n}" data-tab="${t.tab}" data-suc="${t.suc||''}"><span class="go">›</span><h5><span class="led ${t.n}"></span>${esc(t.h)}</h5><div class="v">${esc(t.v)}</div><div class="s">${esc(t.s)}</div></button>`}
 function grafico(d,dias){
@@ -341,8 +371,8 @@ function grafico(d,dias){
   let h='';for(let f=ini;f<=fin;f=add(f,1)){const lab=DIAS[dow(f)]+'<br>'+(+f.slice(8));
     if(!m[f]){h+=`<div class="bc"><div class="bw"><div class="cl">${abierto(f)?'sin dato':'cerrado'}</div></div><div class="bl">${lab}</div></div>`;continue}
     const b=tot(m[f].bonpland),hp=tot(m[f]['humberto-primo']);
-    h+=`<div class="bc${f===fin?' hl':''}" title="${ddmm(f)} · Bonpland ${m[f].bonpland?money(b):(enCurso(d,f)?'todavía no cerró':'sin caja')} · Humberto Primo ${m[f]['humberto-primo']?money(hp):(enCurso(d,f)?'todavía no cerró':'sin caja')}"><div class="bw"><div class="bh" style="height:${(hp/mx*100).toFixed(1)}%"></div><div class="bb" style="height:${(b/mx*100).toFixed(1)}%"></div></div><div class="bl">${lab}</div></div>`}
-  return `<div class="chart">${h}</div><div class="legend"><span><span class="dot" style="background:var(--gold)"></span> Bonpland</span><span><span class="dot" style="background:#6d6d6d"></span> Humberto Primo</span><span>sin consumo interno</span></div>`;
+    h+=`<div class="bc${f===fin?' hl':''}" data-dia="${f}" title=""${ddmm(f)} · Bonpland ${m[f].bonpland?money(b):(enCurso(d,f)?'todavía no cerró':'sin caja')} · Humberto Primo ${m[f]['humberto-primo']?money(hp):(enCurso(d,f)?'todavía no cerró':'sin caja')}"><div class="bw"><div class="bh" style="height:${(hp/mx*100).toFixed(1)}%"></div><div class="bb" style="height:${(b/mx*100).toFixed(1)}%"></div></div><div class="bl">${lab}</div></div>`}
+  return `<div class="chart">${h}</div><div class="legend"><span><span class="dot" style="background:var(--gold)"></span> Bonpland</span><span><span class="dot" style="background:#6d6d6d"></span> Humberto Primo</span><span>sin consumo interno</span><span>tocá un día para ver el detalle</span></div>`;
 }
 function bloqueMedios(d,desde,hasta,suc){
   const r=medios(d,desde,hasta,suc),T=Object.values(r).reduce((a,b)=>a+b,0);
@@ -398,7 +428,7 @@ function vVentasDias(d){
   let filas='',tb=0,th=0,tt=0,tk=0;
   for(let f=fin;f>=ini;f=add(f,-1)){if(!m[f])continue;const b=m[f].bonpland,h=m[f]['humberto-primo'];
     tb+=tot(b);th+=tot(h);tt+=diaTotal(m,f);tk+=num(b&&b.tickets);
-    filas+=`<tr><td>${DIAS[dow(f)]} ${ddmm(f)}</td><td>${b?money(tot(b)):(enCurso(d,f)?'<span class="muted">sin cerrar</span>':'—')}</td><td>${b&&b.tickets?b.tickets:''}</td><td>${h?money(tot(h)):(enCurso(d,f)?'<span class="muted">sin cerrar</span>':'—')}</td><td><b>${money(diaTotal(m,f))}</b></td><td class="muted">${[b,h].filter(Boolean).map(x=>x.origen==='fotos'?'foto':x.origen==='tablero'?'tablero viejo':'cierre').join(' · ')}</td></tr>`}
+    filas+=`<tr data-dia="${f}"><td>${DIAS[dow(f)]} ${ddmm(f)} ›</td><td>${b?money(tot(b)):(enCurso(d,f)?'<span class="muted">sin cerrar</span>':'—')}</td><td>${b&&b.tickets?b.tickets:''}</td><td>${h?money(tot(h)):(enCurso(d,f)?'<span class="muted">sin cerrar</span>':'—')}</td><td><b>${money(diaTotal(m,f))}</b></td><td class="muted">${[b,h].filter(Boolean).map(x=>x.origen==='fotos'?'foto':x.origen==='tablero'?'tablero viejo':'cierre').join(' · ')}</td></tr>`}
   const p=rango(m,add(ini,-n),add(fin,-n));
   return `<div class="chips">${[7,14,30,60].map(x=>`<button class="chip${CC.per===x?' on':''}" data-per="${x}">${x} días</button>`).join('')}</div>
   <div class="kpis"><div class="kp"><div class="l">Total ${n} días</div><div class="v">${money(tt)}</div><div class="s">${p.t?`<span class="${tt>=p.t?'up':'dn'}">${pct((tt/p.t-1)*100)}</span> vs los ${n} días anteriores`:''}</div></div>
@@ -620,6 +650,8 @@ async function cargar(){
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async e=>{
+  if(e.target.id==='ddv'||e.target.id==='ddX')return cerrarDia();
+  const dd=e.target.closest('[data-dia]');if(dd&&CC.d)return abrirDia(dd.dataset.dia);
   const b=e.target.closest('[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar');if(!b)return;
   if(b.id==='recargar')return cargar();
   if(b.dataset.trok||b.dataset.trno){const id=Number(b.dataset.trok||b.dataset.trno),ok=!!b.dataset.trok,t=(CC.d.transf||[]).find(x=>x.id===id);
@@ -704,6 +736,6 @@ $('#salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
 document.addEventListener('change',e=>{if(e.target.id==='mtMes'){CC.ymMeta=e.target.value;dibujar()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CC.d)cargar()});
 (async()=>{const {data}=await sb.auth.getSession();if(data.session)start()})();
-window.CCtest={mesCalc,mediosMes,estado,pendientes,aviso,adsCalc,ventasPorDia,fabNivel,movimientos,scriptAds,CC,dibujar,VISTAS};
+window.CCtest={detalleDia,mesCalc,mediosMes,estado,pendientes,aviso,adsCalc,ventasPorDia,fabNivel,movimientos,scriptAds,CC,dibujar,VISTAS};
 </script>
 </body></html>
