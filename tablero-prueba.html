@@ -141,6 +141,9 @@ const diaHora=ts=>{if(!ts)return'';const f=new Date(ts).toLocaleDateString('en-C
 const cerrado=s=>((CC.d&&CC.d.cerrados)||[]).some(c=>c.fecha===s);
 const abierto=s=>dow(s)!==0&&!cerrado(s);
 function ultimoAbierto(s){while(!abierto(s))s=add(s,-1);return s}
+/* día que se muestra: el turno en curso apenas un local guarda su caja o su cierre; si no, el último día abierto */
+function diaVer(d){const t=d.turno;if((d.ventas||[]).some(v=>v.fecha===t)||(d.cierres||[]).some(c=>c.fecha===t))return t;return ultimoAbierto(d.ayer)}
+const enCurso=(d,f)=>f===d.turno;
 
 /* ---------- ventas ---------- */
 function ventasPorDia(d){
@@ -148,7 +151,13 @@ function ventasPorDia(d){
   return m;
 }
 const tot=v=>v?num(v.total):0;
-function diaTotal(m,f){const x=m[f];if(!x)return null;return SUCS.reduce((a,s)=>a+tot(x[s]),0)}
+function diaTotal(m,f,sucs){const x=m[f];if(!x)return null;return (sucs||SUCS).reduce((a,s)=>a+tot(x[s]),0)}
+/* locales con caja ese día, y aviso de los que faltan (no se cuentan como 0 sin decirlo) */
+const conCaja=(m,f)=>SUCS.filter(s=>m[f]&&m[f][s]);
+function faltaTxt(d,m,f){const x=SUCS.filter(s=>!(m[f]&&m[f][s]));if(!x.length||x.length===SUCS.length)return'';return x.map(s=>SUC[s]).join(' y ')+(enCurso(d,f)?' todavía no cerró':' sin caja')}
+/* semana hasta f contra la anterior; si el último día está a medias, se compara solo con los mismos locales */
+function semanaComp(m,lun,f){const pres=conCaja(m,f),w=rango(m,lun,f),a=rango(m,add(lun,-7),add(f,-8)),u=diaTotal(m,add(f,-7),pres.length?pres:SUCS);
+  return{w,wp:{t:a.t+(u||0),n:a.n+(u!=null?1:0)}}}
 function rango(m,desde,hasta){let t=0,n=0;for(let f=desde;f<=hasta;f=add(f,1)){const v=diaTotal(m,f);if(v!=null){t+=v;n++}}return{t,n}}
 const MEDIOS=[['efectivo','Efectivo','#cfcfcf'],['mp','Mercado Pago','#4c8dff'],['alias','Alias','#2fd15a'],['tarjeta','Tarjeta','#8a6bd1'],['pya','PedidosYa','#ff4d4d'],['rappi','Rappi','#ffa62b'],['mdelivery','M. Delivery','#FFC72C']];
 function medios(d,desde,hasta,suc){
@@ -189,18 +198,19 @@ const CAT_ORD=['TEQUEÑOS','PASTELITOS','EMPANADAS','CACHITOS','POSTRES','BEBIDA
 
 /* ---------- el estado de cada parte ---------- */
 function estado(d){
-  const T=[],ayer=d.ayer,esp=ultimoAbierto(ayer),loc=locales(d);
+  const T=[],esp=d.esp,loc=locales(d),cur=enCurso(d,esp);
   // cierres
   for(const s of SUCS){
     const c=(d.cierres||[]).find(x=>x.sucursal_id===s);
     const crit=(d.stock_locales||[]).filter(x=>x.sucursal_id===s&&x.nivel==='critico').length;
     const bajo=(d.stock_locales||[]).filter(x=>x.sucursal_id===s&&x.nivel==='bajo').length;
     if(c&&c.fecha>=esp)T.push({id:'cierre-'+s,n:'g',h:'Cierre '+SUC[s],v:'Stock '+ddmm(c.fecha)+' ✓',s:'cargado '+diaHora(c.actualizado)+' · '+crit+' críticos, '+bajo+' bajos',tab:'stock',suc:s});
+    else if(cur)T.push({id:'cierre-'+s,n:'o',h:'Cierre '+SUC[s],v:'Todavía no cerró el '+ddmm(esp),s:c?'el último es del '+ddmm(c.fecha):'sin cierres',tab:'stock',suc:s});
     else T.push({id:'cierre-'+s,n:'r',h:'Cierre '+SUC[s],v:'Falta el '+ddmm(esp),s:c?'el último es del '+ddmm(c.fecha):'sin cierres',tab:'stock',suc:s});
   }
   // caja del día
   const m=ventasPorDia(d),cj=SUCS.filter(s=>m[esp]&&m[esp][s]);
-  T.push({id:'caja',n:cj.length===2?'g':cj.length?'o':'r',h:'Caja del día',v:cj.length===2?ddmm(esp)+' en los dos ✓':cj.length?'Falta '+SUC[SUCS.find(s=>!cj.includes(s))]:'Falta la del '+ddmm(esp),
+  T.push({id:'caja',n:cj.length===2?'g':(cj.length||cur)?'o':'r',h:'Caja del día',v:cj.length===2?ddmm(esp)+' en los dos ✓':cj.length?(cur?SUC[SUCS.find(s=>!cj.includes(s))]+' todavía no cerró':'Falta '+SUC[SUCS.find(s=>!cj.includes(s))]):(cur?'Todavía sin caja del '+ddmm(esp):'Falta la del '+ddmm(esp)),
     s:cj.length?SUCS.filter(s=>cj.includes(s)).map(s=>SUC[s]+' '+money(tot(m[esp][s]))).join(' · '):'ningún local la cargó',tab:'ventas'});
   // fábrica: conteo
   const fb=d.fabrica,fp=fabProd(d);
@@ -309,10 +319,10 @@ function movimientos(d){
 
 /* ---------- aviso de la mañana (texto) ---------- */
 function aviso(d){
-  const m=ventasPorDia(d),esp=ultimoAbierto(d.ayer),ant=add(esp,-7),T=estado(d),P=pendientes(d);
-  const ta=diaTotal(m,esp),tb=diaTotal(m,ant);
+  const m=ventasPorDia(d),esp=d.esp,ant=add(esp,-7),T=estado(d),P=pendientes(d),pres=conCaja(m,esp),parcial=pres.length&&pres.length<SUCS.length;
+  const ta=diaTotal(m,esp),tb=diaTotal(m,ant,pres.length?pres:SUCS);
   let s='';
-  if(ta!=null){s+='El '+DIASL[dow(esp)]+' '+ddmm(esp)+' vendieron '+money(ta)+' entre los dos locales';
+  if(ta!=null){s+='El '+DIASL[dow(esp)]+' '+ddmm(esp)+(parcial?' '+pres.map(x=>SUC[x]).join(' y ')+' vendió '+money(ta)+' ('+faltaTxt(d,m,esp)+')':' vendieron '+money(ta)+' entre los dos locales');
     if(tb)s+=', '+pct((ta/tb-1)*100)+' contra el '+DIASL[dow(ant)]+' anterior';s+='.\n';
     s+=SUCS.filter(x=>m[esp][x]).map(x=>'· '+SUC[x]+': '+money(tot(m[esp][x]))+(m[esp][x].tickets?' en '+m[esp][x].tickets+' tickets':'')).join('\n')+'\n'}
   else s+='Todavía no hay caja cargada del '+ddmm(esp)+'.\n';
@@ -326,12 +336,12 @@ function aviso(d){
 /* ---------- dibujo ---------- */
 function tile(t){return `<button class="st ${t.n}" data-tab="${t.tab}" data-suc="${t.suc||''}"><span class="go">›</span><h5><span class="led ${t.n}"></span>${esc(t.h)}</h5><div class="v">${esc(t.v)}</div><div class="s">${esc(t.s)}</div></button>`}
 function grafico(d,dias){
-  const m=ventasPorDia(d),fin=ultimoAbierto(d.ayer),ini=add(fin,-(dias-1));let mx=1;
+  const m=ventasPorDia(d),fin=d.esp,ini=add(fin,-(dias-1));let mx=1;
   for(let f=ini;f<=fin;f=add(f,1))mx=Math.max(mx,diaTotal(m,f)||0);
   let h='';for(let f=ini;f<=fin;f=add(f,1)){const lab=DIAS[dow(f)]+'<br>'+(+f.slice(8));
     if(!m[f]){h+=`<div class="bc"><div class="bw"><div class="cl">${abierto(f)?'sin dato':'cerrado'}</div></div><div class="bl">${lab}</div></div>`;continue}
     const b=tot(m[f].bonpland),hp=tot(m[f]['humberto-primo']);
-    h+=`<div class="bc${f===fin?' hl':''}" title="${ddmm(f)} · Bonpland ${money(b)} · Humberto Primo ${money(hp)}"><div class="bw"><div class="bh" style="height:${(hp/mx*100).toFixed(1)}%"></div><div class="bb" style="height:${(b/mx*100).toFixed(1)}%"></div></div><div class="bl">${lab}</div></div>`}
+    h+=`<div class="bc${f===fin?' hl':''}" title="${ddmm(f)} · Bonpland ${m[f].bonpland?money(b):(enCurso(d,f)?'todavía no cerró':'sin caja')} · Humberto Primo ${m[f]['humberto-primo']?money(hp):(enCurso(d,f)?'todavía no cerró':'sin caja')}"><div class="bw"><div class="bh" style="height:${(hp/mx*100).toFixed(1)}%"></div><div class="bb" style="height:${(b/mx*100).toFixed(1)}%"></div></div><div class="bl">${lab}</div></div>`}
   return `<div class="chart">${h}</div><div class="legend"><span><span class="dot" style="background:var(--gold)"></span> Bonpland</span><span><span class="dot" style="background:#6d6d6d"></span> Humberto Primo</span><span>sin consumo interno</span></div>`;
 }
 function bloqueMedios(d,desde,hasta,suc){
@@ -358,16 +368,16 @@ function listaPend(P,max){if(!P.length)return'<div class="empty">Nada pendiente.
   return P.slice(0,max||99).map(p=>`<div class="it"><span class="led ${p.n}"></span><div><b>${esc(p.b)}</b><small>${esc(p.s)}</small></div><button class="btn" data-tab="${p.tab}">Ver</button></div>`).join('')}
 
 function vResumen(d){
-  const T=estado(d),m=ventasPorDia(d),esp=ultimoAbierto(d.ayer),ant=add(esp,-7);
-  const ta=diaTotal(m,esp),tb=diaTotal(m,ant);
-  const lun=add(esp,-((dow(esp)+6)%7)),w=rango(m,lun,esp),wp=rango(m,add(lun,-7),add(esp,-7));
+  const T=estado(d),m=ventasPorDia(d),esp=d.esp,ant=add(esp,-7),pres=conCaja(m,esp),falta=faltaTxt(d,m,esp);
+  const ta=diaTotal(m,esp),tb=diaTotal(m,ant,pres.length?pres:SUCS);
+  const lun=add(esp,-((dow(esp)+6)%7)),{w,wp}=semanaComp(m,lun,esp);
   const bp=m[esp]&&m[esp].bonpland;
   const pa=((d.app&&d.app.pedidos)||[]).filter(p=>p.turno>add(esp,-7)&&p.turno<=esp&&p.estado!=='rechazado');
   const mp=((d.mayorista&&d.mayorista.pedidos)||[]).filter(p=>p.fecha>=lun&&p.fecha<=esp&&p.estado!=='cancelado');
   const cl=(d.app&&d.app.clientes)||{};const k=adsCalc(d);
   return `${trPanel(d,false)}<div class="sec">ESTADO DEL SISTEMA · ¿SE CARGÓ TODO?</div><div class="status">${T.map(tile).join('')}</div>
   <div class="sec">NÚMEROS</div><div class="kpis">
-   <div class="kp"><div class="l">Ventas ${DIASL[dow(esp)]} ${ddmm(esp)}</div><div class="v">${ta!=null?money(ta):'—'}</div><div class="s">${ta!=null&&tb?`<span class="${ta>=tb?'up':'dn'}">${pct((ta/tb-1)*100)}</span> vs ${DIASL[dow(ant)]} ${ddmm(ant)}`:'sin comparación'}</div></div>
+   <div class="kp"><div class="l">Ventas ${DIASL[dow(esp)]} ${ddmm(esp)}</div><div class="v">${ta!=null?money(ta):'—'}</div><div class="s">${falta?esc(falta)+' · ':''}${ta!=null&&tb?`<span class="${ta>=tb?'up':'dn'}">${pct((ta/tb-1)*100)}</span> vs ${DIASL[dow(ant)]} ${ddmm(ant)}${falta?' (mismo local)':''}`:'sin comparación'}</div></div>
    ${(()=>{const k=mesCalc(d);return k.t.meta?`<div class="kp"><div class="l">${MESES[+k.ym.slice(5)-1][0].toUpperCase()+MESES[+k.ym.slice(5)-1].slice(1)} contra la meta</div><div class="v">${Math.round(k.t.acum/k.t.meta*100)}% <small style="font-size:.9rem;color:#999">de ${Mm(k.t.meta)}</small></div><div class="s">deberías ir por el ${Math.round(k.pctEsp)}% · cierre estimado ${Mm(k.t.proy)}</div></div>`:''})()}
    <div class="kp"><div class="l">Semana lun ${ddmm(lun)} a ${ddmm(esp)}</div><div class="v">${money(w.t)}</div><div class="s">${wp.t?`<span class="${w.t>=wp.t?'up':'dn'}">${pct((w.t/wp.t-1)*100)}</span> vs mismos días anteriores`:''}</div></div>
    <div class="kp"><div class="l">Ticket promedio Bonpland</div><div class="v">${bp&&bp.tickets?money(num(bp.total)/bp.tickets):'—'}</div><div class="s">${bp&&bp.tickets?bp.tickets+' tickets':''}</div></div>
@@ -384,11 +394,11 @@ function vResumen(d){
    <div class="pn" style="margin-top:10px"><h6>AVISO DE LA MAÑANA <span>así te llega a las 9</span></h6><div class="aviso">${esc(aviso(d))}</div></div></div></div>`;
 }
 function vVentasDias(d){
-  const m=ventasPorDia(d),fin=ultimoAbierto(d.ayer),n=CC.per,ini=add(fin,-(n-1));
+  const m=ventasPorDia(d),fin=d.esp,n=CC.per,ini=add(fin,-(n-1));
   let filas='',tb=0,th=0,tt=0,tk=0;
   for(let f=fin;f>=ini;f=add(f,-1)){if(!m[f])continue;const b=m[f].bonpland,h=m[f]['humberto-primo'];
     tb+=tot(b);th+=tot(h);tt+=diaTotal(m,f);tk+=num(b&&b.tickets);
-    filas+=`<tr><td>${DIAS[dow(f)]} ${ddmm(f)}</td><td>${b?money(tot(b)):'—'}</td><td>${b&&b.tickets?b.tickets:''}</td><td>${h?money(tot(h)):'—'}</td><td><b>${money(diaTotal(m,f))}</b></td><td class="muted">${[b,h].filter(Boolean).map(x=>x.origen==='fotos'?'foto':x.origen==='tablero'?'tablero viejo':'cierre').join(' · ')}</td></tr>`}
+    filas+=`<tr><td>${DIAS[dow(f)]} ${ddmm(f)}</td><td>${b?money(tot(b)):(enCurso(d,f)?'<span class="muted">sin cerrar</span>':'—')}</td><td>${b&&b.tickets?b.tickets:''}</td><td>${h?money(tot(h)):(enCurso(d,f)?'<span class="muted">sin cerrar</span>':'—')}</td><td><b>${money(diaTotal(m,f))}</b></td><td class="muted">${[b,h].filter(Boolean).map(x=>x.origen==='fotos'?'foto':x.origen==='tablero'?'tablero viejo':'cierre').join(' · ')}</td></tr>`}
   const p=rango(m,add(ini,-n),add(fin,-n));
   return `<div class="chips">${[7,14,30,60].map(x=>`<button class="chip${CC.per===x?' on':''}" data-per="${x}">${x} días</button>`).join('')}</div>
   <div class="kpis"><div class="kp"><div class="l">Total ${n} días</div><div class="v">${money(tt)}</div><div class="s">${p.t?`<span class="${tt>=p.t?'up':'dn'}">${pct((tt/p.t-1)*100)}</span> vs los ${n} días anteriores`:''}</div></div>
@@ -422,7 +432,7 @@ function vFabrica(d){
    <div class="pn"><h6>PRODUCCIÓN <span>últimos 14 días</span></h6>${pr||'<div class="empty">Sin reportes de producción.</div>'}<div class="muted" style="margin-top:8px">El detalle completo está en la app de fábrica.</div></div></div>`;
 }
 function vMayorista(d){
-  const mp=(d.mayorista&&d.mayorista.pedidos)||[],esp=ultimoAbierto(d.ayer),lun=add(esp,-((dow(esp)+6)%7));
+  const mp=(d.mayorista&&d.mayorista.pedidos)||[],esp=d.esp,lun=add(esp,-((dow(esp)+6)%7));
   const sem=mp.filter(p=>p.fecha>=lun&&p.estado!=='cancelado'),mes=mp.filter(p=>p.fecha>=d.turno.slice(0,8)+'01'&&p.estado!=='cancelado');
   const deu=mp.filter(p=>num(p.deuda)>0).sort((a,b)=>num(b.deuda)-num(a.deuda));
   const ab=mp.filter(p=>!['entregado','cancelado'].includes(p.estado));
@@ -435,7 +445,7 @@ function vMayorista(d){
   <div class="pn"><h6>PEDIDOS DE LA SEMANA</h6><table><tr><th>Cliente</th><th>Pedido</th><th>Fecha</th><th>Estado</th><th>Monto</th><th>Debe</th></tr>${sem.slice().reverse().map(row).join('')||'<tr><td colspan="6" class="empty">Sin pedidos esta semana.</td></tr>'}</table></div>`;
 }
 function vApp(d){
-  const ap=d.app||{},P=ap.pedidos||[],fin=ultimoAbierto(d.ayer),ini=add(fin,-13);
+  const ap=d.app||{},P=ap.pedidos||[],fin=d.esp,ini=add(fin,-13);
   let filas='';for(let f=fin;f>=ini;f=add(f,-1)){const r=P.filter(p=>p.turno===f);if(!r.length)continue;
     const c=s=>{const x=r.filter(p=>p.sucursal_id===s&&p.estado!=='rechazado');return x.reduce((a,p)=>a+num(p.n),0)+' · '+money(x.reduce((a,p)=>a+num(p.total),0))};
     const re=r.filter(p=>p.estado==='rechazado').reduce((a,p)=>a+num(p.n),0);
@@ -476,7 +486,7 @@ const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','
 const Mm=x=>'$'+(num(x)/1e6).toFixed(1).replace('.',',')+' M';
 function finMes(ym){const [y,mm]=ym.split('-').map(Number);return F(new Date(Date.UTC(y,mm,0)))}
 function mesCalc(d,ym){
-  const esp=ultimoAbierto(d.ayer);ym=ym||esp.slice(0,7);
+  const esp=d.esp;ym=ym||esp.slice(0,7);
   const ini=ym+'-01',fin=finMes(ym),hasta=esp<fin?esp:fin;
   const hab=[];for(let f=ini;f<=fin;f=add(f,1))if(abierto(f))hab.push(f);
   const pas=hab.filter(f=>f<=hasta),rest=hab.filter(f=>f>hasta);
@@ -484,13 +494,14 @@ function mesCalc(d,ym){
   const loc={};
   for(const s of SUCS){const v=(d.ventas||[]).filter(x=>x.sucursal_id===s&&x.fecha>=ini&&x.fecha<=hasta);
     const acum=v.reduce((a,x)=>a+num(x.total),0),apps=v.reduce((a,x)=>a+num(x.pya)+num(x.pya_ef)+num(x.rappi)+num(x.rappi_ef)+num(x.mdelivery),0);
-    const prom=pas.length?acum/pas.length:0,meta=metas[s]||0;
-    loc[s]={acum,apps,prom,meta,proy:acum+prom*rest.length,falta:rest.length&&meta?Math.max(0,meta-acum)/rest.length:0,cargados:new Set(v.map(x=>x.fecha)).size}}
+    const pasL=pas.filter(f=>!(enCurso(d,f)&&!v.some(x=>x.fecha===f))),restN=rest.length+pas.length-pasL.length;
+    const prom=pasL.length?acum/pasL.length:0,meta=metas[s]||0;
+    loc[s]={acum,apps,prom,meta,proy:acum+prom*restN,falta:restN&&meta?Math.max(0,meta-acum)/restN:0,cargados:new Set(v.map(x=>x.fecha)).size}}
   const t={acum:0,apps:0,meta:0,proy:0};SUCS.forEach(s=>{t.acum+=loc[s].acum;t.apps+=loc[s].apps;t.meta+=loc[s].meta;t.proy+=loc[s].proy});
-  t.prom=pas.length?t.acum/pas.length:0;t.falta=rest.length&&t.meta?Math.max(0,t.meta-t.acum)/rest.length:0;
+  t.prom=SUCS.reduce((a,s)=>a+loc[s].prom,0);t.falta=SUCS.every(s=>loc[s].meta)?SUCS.reduce((a,s)=>a+loc[s].falta,0):(rest.length&&t.meta?Math.max(0,t.meta-t.acum)/rest.length:0);
   const may=((d.mayorista&&d.mayorista.pedidos)||[]).filter(p=>p.fecha>=ini&&p.fecha<=fin&&p.estado!=='cancelado');
   const pctEsp=hab.length?pas.length/hab.length*100:0;
-  const faltanCaja=pas.filter(f=>SUCS.some(s=>!(d.ventas||[]).some(x=>x.fecha===f&&x.sucursal_id===s)));
+  const faltanCaja=pas.filter(f=>!enCurso(d,f)&&SUCS.some(s=>!(d.ventas||[]).some(x=>x.fecha===f&&x.sucursal_id===s)));
   return{ym,ini,fin,hasta,hab,pas,rest,loc,t,may,mayTot:may.reduce((a,p)=>a+num(p.monto),0),pctEsp,faltanCaja};
 }
 function tono(p,esp){return p>=esp-1?'g':p>=esp-8?'o':'r'}
@@ -528,8 +539,8 @@ function porDiaSemana(d){
   <div class="muted" style="margin-top:6px">En violeta, martes y miércoles con puntos dobles en la app. Promedio de ${sem} semana${sem===1?'':'s'}: se afina con el tiempo.</div>`;
 }
 function compara(d,k){
-  const m=ventasPorDia(d),esp=k.hasta,lun=add(esp,-((dow(esp)+6)%7)),w=rango(m,lun,esp),wp=rango(m,add(lun,-7),add(esp,-7));
-  const ant=add(esp,-7),ta=diaTotal(m,esp),tb=diaTotal(m,ant);
+  const m=ventasPorDia(d),esp=k.hasta,lun=add(esp,-((dow(esp)+6)%7)),{w,wp}=semanaComp(m,lun,esp),pres=conCaja(m,esp);
+  const ant=add(esp,-7),ta=diaTotal(m,esp),tb=diaTotal(m,ant,pres.length?pres:SUCS);
   const [y,mm]=k.ym.split('-').map(Number),pm=mm===1?(y-1)+'-12':y+'-'+String(mm-1).padStart(2,'0');
   const pIni=pm+'-01',pFin0=pm+'-'+k.hasta.slice(8),pFin=pFin0>finMes(pm)?finMes(pm):pFin0;
   let pHab=0;for(let f=pIni;f<=pFin;f=add(f,1))if(dow(f)!==0)pHab++;
@@ -604,7 +615,7 @@ async function cargar(){
     sb.from('dias_cerrados').select('fecha,motivo').order('fecha'),
     opc(sb.rpc('transferencias_lista',{p_dias:30})),opc(sb.rpc('stock_locales_vivo'))]);
   if(error){$('#estado').textContent='';$('#vista').innerHTML='<div class="err">No pude leer la base: '+esc(error.message)+'</div>';return}
-  data.metas=mt.data||[];data.cerrados=cr.data||[];data.transf=tl||[];data.locvivo=lv;CC.d=data;$('#estado').textContent='';dibujar();
+  data.metas=mt.data||[];data.cerrados=cr.data||[];data.transf=tl||[];data.locvivo=lv;CC.d=data;data.esp=diaVer(data);$('#estado').textContent='';dibujar();
 }
 
 /* ---------- eventos ---------- */
