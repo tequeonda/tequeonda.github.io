@@ -109,6 +109,8 @@ ol.pasos{margin:6px 0 8px 20px;font-size:.82rem;line-height:1.5}
 .trit .trb{margin-left:auto;display:flex;gap:6px;flex:none}
 .trit .tre{margin-left:auto;font-size:.68rem;color:#aaa;white-space:nowrap;flex:none}
 .led.b{background:#4d8dff}
+.form.vf{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end}.form select{background:#111;border:1px solid #333;color:#eee;border-radius:8px;padding:9px;font:inherit;width:100%}.vf input{color-scheme:dark}
+.vt{overflow-x:auto}.vt td small{display:block;color:#888;font-size:.68rem;max-width:230px}
 </style></head><body>
 <div class="top"><div class="brand">TEQUE <i>ONDA</i><small>CENTRO DE CONTROL</small></div>
 <div class="health" id="health"></div>
@@ -117,7 +119,7 @@ ol.pasos{margin:6px 0 8px 20px;font-size:.82rem;line-height:1.5}
 <input id="email" type="email" placeholder="Email" autocomplete="username"><input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">
 <button class="btn gold" id="entrar">Entrar</button><div class="muted" id="loginMsg"></div></div>
 <div id="app" class="hidden">
-<nav><button data-tab="resumen" class="on">RESUMEN</button><button data-tab="ventas">VENTAS</button><button data-tab="stock">STOCK</button><button data-tab="fabrica">FÁBRICA</button><button data-tab="mayorista">MAYORISTA</button><button data-tab="app">APP CLIENTES</button><button data-tab="ads">GOOGLE ADS</button></nav>
+<nav><button data-tab="resumen" class="on">RESUMEN</button><button data-tab="ventas">VENTAS</button><button data-tab="stock">STOCK</button><button data-tab="fabrica">FÁBRICA</button><button data-tab="mayorista">MAYORISTA</button><button data-tab="app">APP CLIENTES</button><button data-tab="ads">GOOGLE ADS</button><button data-tab="venc">VENCIMIENTOS</button></nav>
 <main id="vista"><div class="empty">Cargando…</div></main></div>
 <script>/* Teque Onda · Centro de control (lee centro_control() de la base) */
 const SUPABASE_URL='https://udygwhekniczimieqxgv.supabase.co';
@@ -266,7 +268,33 @@ function estado(d){
     s:rech.length?rech.reduce((a,p)=>a+num(p.n),0)+' rechazados':'ninguno rechazado',tab:'app'});
   // google ads
   T.push(adsEstado(d));
+  // luz de cada local
+  if(d.venc)for(const s of SUCS)T.push(luzEstado(d,s));
   return T;
+}
+
+/* ---------- vencimientos de servicios ---------- */
+const masMes=f=>{const [y,m,dd]=f.split('-').map(Number),u=new Date(Date.UTC(y,m+1,0)).getUTCDate();return F(new Date(Date.UTC(y,m,Math.min(dd,u))))};
+const aPagar=v=>v.saldo!=null?v.saldo:v.importe;
+function luzEstado(d,s){
+  const L=(d.venc||[]).filter(v=>v.sucursal_id===s&&v.servicio==='luz').sort((a,b)=>a.vence1<b.vence1?1:-1),h='Luz '+SUC[s],id='luz-'+s,hoy=hoyBA(d),base={id,h,tab:'venc'};
+  if(!L.length)return{...base,n:'n',v:'Sin boletas',s:'cargá la primera en Vencimientos'};
+  const imp=L.filter(v=>!v.pagada),v=imp[imp.length-1];
+  if(v){const q=diffDias(v.vence1,hoy),mo=aPagar(v)!=null?money(aPagar(v))+' · ':'';
+    return{...base,n:q<=1?'r':q<=5?'o':'g',v:q<0?'Venció el '+ddmm(v.vence1):q===0?'Vence hoy':q===1?'Vence mañana':'Vence en '+q+' días',
+      s:mo+v.empresa+(q<0?' · hace '+(-q)+' día'+(q<-1?'s':''):' · '+ddmm(v.vence1))+(v.vence2&&v.vence2>=hoy?' · 2do venc. '+ddmm(v.vence2):'')+(imp.length>1?' · '+imp.length+' boletas sin pagar':'')}}
+  const u=L[0],prox=masMes(u.vence1),q=diffDias(prox,hoy);
+  if(q<=7)return{...base,n:'o',v:'Falta cargar la boleta',s:u.empresa+' · vencería cerca del '+ddmm(prox)};
+  return{...base,n:'g',v:'Pagada ✓',s:(u.importe!=null?money(u.importe)+' · ':'')+'la próxima vence cerca del '+ddmm(prox)};
+}
+function vVenc(d){
+  if(!d.venc)return'<div class="err">No pude leer los vencimientos. Probá con Actualizar.</div>';
+  const car=SUCS.map(s=>{const L=d.venc.filter(v=>v.sucursal_id===s).sort((a,b)=>a.vence1<b.vence1?1:-1),u=L[0]||{};
+    return `<div class="pn"><h6>${esc((SUC[s]+' · '+(u.empresa||'luz')).toUpperCase())} <span>${u.cuenta?'cuenta '+esc(u.cuenta):''}</span></h6>${L.length?`<div class="vt"><table><tr><th>Vence</th><th>2do</th><th>Boleta</th><th>kWh</th><th>Estado</th></tr>${L.map(v=>`<tr><td>${ddmm(v.vence1)}/${v.vence1.slice(2,4)}${v.nota?`<small>${esc(v.nota)}</small>`:''}</td><td>${v.vence2?ddmm(v.vence2):'—'}</td><td>${v.importe!=null?money(v.importe):'—'}${!v.pagada&&v.saldo!=null?`<small>falta pagar ${money(v.saldo)}</small>`:''}</td><td>${v.kwh!=null?nf(v.kwh):'—'}</td><td>${v.pagada?`<button class="btn" data-vcno="${v.id}" title="Tocá para volver a marcarla sin pagar">Pagada ✓${v.pagada_el?' '+ddmm(v.pagada_el):''}</button>`:`<button class="btn gold" data-vcok="${v.id}">Marcar pagada</button> <button class="btn" data-vcdel="${v.id}">Borrar</button>`}</td></tr>`).join('')}</table></div>`:'<div class="empty">Sin boletas cargadas.</div>'}</div>`}).join('');
+  return `<div class="status">${SUCS.map(s=>tile(luzEstado(d,s))).join('')}</div><div class="two" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">${car}</div>
+  <div class="pn"><h6>CARGAR UNA BOLETA DE LUZ <span>si ya está esa fecha, la actualiza</span></h6><div class="form vf">
+  <label class="muted">Local<select id="vcS">${SUCS.map(s=>`<option value="${s}">${SUC[s]}</option>`).join('')}</select></label><label class="muted">1er vencimiento<input id="vc1" type="date"></label><label class="muted">2do (si tiene)<input id="vc2" type="date"></label><label class="muted">Importe<input id="vcM" type="number" min="0" step="0.01"></label><label class="muted">kWh (opcional)<input id="vcK" type="number" min="0"></label><button class="btn gold" id="vcOk" style="padding:10px">Guardar</button></div>
+  <div class="muted" style="margin-top:8px">Naranja: faltan 5 días o menos, o todavía no cargaste la boleta del mes. Rojo: vence mañana, hoy o ya venció.</div></div>`;
 }
 
 /* ---------- Google Ads ---------- */
@@ -297,6 +325,7 @@ function adsEstado(d){
 /* ---------- lo que hay que resolver ---------- */
 function pendientes(d){
   const L=[],loc=locales(d),fp=fabProd(d),T=estado(d);
+  for(const t of T.filter(t=>t.id.startsWith('luz-')&&(t.n==='r'||t.n==='o')))L.push({n:t.n,b:t.h+': '+t.v.toLowerCase(),s:t.s,tab:'venc'});
   for(const t of (d.transf||[]).filter(t=>t.estado==='pedida'))L.push({n:'o',b:'Transferencia '+t.numero+' para autorizar',s:(SUC[t.origen]||t.origen)+' → '+(SUC[t.destino]||t.destino)+': '+trItems(t),tab:'stock'});
   for(const t of (d.transf||[]).filter(t=>t.estado==='autorizada'))L.push({n:'o',b:'Transferencia '+t.numero+' sin confirmar en '+(SUC[t.destino]||t.destino),s:'Autorizada el '+diaHora(t.resuelto_en)+': '+trItems(t),tab:'stock'});
   for(const t of T.filter(t=>t.id.startsWith('cierre')&&t.n==='r'))L.push({n:'r',b:t.h+': '+t.v.toLowerCase(),s:t.s,tab:t.tab});
@@ -637,7 +666,7 @@ function vVentas(d){
   return `<div class="sub"><button class="${CC.vv==='mes'?'on':''}" data-vv="mes">Mes</button><button class="${CC.vv==='dias'?'on':''}" data-vv="dias">Día a día</button></div>`+(CC.vv==='mes'?vVentasMes(d):vVentasDias(d));
 }
 
-const VISTAS={resumen:vResumen,ventas:vVentas,stock:vStock,fabrica:vFabrica,mayorista:vMayorista,app:vApp,ads:vAds};
+const VISTAS={resumen:vResumen,ventas:vVentas,stock:vStock,fabrica:vFabrica,mayorista:vMayorista,app:vApp,ads:vAds,venc:vVenc};
 function dibujar(){
   const d=CC.d;if(!d)return;
   const T=estado(d),c={g:0,o:0,r:0};T.forEach(t=>c[t.n]!=null&&c[t.n]++);
@@ -649,24 +678,35 @@ function dibujar(){
 async function cargar(){
   $('#estado').textContent='Actualizando…';
   const opc=p=>Promise.resolve(p).then(r=>r&&!r.error?r.data:null,()=>null);
-  const [{data,error},mt,cr,tl,lv]=await Promise.all([sb.rpc('centro_control'),
+  const [{data,error},mt,cr,tl,lv,vc]=await Promise.all([sb.rpc('centro_control'),
     sb.from('ventas_metas').select('mes,sucursal_id,meta').order('mes'),
     sb.from('dias_cerrados').select('fecha,motivo').order('fecha'),
-    opc(sb.rpc('transferencias_lista',{p_dias:30})),opc(sb.rpc('stock_locales_vivo'))]);
+    opc(sb.rpc('transferencias_lista',{p_dias:30})),opc(sb.rpc('stock_locales_vivo')),
+    opc(sb.from('vencimientos').select('*').order('vence1',{ascending:false}).limit(60))]);
   if(error){$('#estado').textContent='';$('#vista').innerHTML='<div class="err">No pude leer la base: '+esc(error.message)+'</div>';return}
-  data.metas=mt.data||[];data.cerrados=cr.data||[];data.transf=tl||[];data.locvivo=lv;CC.d=data;data.esp=diaVer(data);$('#estado').textContent='';dibujar();
+  data.metas=mt.data||[];data.cerrados=cr.data||[];data.transf=tl||[];data.locvivo=lv;data.venc=vc;CC.d=data;data.esp=diaVer(data);$('#estado').textContent='';dibujar();
 }
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async e=>{
   if(e.target.id==='ddv'||e.target.id==='ddX')return cerrarDia();
   const dd=e.target.closest('[data-dia]');if(dd&&CC.d)return abrirDia(dd.dataset.dia);
-  const b=e.target.closest('[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar');if(!b)return;
+  const b=e.target.closest('[data-vcok],[data-vcno],[data-vcdel],#vcOk,[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar');if(!b)return;
   if(b.id==='recargar')return cargar();
   if(b.dataset.trok||b.dataset.trno){const id=Number(b.dataset.trok||b.dataset.trno),ok=!!b.dataset.trok,t=(CC.d.transf||[]).find(x=>x.id===id);
     let nota=null;if(ok){if(!confirm('¿Autorizás la '+(t?t.numero+' de '+SUC[t.origen]+' a '+SUC[t.destino]+': '+trItems(t):'transferencia')+'?'))return}
     else{nota=prompt('¿Por qué la rechazás? (opcional)','');if(nota===null)return}
     b.disabled=true;const r=await sb.rpc('resolver_transferencia',{p_id:id,p_autorizar:ok,p_nota:nota||null});b.disabled=false;if(r.error)return alert(r.error.message);return cargar()}
+  if(b.dataset.vcok||b.dataset.vcno||b.dataset.vcdel){const id=Number(b.dataset.vcok||b.dataset.vcno||b.dataset.vcdel),v=(CC.d.venc||[]).find(x=>x.id===id);if(!v)return;
+    const q='la boleta de '+v.empresa+' de '+SUC[v.sucursal_id]+' que vence el '+ddmm(v.vence1);
+    if(!confirm(b.dataset.vcok?'¿Marcar como pagada '+q+'?':b.dataset.vcno?'¿Volver a marcar sin pagar '+q+'?':'¿Borrar '+q+'?'))return;
+    const t=sb.from('vencimientos'),r=await(b.dataset.vcdel?t.delete():t.update(b.dataset.vcok?{pagada:true,pagada_el:hoyBA(CC.d)}:{pagada:false,pagada_el:null})).eq('id',id);
+    if(r.error)return alert(r.error.message);return cargar()}
+  if(b.id==='vcOk'){const s=$('#vcS').value,v1=$('#vc1').value,v2=$('#vc2').value,m=$('#vcM').value,kw=$('#vcK').value;
+    if(!v1)return alert('Poné el primer vencimiento.');if(v2&&v2<v1)return alert('El segundo vencimiento no puede ser anterior al primero.');
+    const u=(CC.d.venc||[]).find(x=>x.sucursal_id===s)||{},f={sucursal_id:s,servicio:'luz',empresa:u.empresa||(s==='bonpland'?'Edenor':'Edesur'),cuenta:u.cuenta||null,vence1:v1};
+    if(v2)f.vence2=v2;if(m!==''){f.importe=Number(m);f.saldo=null}if(kw!=='')f.kwh=Number(kw);
+    b.disabled=true;const r=await sb.from('vencimientos').upsert(f,{onConflict:'sucursal_id,servicio,vence1'});b.disabled=false;if(r.error)return alert(r.error.message);return cargar()}
   if(b.dataset.vv){CC.vv=b.dataset.vv;return dibujar()}
   if(b.id==='mtOk'){const mes=$('#mtMes').value+'-01',filas=SUCS.map(s=>({mes,sucursal_id:s,meta:Number($('#mt_'+s).value)})).filter(x=>x.meta>0);
     if(!filas.length)return alert('Poné al menos una meta.');const r=await sb.from('ventas_metas').upsert(filas,{onConflict:'mes,sucursal_id'});if(r.error)return alert(r.error.message);CC.ymMeta=null;return cargar()}
@@ -745,6 +785,6 @@ $('#salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
 document.addEventListener('change',e=>{if(e.target.id==='mtMes'){CC.ymMeta=e.target.value;dibujar()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CC.d)cargar()});
 (async()=>{const {data}=await sb.auth.getSession();if(data.session)start()})();
-window.CCtest={detalleDia,mesCalc,mediosMes,estado,pendientes,aviso,adsCalc,ventasPorDia,fabNivel,movimientos,scriptAds,CC,dibujar,VISTAS};
+window.CCtest={luzEstado,vVenc,detalleDia,mesCalc,mediosMes,estado,pendientes,aviso,adsCalc,ventasPorDia,fabNivel,movimientos,scriptAds,CC,dibujar,VISTAS};
 </script>
 </body></html>
