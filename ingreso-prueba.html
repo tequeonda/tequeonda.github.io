@@ -628,7 +628,7 @@ function buildTicketHTML(orden, copyNum){
   const lines = catalog.filter(p=>qtys[p.id]>0);
   const cats = [...new Set(lines.map(p=>p.cat))];
   let totalMonto=0, totalPacks=0, totalUReal=0;
-  lines.forEach(p=>{const pu=p.porUnid||1; totalMonto+=qtys[p.id]*prices[p.id]; totalPacks+=qtys[p.id]; totalUReal+=qtys[p.id]*pu;});
+  lines.forEach(p=>{const pu=p.porUnid||1; totalMonto+=qtys[p.id]*prices[p.id]; if(pu>1)totalPacks+=qtys[p.id]; totalUReal+=qtys[p.id]*pu;});
 
   let h = `<div class="ticket" id="ticket-${copyNum}">
   <div class="copy-label">${lbl}</div>
@@ -1338,7 +1338,7 @@ function ingPayload(o){
       return {cod:ING_COD[it.id]||it.abbr||it.id,label:it.label||'',qty:Number(it.qty)||0,pu:u.pu,ur:u.ur,price:Number(it.price)||0,sub:Number(it.sub)||0};})};
 }
 var SB=SBSync({
-  pend:'tq_ingresoprueba_pend',alCambiarSesion:function(){if(typeof irCargar==='function')irCargar(true);ingRefrescarNumero();},roles:['fabrica','admin'],
+  pend:'tq_ingresoprueba_pend',alCambiarSesion:function(){if(typeof irCargar==='function')irCargar(true);ingRefrescarNumero();if(typeof prCargar==='function')prCargar();},roles:['fabrica','admin'],
   tipos:{envio:{nombreLista:'órdenes de ingreso',
     lista:function(){return loadHistory();},
     clave:function(o){return o&&(o.ts?'t'+o.ts:(o.num?'n'+o.num:null));},
@@ -1558,6 +1558,86 @@ function trCancelar(id){
   sb.rpc('cancelar_transferencia',{p_id:id}).then(function(r){if(r.error)throw r.error;TR.msg='Pedido cancelado.';TR.msgErr=false;})
     .catch(function(e){TR.msg='No se pudo cancelar ('+String(e&&e.message||'sin señal')+').';TR.msgErr=true;}).then(trAbrir);
 }
+</script>
+<script>
+/* ===== Precios de la orden de ingreso desde la base (paso 11) =====
+   Los precios son los mismos en todos los teléfonos. La fábrica los ve en pantalla y en el ticket,
+   pero solo el director (admin) los cambia; al cambiarlos se guardan para todos. */
+var PR={base:{},timers:{},cargado:false};
+var PR_CATS=['EMPANADAS','PASTELITOS','TEQUEÑOS'];
+function prEsAdmin(){return typeof SB!=='undefined'&&!!SB.user&&SB.rol==='admin';}
+function prSoloVer(){return typeof SB!=='undefined'&&!!SB.user&&SB.rol!=='admin';}
+function prAviso(txt,err){
+  var t=document.getElementById('prToast');
+  if(!t){t=document.createElement('div');t.id='prToast';
+    t.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;padding:9px 14px;border-radius:8px;font:600 13px system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:90vw;text-align:center';
+    document.body.appendChild(t);}
+  t.textContent=txt;t.style.background=err?'#e23b3b':'#00a82d';t.style.color='#fff';t.style.display='block';
+  clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},err?6000:2500);
+}
+function prBloquear(){
+  var ver=prSoloVer();
+  catalog.forEach(function(p){var el=document.getElementById('price-'+p.id);if(!el)return;
+    el.readOnly=ver;el.style.opacity=ver?'0.8':'';
+    el.title=ver?'Precio fijado por Antonio':(prEsAdmin()?'Lo que pongas acá queda para todos los teléfonos':'');});
+}
+// completa con la lista de la base las órdenes de este teléfono desde el 14/12 que salieron con precio 0
+function prArreglarHistorial(){
+  var h=loadHistory(),cambio=false;
+  h.forEach(function(o){
+    if(String(o.fecha||'').slice(0,10)<'2026-12-14')return;
+    var t=0,toc=false;
+    (o.items||[]).forEach(function(it){
+      var c=ING_COD[it.id],v=c?PR.base[c]:0;
+      if(!(Number(it.price)>0)&&v>0){it.price=v;it.sub=(Number(it.qty)||0)*v;toc=true;}
+      t+=Number(it.sub)||0;});
+    if(toc){o.total=t;cambio=true;}
+  });
+  if(cambio){saveHistory(h);if(typeof renderHistory==='function')renderHistory();}
+}
+function prCargar(){
+  prBloquear();
+  if(!(typeof SB!=='undefined'&&SB.puede()))return Promise.resolve();
+  return sb.from('precios_ingreso').select('codigo,precio').then(function(r){
+    if(r.error)return;
+    PR.base={};(r.data||[]).forEach(function(x){PR.base[x.codigo]=Number(x.precio)||0;});PR.cargado=true;
+    catalog.forEach(function(p){
+      var c=ING_COD[p.id];if(!c||!(c in PR.base)||PR.timers[p.id])return;
+      prices[p.id]=PR.base[c];savePrice(p.id,prices[p.id]);
+      var el=document.getElementById('price-'+p.id);if(el&&document.activeElement!==el)el.value=prices[p.id]||'';
+    });
+    recalc();prBloquear();prArreglarHistorial();
+  }).catch(function(){});
+}
+// el director cambia un precio: queda para todos. La fábrica no puede cambiarlo.
+(function(){var orig=onPriceChange;
+  onPriceChange=function(id,v){
+    if(prSoloVer()){var el=document.getElementById('price-'+id);if(el)el.value=prices[id]||'';return;}
+    orig(id,v);
+    var c=ING_COD[id];if(!prEsAdmin()||!c)return;
+    clearTimeout(PR.timers[id]);
+    PR.timers[id]=setTimeout(function(){
+      var val=prices[id]||0;
+      sb.rpc('guardar_precio_ingreso',{p_codigo:c,p_precio:val}).then(function(r){
+        delete PR.timers[id];
+        if(r.error){prAviso('No se guardó el precio de '+c+' ('+r.error.message+')',true);return;}
+        PR.base[c]=val;prAviso('Precio de '+c+' guardado para todos: '+fmt(val));
+      });
+    },900);
+  };})();
+// aviso antes de generar si un tequeño, pastelito o empanada va sin precio
+(function(){var orig=generarOrden;
+  generarOrden=function(){
+    var falta=catalog.filter(function(p){return qtys[p.id]>0&&!(prices[p.id]>0)&&PR_CATS.indexOf(p.cat)>=0;});
+    if(falta.length){
+      var msg='Sin precio: '+falta.map(function(p){return p.label;}).join(', ')+'.\n'
+        +(prSoloVer()?'Avisale a Antonio para que lo cargue. ':'')+'Si seguís, esos productos salen en $0.\n\n¿Generar igual?';
+      if(!confirm(msg))return;
+    }
+    return orig.apply(this,arguments);
+  };})();
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')prCargar();});
+prBloquear();
 </script>
 </body>
 </html>
