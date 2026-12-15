@@ -4409,6 +4409,44 @@ document.getElementById('toIOS').onclick=function(e){ if(e.target===this) this.c
 // En iPhone (Safari) no hay evento automático: mostramos el cartel con instrucciones
 if((esIOS || desdeQR) && !instalada) programarCartel();
 
+/* ---------- CARTEL "ACTIVÁ LOS AVISOS" ---------- */
+(function(){
+  var el=document.createElement('div'); el.id='toAvisos'; el.className='to-inst';
+  el.innerHTML='<img src="/favicon-192.png" alt=""><div style="flex:1;min-width:0"><b>Activá los avisos 🔔</b><small>Te avisamos cuando tu pedido está listo</small></div><button class="ok" id="toAvOk">Activar</button><button class="x" id="toAvX" aria-label="Cerrar">✕</button>';
+  (document.querySelector('.phone')||document.body).appendChild(el);
+  function hoyBA(){ try{ return new Date().toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}); }catch(e){ return new Date().toDateString(); } }
+  function cerrar(descartado){ el.classList.remove('on'); if(TO.avTimer){ clearTimeout(TO.avTimer); TO.avTimer=null; }
+    if(descartado){ lsSet('to_av_x', String(Date.now())); lsSet('to_av_n', String(Number(lsGet('to_av_n')||0)+1)); } }
+  TO.cartelAvisosPuede=function(){
+    if(!puedePush || TO.avisosOn) return false;
+    if(Notification.permission==='denied') return false;          // bloqueado: no se puede volver a preguntar
+    if(!instalada) return false;                                  // solo a quien tiene la app instalada
+    if(TO.hoyDoble && TO.hoyDoble()) return false;                // martes y miércoles ya está el de puntos dobles
+    if(Number(lsGet('to_av_n')||0) >= 3) return false;            // cerrado 3 veces: no vuelve más
+    if(Date.now()-Number(lsGet('to_av_x')||0) < 7*24*3600*1000) return false; // cerrado: vuelve a los 7 días
+    if(lsGet('to_av_dia')===hoyBA()) return false;                // como mucho una vez por día
+    var inst=document.getElementById('toInst'); if(inst && inst.classList.contains('on')) return false;
+    if(TO.instTimer) return false;                                // esta visita ya le toca el de "Instalá la app"
+    var ini=document.getElementById('s-inicio'); if(ini && !ini.classList.contains('active')) return false;
+    if(document.querySelector('.to-modal.on')) return false;
+    return true;
+  };
+  TO.mostrarCartelAvisos=function(){
+    if(!TO.cartelAvisosPuede()) return false;
+    lsSet('to_av_dia', hoyBA()); el.classList.add('on');
+    TO.avTimer=setTimeout(function(){ cerrar(false); }, 12000);
+    return true;
+  };
+  setTimeout(TO.mostrarCartelAvisos, 7000);
+  G('toAvOk').onclick=function(e){ e.stopPropagation(); cerrar(false); TO.activarAvisos(null); };
+  G('toAvX').onclick=function(e){ e.stopPropagation(); cerrar(true); };
+  G('toAvX').addEventListener('touchend',function(e){ e.preventDefault(); e.stopPropagation(); cerrar(true); });
+  el.addEventListener('click',function(e){ if(!e.target.closest('#toAvOk')) cerrar(true); });
+  document.querySelectorAll('.screen').forEach(function(sc){
+    sc.addEventListener('scroll',function(){ if(el.classList.contains('on') && sc.scrollTop>40) cerrar(false); },{passive:true});
+  });
+})();
+
 /* ---------- CARRITO DESTACADO ---------- */
 var _updateBadge = updateBadge, _cantPrev = 0;
 updateBadge = function(){
