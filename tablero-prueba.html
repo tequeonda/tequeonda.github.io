@@ -153,6 +153,9 @@ function ultimoAbierto(s){while(!abierto(s))s=add(s,-1);return s}
 /* día que se muestra: el turno en curso apenas un local guarda su caja o su cierre; si no, el último día abierto */
 function diaVer(d){const t=d.turno;if((d.ventas||[]).some(v=>v.fecha===t)||(d.cierres||[]).some(c=>c.fecha===t))return t;return ultimoAbierto(d.ayer)}
 const enCurso=(d,f)=>f===d.turno;
+/* hoy en Buenos Aires y el lunes de esta semana (para mayorista, que no depende del cierre de los locales) */
+const hoyBA=d=>new Date(d.ahora||Date.now()).toLocaleDateString('en-CA',{timeZone:TZ});
+const lunHoy=d=>{const h=hoyBA(d);return add(h,-((dow(h)+6)%7))};
 
 /* ---------- ventas ---------- */
 function ventasPorDia(d){
@@ -203,6 +206,9 @@ function trPanel(d,todas){
   const L=(d.transf||[]).filter(t=>todas||t.estado==='pedida');if(!L.length)return todas?'<div class="pn"><h6>TRANSFERENCIAS ENTRE LOCALES</h6><div class="empty">Sin transferencias en los últimos 30 días. Se piden desde la app de ingreso.</div></div>':'';
   return `<div class="pn tr"><h6>TRANSFERENCIAS ENTRE LOCALES <span>${L.filter(t=>t.estado==='pedida').length} para autorizar</span></h6>${L.map(t=>`<div class="it trit"><span class="led ${t.estado==='pedida'?'o':t.estado==='autorizada'?'b':t.estado==='recibida'?'g':'n'}"></span><div><b>${esc(t.numero)} · ${esc(SUC[t.origen]||t.origen)} → ${esc(SUC[t.destino]||t.destino)}</b><small>${esc(trItems(t))}</small>${t.nota?`<small>Motivo: ${esc(t.nota)}${t.pedido_por?' · pidió '+esc(t.pedido_por):''}</small>`:t.pedido_por?`<small>Pidió ${esc(t.pedido_por)} · ${esc(diaHora(t.pedido_en))}</small>`:''}${t.recibido_nota?`<small>Al recibir: ${esc(t.recibido_nota)}</small>`:''}</div>${t.estado==='pedida'?`<span class="trb"><button class="btn gold" data-trok="${t.id}">Autorizar</button><button class="btn" data-trno="${t.id}">Rechazar</button></span>`:`<span class="tre">${esc(TR_EST[t.estado]||t.estado)}</span>`}</div>`).join('')}<div class="muted" style="margin-top:6px">Al autorizar, el local que recibe la ve en su cierre. Cuando la confirma, se resta del local que manda y se suma al que recibe. La fábrica no cambia.</div></div>`;
 }
+/* orden dentro de cada categoría: primero los que fijó Antonio, después lo que más sale (locales + mayorista por día) */
+const ORDEN_FIJO={'TEQUEÑOS':['TO','TF'],'EMPANADAS':['EME','EPO','EJQ'],'PASTELITOS':['PME','PPO','PJQ']};
+function rotacion(p){return p?Object.values(p.consumo||{}).reduce((a,x)=>a+num(x),0)+num(p.may_dia):0}
 const CAT_ORD=['TEQUEÑOS','PASTELITOS','EMPANADAS','CACHITOS','POSTRES','BEBIDAS','SALSAS','ACEITE','CAJAS'];
 
 /* ---------- el estado de cada parte ---------- */
@@ -388,6 +394,9 @@ function mapa(d,filtro){
   const lv=x=>x?NIV[x.nivel]||'n':'n';const rv=recMap(d),upk=c=>fp[c]&&fp[c].unidad==='pack'?num(fp[c].upk):1;
   const pasa=r=>filtro==='todo'||(filtro==='rojo'&&[r.f.c,lv(r.b),lv(r.h)].some(x=>x==='r'||x==='x'))||(filtro==='bajo'&&[r.f.c,lv(r.b),lv(r.h)].some(x=>x==='r'||x==='o'||x==='x'));
   const cats=[...new Set(filas.map(r=>r.cat))].sort((a,b)=>{const ia=CAT_ORD.indexOf(a),ib=CAT_ORD.indexOf(b);return(ia<0?99:ia)-(ib<0?99:ib)});
+  filas.forEach((r,i)=>{r.i=i;r.rot=rotacion(fp[r.c])});
+  const fij=(cat,c)=>{const l=ORDEN_FIJO[cat]||[],i=l.indexOf(c);return i<0?99:i};
+  filas.sort((a,b)=>fij(a.cat,a.c)-fij(b.cat,b.c)||b.rot-a.rot||a.i-b.i);
   let h='';for(const cat of cats){const rs=filas.filter(r=>r.cat===cat&&pasa(r));if(!rs.length)continue;
     h+=`<tr class="hc"><td colspan="4">${esc(cat)}</td></tr>`+rs.map(r=>`<tr><td>${esc(r.nombre)}</td><td class="c ${fp[r.c]?r.f.c:'n'}">${fp[r.c]?esc(r.f.t):'—'}</td><td class="c ${lv(r.b)}">${esc(locTxt(r.b))}${r.b||rv.bonpland&&rv.bonpland[r.c]?`<small class="rc">${esc(recTxt(d,'bonpland',r.c,upk(r.c)))}</small>`:''}</td><td class="c ${lv(r.h)}">${esc(locTxt(r.h))}${`<small class="rc">${esc(recTxt(d,'humberto-primo',r.c,upk(r.c)))}</small>`}</td></tr>`).join('')}
   const fc=d.fabrica&&d.fabrica.conteo,cf=(d.cierres||[]).map(c=>ddmm(c.fecha));
@@ -403,7 +412,7 @@ function vResumen(d){
   const lun=add(esp,-((dow(esp)+6)%7)),{w,wp}=semanaComp(m,lun,esp);
   const bp=m[esp]&&m[esp].bonpland;
   const pa=((d.app&&d.app.pedidos)||[]).filter(p=>p.turno>add(esp,-7)&&p.turno<=esp&&p.estado!=='rechazado');
-  const mp=((d.mayorista&&d.mayorista.pedidos)||[]).filter(p=>p.fecha>=lun&&p.fecha<=esp&&p.estado!=='cancelado');
+  const lunM=lunHoy(d),mp=((d.mayorista&&d.mayorista.pedidos)||[]).filter(p=>p.fecha>=lunM&&p.estado!=='cancelado');
   const cl=(d.app&&d.app.clientes)||{};const k=adsCalc(d);
   return `${trPanel(d,false)}<div class="sec">ESTADO DEL SISTEMA · ¿SE CARGÓ TODO?</div><div class="status">${T.map(tile).join('')}</div>
   <div class="sec">NÚMEROS</div><div class="kpis">
@@ -462,8 +471,8 @@ function vFabrica(d){
    <div class="pn"><h6>PRODUCCIÓN <span>últimos 14 días</span></h6>${pr||'<div class="empty">Sin reportes de producción.</div>'}<div class="muted" style="margin-top:8px">El detalle completo está en la app de fábrica.</div></div></div>`;
 }
 function vMayorista(d){
-  const mp=(d.mayorista&&d.mayorista.pedidos)||[],esp=d.esp,lun=add(esp,-((dow(esp)+6)%7));
-  const sem=mp.filter(p=>p.fecha>=lun&&p.estado!=='cancelado'),mes=mp.filter(p=>p.fecha>=d.turno.slice(0,8)+'01'&&p.estado!=='cancelado');
+  const mp=(d.mayorista&&d.mayorista.pedidos)||[],lun=lunHoy(d);
+  const sem=mp.filter(p=>p.fecha>=lun&&p.estado!=='cancelado'),mes=mp.filter(p=>p.fecha>=hoyBA(d).slice(0,8)+'01'&&p.estado!=='cancelado');
   const deu=mp.filter(p=>num(p.deuda)>0).sort((a,b)=>num(b.deuda)-num(a.deuda));
   const ab=mp.filter(p=>!['entregado','cancelado'].includes(p.estado));
   const row=p=>`<tr><td>${esc(p.cliente)}</td><td>${esc(p.numero)}</td><td>${ddmm(p.fecha)}</td><td>${esc(p.estado)}</td><td>${money(p.monto)}</td><td>${num(p.deuda)?'<b style="color:#ff8a8a">'+money(p.deuda)+'</b>':'✓'}</td></tr>`;
