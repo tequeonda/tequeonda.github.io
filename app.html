@@ -4491,7 +4491,7 @@ if((esIOS || desdeQR) && !instalada) programarCartel();
   (document.querySelector('.phone')||document.body).appendChild(el);
   function hoyBA(){ try{ return new Date().toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}); }catch(e){ return new Date().toDateString(); } }
   function cerrar(descartado){ el.classList.remove('on');
-    if(descartado){ lsSet('to_av_x', String(Date.now())); lsSet('to_av_n', String(Number(lsGet('to_av_n')||0)+1)); } }
+    if(descartado && !/[?&]veravisos\b/.test(location.search)){ lsSet('to_av_x', String(Date.now())); lsSet('to_av_n', String(Number(lsGet('to_av_n')||0)+1)); } }
   TO.cartelAvisosPuede=function(){
     if(!puedePush || TO.avisosOn) return false;
     if(Notification.permission==='denied') return false;          // bloqueado: no se puede volver a preguntar
@@ -4511,7 +4511,10 @@ if((esIOS || desdeQR) && !instalada) programarCartel();
     lsSet('to_av_dia', hoyBA()); el.classList.add('on');
     return true;
   };
-  setTimeout(TO.mostrarCartelAvisos, 7000);
+  // ?veravisos: muestra la tarjeta para verla, sin reglas y sin anotar nada (no cambia lo que ven los clientes)
+  var verAv = /[?&]veravisos\b/.test(location.search);
+  if(verAv) setTimeout(function(){ el.classList.add('on'); }, 1500);
+  else setTimeout(TO.mostrarCartelAvisos, 7000);
   G('toAvOk').onclick=function(e){ e.stopPropagation(); cerrar(false); TO.activarAvisos(null); };
   G('toAvNo').onclick=function(e){ e.stopPropagation(); cerrar(true); };
   el.addEventListener('click',function(e){ if(e.target===el) cerrar(true); });   // tocar afuera = "Ahora no"
