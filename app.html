@@ -3084,6 +3084,12 @@ async function miId(){
   return u.id;
 }
 var ph=document.querySelector('.phone'); if(ph){ ['toLoading','toReg','toInst','toIOS','toAndroid','toFiesta'].forEach(function(i){ ph.appendChild(document.getElementById(i)); }); }
+/* Combo agotado si falta uno de sus productos fijos en ese local */
+TO.combosComp = [];
+TO.sumarCombos = function(map){
+  (TO.combosComp||[]).forEach(function(c){ Object.keys(map).forEach(function(s){ if(map[s][c.producto_id]) map[s][c.combo_id]=1; }); });
+  return map;
+};
 async function boot(){
   try{
     var uid = await miId();
@@ -3098,11 +3104,13 @@ async function boot(){
       sb.from('clientes').select('*').eq('id',uid).maybeSingle(),
       sb.from('bebidas_combo').select('*').eq('activo',true).order('orden'),
       sb.from('canjes').select('*').eq('activo',true).order('orden'),
-      sb.from('pedidos').select('id',{count:'exact',head:true}).eq('cliente_id',uid).eq('estado','retirado')
+      sb.from('pedidos').select('id',{count:'exact',head:true}).eq('cliente_id',uid).eq('estado','retirado'),
+      sb.from('combo_componentes').select('combo_id,producto_id')
     ]);
     q.forEach(function(x){ if(x.error) throw x.error; });
     TO.cats=q[0].data; TO.prods=q[1].data; TO.sucs=q[2].data;
     q[3].data.forEach(function(a){ (TO.agotados[a.sucursal_id]=TO.agotados[a.sucursal_id]||{})[a.producto_id]=1; });
+    TO.combosComp = (q[11] && !q[11].error && q[11].data) || []; TO.sumarCombos(TO.agotados);
     if(q[4].data[0]) TO.cfg=q[4].data[0];
     q[5].data.forEach(function(t){ if(t.clave==='modo_pago') TO.modo=t.valor; if(t.clave==='cintillo_color') TO.cintillo=t.valor; if(t.clave==='vapid_publica') TO.vapid=t.valor; });
     TO.promos=q[6].data; TO.cliente=q[7].data;
@@ -4509,6 +4517,7 @@ TO.refrescarAgotados = async function(){
     var r = await sb.from('stock_sucursal').select('producto_id,sucursal_id,agotado').eq('agotado',true);
     if(r.error || !r.data) return [];
     var nuevo = {}; r.data.forEach(function(a){ (nuevo[a.sucursal_id]=nuevo[a.sucursal_id]||{})[a.producto_id]=1; });
+    TO.sumarCombos(nuevo);
     var cambio = TO.agotKey(nuevo) !== TO.agotKey(TO.agotados);
     TO.agotados = nuevo; TO.agotT = Date.now();
     var ago = nuevo[TO.suc]||{}, pid = function(c){ return c.id || TO.byName[c.n]; }, fuera = cart.filter(function(c){ return ago[pid(c)]; });

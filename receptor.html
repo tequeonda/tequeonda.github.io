@@ -795,6 +795,73 @@ function resumenPed(p){
 }
 function faltaTxt(m){return m<=0?'ya es la hora':'en '+(m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min')}
 function horaMenos(h,min){const [a,b]=String(h).split(':').map(Number);const t=new Date();t.setHours(a,b-min,0,0);return t.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})}
+/* ---------- COMBOS AGOTADOS y CANCELAR PEDIDO ---------- */
+let comboComp=[], agoSuc={};
+async function cargarAgotados(){
+  if(!suc)return;
+  const [cc,s]=await Promise.all([
+    sb.from('combo_componentes').select('combo_id,producto_id,cantidad'),
+    sb.from('stock_sucursal').select('producto_id,agotado').eq('sucursal_id',suc).eq('agotado',true)]);
+  if(!cc.error)comboComp=cc.data||[];
+  if(!s.error){agoSuc={};(s.data||[]).forEach(x=>{agoSuc[x.producto_id]=1});}
+}
+function nomP(id){return prods[id]||id}
+function faltanCombo(id,A){A=A||agoSuc;return comboComp.filter(c=>c.combo_id===id&&A[c.producto_id]).map(c=>nomP(c.producto_id))}
+function faltanPedido(p){const f=[];(p.pedido_items||[]).forEach(i=>{if(agoSuc[i.producto_id])f.push(nomP(i.producto_id));faltanCombo(i.producto_id).forEach(x=>f.push(x))});return [...new Set(f)]}
+const _cargarCx=cargar;
+cargar=async function(){try{await cargarAgotados()}catch(e){} return _cargarCx.apply(this,arguments)};
+const _cardCx=card;
+card=function(p){
+  let h=_cardCx(p);
+  if(p.estado==='pagado'){const f=faltanPedido(p);
+    if(f.length)h=h.replace(/<div class="acts/,`<div class="cxw">⚠ Falta en este local: ${esc(f.join(', '))}. Avisale al cliente antes de aceptar.</div><div class="acts`);}
+  if(['aceptado','listo'].includes(p.estado))
+    h=h.replace(/<div class="acts/,`<button class="b sm cxb" data-cx="${p.id}">✕ Cancelar pedido</button><div class="acts`);
+  return h;
+};
+let cxId=null;
+function abrirCx(p){
+  cxId=p.id; $('#cxCod').textContent='#'+(p.codigo||p.id);
+  const mp=p.metodo_pago!=='en_local';
+  $('#cxAv').checked=mp; $('#cxAv').disabled=mp;
+  $('#cxInfo').textContent=mp?'Pagó por MercadoPago: se le devuelve el pago automáticamente y le llega el aviso.'
+    :'Paga en el local: no hay plata que devolver. Si usó TequePuntos o saldo a favor, se le devuelven. No le bloquea pagar en el local.';
+  show('#ovCx');
+}
+const _pintarCx=pintar;
+pintar=function(){
+  _pintarCx();
+  document.querySelectorAll('[data-cx]').forEach(b=>b.onclick=e=>{e.stopPropagation();const p=peds.get(+b.dataset.cx);if(p)abrirCx(p)});
+};
+document.body.insertAdjacentHTML('beforeend',`<div class="overlay" id="ovCx"><div class="box">
+  <h3>Cancelar pedido <span id="cxCod"></span></h3>
+  <select id="cxMot"><option>Se cambió en el local</option><option>Producto agotado</option><option>El cliente se arrepintió</option><option>Otro motivo</option></select>
+  <label style="display:flex;gap:10px;align-items:center;margin:14px 0;font-weight:600"><input type="checkbox" id="cxAv" style="width:22px;height:22px"> Avisarle al cliente por la app</label>
+  <p id="cxInfo" style="font-size:14px;color:var(--muted)"></p>
+  <div class="acts"><button class="b sm" id="cxNo">Volver</button><button class="b no" id="cxOk">Cancelar pedido</button></div></div></div>
+  <style>.cxw{background:#fde2e2;color:#7a1414;font-weight:700;border-radius:8px;padding:6px 8px;margin:0 0 8px}
+  .cxb{width:100%;margin-bottom:8px;color:var(--red);border-color:var(--red)}
+  .cxs{display:block;font-size:12px;color:#8a5a00;font-weight:700}</style>`);
+$('#cxNo').onclick=()=>{show('#ovCx',false);cxId=null};
+$('#cxOk').onclick=async()=>{
+  const p=peds.get(cxId); if(!p){show('#ovCx',false);return}
+  const b=$('#cxOk'); b.disabled=true;
+  const {error}=await sb.rpc('pedido_cancelar',{p_pedido:p.id,p_motivo:$('#cxMot').value,p_avisar:$('#cxAv').checked});
+  b.disabled=false;
+  if(error){toast(error.message,true);return}
+  show('#ovCx',false); cxId=null; peds.delete(p.id); pintar(); toast('Pedido #'+(p.codigo||p.id)+' cancelado');
+};
+const _pintarMenuCx=pintarMenu;
+pintarMenu=function(){
+  _pintarMenuCx();
+  if(!menuData)return;
+  agoSuc=Object.assign({},menuData.ago);
+  document.querySelectorAll('[data-ag]').forEach(b=>{
+    const f=faltanCombo(b.dataset.ag,menuData.ago); if(!f.length||menuData.ago[b.dataset.ag])return;
+    const nm=b.parentElement.querySelector('.nm');
+    if(nm)nm.insertAdjacentHTML('beforeend',`<span class="cxs">Se apaga solo en la app: falta ${esc(f.join(', '))}</span>`);
+  });
+};
 const _cardFull=card;
 card=function(p){
   const full=_cardFull(p);
