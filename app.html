@@ -3439,6 +3439,58 @@ buildExtras = function(p){
   }
   G('dExtras').innerHTML = h;
 };
+/* ---------- SABORES AGOTADOS DENTRO DE COMBOS Y PROMOS ---------- */
+// Un sabor apagado (ej: empanada de mechada) no se ofrece para elegir en combos ni promos surtidas.
+// El combo se apaga solo si con los sabores que quedan ya no se puede armar.
+TO.RELLENO_ID = {emp:{'Carne Mechada':'EME','Carne Molida':'EMO','Pollo':'EPO','Queso':'EQ','Jamon y Queso':'EJQ','Domino':'EDO','Pabellon':'EPA'},past:{'Carne Mechada':'PME','Carne Molida':'PMO','Pollo':'PPO','Queso':'PQ','Papa y Queso':'PPA','Jamon Ahumado y Queso':'PJQ','Pizza':'PPZ'}};
+TO.EMP_COMBO = ['Carne Mechada','Carne Molida','Pollo','Queso','Jamon y Queso','Domino'];
+TO.saborAgotado = function(tipo,nombre,ago){
+  ago = ago || (TO.agotados && TO.agotados[TO.suc]) || {};
+  var id = (TO.RELLENO_ID[tipo]||{})[nombre]; return !!(id && ago[id]);
+};
+TO.tipoGrupo = function(key){
+  if(/^(c|q|q4|q6|pa)$/.test(key)) return 'past';
+  var m = /^g(\d+)$/.exec(key); if(m){ var g = (TO._grp||[])[+m[1]]; return g && g.k==='past' ? 'past' : 'emp'; }
+  return 'emp';
+};
+TO.gruposDe = function(p){
+  var o = (p && p.opciones) || {}, m = o.modal;
+  if(m==='combo') return (o.grupos||[]).map(function(g){ var esP = g.k==='past';
+    return {k:esP?'past':'emp', opts:(g.opts&&g.opts.length)?g.opts:(esP?PAST_C.concat(PAST_Q):TO.EMP_COMBO), n:g.n||1, max:g.max||g.n||1, lim:g.lim||null}; });
+  var R = {p4s:[['past',PAST_C,2,2],['past',PAST_Q,2,2]], p6s:[['past',PAST_C,4,4],['past',PAST_Q,2,2]],
+           pq4:[['past',PAST_Q,4,4]], pq6:[['past',PAST_Q,6,6]], e6:[['emp',TO.EMP_COMBO,6,3]], e12:[['emp',TO.EMP_COMBO,12,6]]};
+  R.p4s_b1 = R.p4s; R.p6s_b2 = R.p6s;
+  return (R[m]||[]).map(function(x){ return {k:x[0], opts:x[1], n:x[2], max:x[3], lim:null}; });
+};
+TO.alcanza = function(g,ago){
+  var cap = 0;
+  g.opts.forEach(function(o){ if(TO.saborAgotado(g.k,o,ago)) return; var c = g.max; if(g.lim && g.lim[o]!=null) c = Math.min(c, g.lim[o]); cap += c; });
+  return cap >= g.n;
+};
+TO.sumarSabores = function(map){
+  (TO.prods||[]).forEach(function(p){ var gs = TO.gruposDe(p); if(!gs.length) return;
+    Object.keys(map).forEach(function(s){ if(gs.some(function(g){ return !TO.alcanza(g, map[s]); })) map[s][p.id] = 1; }); });
+  return map;
+};
+var _sumarCombosSab = TO.sumarCombos;
+TO.sumarCombos = function(map){ _sumarCombosSab(map); return TO.sumarSabores(map); };
+function sinStockTxt(l){ return '<div class="dsec-desc" style="color:#b54708;font-weight:700">Sin stock hoy: '+escH(l.join(', '))+'</div>'; }
+var _rSecSab = rSec;
+rSec = function(key,title,desc,opts,max,maxPer){
+  var t = TO.tipoGrupo(key), fuera = opts.filter(function(o){ return TO.saborAgotado(t,o); });
+  var h = _rSecSab(key,title,desc,opts.filter(function(o){ return fuera.indexOf(o)<0; }),max,maxPer);
+  return fuera.length ? h.replace('<div class="sel-disp"', sinStockTxt(fuera)+'<div class="sel-disp"') : h;
+};
+var _eSecSab = eSec;
+eSec = function(total,maxPer){
+  var base = EMP_REL, fuera = base.filter(function(o){ return TO.saborAgotado('emp',o); }), h;
+  EMP_REL = base.filter(function(o){ return fuera.indexOf(o)<0; });
+  try{ h = _eSecSab(total,maxPer); } finally { var quedan = EMP_REL.length; EMP_REL = base; }
+  h = h.replace(/\d+ rellenos disponibles/, quedan+' rellenos disponibles');
+  return fuera.length ? h.replace('<div class="sel-disp"', sinStockTxt(fuera)+'<div class="sel-disp"') : h;
+};
+var _buildExtrasSab = buildExtras;
+buildExtras = function(p){ TO._grp = (opcionesDe(p).grupos) || []; return _buildExtrasSab(p); };
 // Lo fijo del combo ("Incluye: ...") y el nombre de cada grupo viajan en el detalle y salen en el ticket
 var _addIncluye = addToCart;
 addToCart = function(){
@@ -4531,6 +4583,32 @@ TO.refrescarAgotados = async function(){
     if((cambio || fuera.length) && G('s-carrito').classList.contains('active')) renderCart();
     return fuera;
   }catch(e){ return []; }
+};
+/* Si un sabor elegido en un combo del carrito se agotó, se saca para armarlo de nuevo */
+TO.selAgotado = function(c,ago){
+  if(!c || !c.sel || !c.sel.r) return [];
+  var p = (TO.prods||[]).filter(function(x){ return x.id===c.id; })[0], grp = (p && p.opciones && p.opciones.grupos) || [], f = [];
+  Object.keys(c.sel.r).forEach(function(k){
+    var m = /^g(\d+)$/.exec(k), t = m ? (((grp[+m[1]]||{}).k==='past') ? 'past' : 'emp') : TO.tipoGrupo(k);
+    Object.keys(c.sel.r[k]||{}).forEach(function(o){ if(c.sel.r[k][o]>0 && TO.saborAgotado(t,o,ago) && f.indexOf(o)<0) f.push(o); });
+  });
+  return f;
+};
+var _refrescarSab = TO.refrescarAgotados;
+TO.refrescarAgotados = async function(){
+  var r = await _refrescarSab.apply(this, arguments);
+  try{
+    var ago = (TO.agotados||{})[TO.suc] || {}, sab = [], noms = [];
+    var fuera = cart.filter(function(c){ var f = TO.selAgotado(c,ago); f.forEach(function(x){ if(sab.indexOf(x)<0) sab.push(x); }); return f.length; });
+    if(fuera.length){
+      fuera.forEach(function(c){ if(noms.indexOf(c.n)<0) noms.push(c.n); });
+      cart = cart.filter(function(c){ return fuera.indexOf(c)<0; }); updateBadge();
+      showToast('Se agotó '+sab.join(', ')+'. Saqué '+noms.join(', ')+' del carrito para que lo armes con otro sabor.', 0);
+      if(G('s-carrito') && G('s-carrito').classList.contains('active')) renderCart();
+      return (r||[]).concat(fuera);
+    }
+  }catch(e){}
+  return r;
 };
 setInterval(function(){ if(!document.hidden && TO.sucs.length) TO.refrescarAgotados(); }, 60000);
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && TO.sucs.length && Date.now()-(TO.agotT||0)>20000) TO.refrescarAgotados(); });
