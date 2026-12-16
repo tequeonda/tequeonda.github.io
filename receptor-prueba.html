@@ -808,7 +808,13 @@ async function cargarAgotados(){
 }
 function nomP(id){return prods[id]||id}
 function faltanCombo(id,A){A=A||agoSuc;return comboComp.filter(c=>c.combo_id===id&&A[c.producto_id]).map(c=>nomP(c.producto_id))}
-function faltanPedido(p){const f=[];(p.pedido_items||[]).forEach(i=>{if(agoSuc[i.producto_id])f.push(nomP(i.producto_id));faltanCombo(i.producto_id).forEach(x=>f.push(x))});return [...new Set(f)]}
+const RELLENO_ID={emp:{'Carne Mechada':'EME','Carne Molida':'EMO','Pollo':'EPO','Queso':'EQ','Jamon y Queso':'EJQ','Domino':'EDO','Pabellon':'EPA'},past:{'Carne Mechada':'PME','Carne Molida':'PMO','Pollo':'PPO','Queso':'PQ','Papa y Queso':'PPA','Jamon Ahumado y Queso':'PJQ','Pizza':'PPZ'}};
+function saboresAgotados(i){const f=[],n=String((i.detalle||{}).nota||''),cat=prodCat[i.producto_id]||'';
+  n.split(' - ').forEach(pt=>{let t=null,l=pt;const m=/^(Empanadas|Pastelitos): (.*)$/.exec(pt);
+    if(m){t=m[1]==='Pastelitos'?'past':'emp';l=m[2]}else if(!/^(Incluye|Salsa|Bebida):/.test(pt)){if(cat==='empanadas')t='emp';else if(cat==='pastelitos')t='past'}
+    if(!t)return;l.split(', ').forEach(x=>{const nm=x.replace(/^\d+x /,'');const id=(RELLENO_ID[t]||{})[nm];if(id&&agoSuc[id])f.push(nomP(id))})});
+  return f}
+function faltanPedido(p){const f=[];(p.pedido_items||[]).forEach(i=>{if(agoSuc[i.producto_id])f.push(nomP(i.producto_id));faltanCombo(i.producto_id).forEach(x=>f.push(x));saboresAgotados(i).forEach(x=>f.push(x))});return [...new Set(f)]}
 const _cargarCx=cargar;
 cargar=async function(){try{await cargarAgotados()}catch(e){} return _cargarCx.apply(this,arguments)};
 const _cardCx=card;
