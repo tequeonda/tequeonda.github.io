@@ -809,7 +809,7 @@ async function vencClick(b){
     const lugar=$('#vfL').value,fe=$('#vfD').value,rep=$('#vfR').value,mt=$('#vfM').value,variable=$('#vfV').value==='1',medio=$('#vfP').value,av=Number($('#vfA').value),emp=$('#vfE').value.trim()||null;
     if(!fe)return alert('Poné la fecha del próximo vencimiento.');if(mt!==''&&!(Number(mt)>=0))return alert('El monto tiene que ser un número.');
     const monto=mt===''?null:Number(mt);
-    if(rep==='una'){const r=await sb.from('vencimientos').insert({sucursal_id:null,lugar,servicio:'unico',concepto:c,empresa:emp,vence1:fe,importe:monto,medio_pago:medio,avisar_dias:av});if(r.error)return alert(r.error.message);return cargar()}
+    if(rep==='una'){const r=await sb.from('vencimientos').insert({sucursal_id:null,lugar,servicio:'unico',concepto:c,empresa:emp||'',vence1:fe,importe:monto,medio_pago:medio,avisar_dias:av});if(r.error)return alert(r.error.message);return cargar()}
     let primer=fe.slice(0,8)+'01',tot=null;
     if(rep==='cuotas'){const n=Number($('#vfN').value),t=Number($('#vfT').value);if(!(n>=1&&t>=n))return alert('Poné qué número de cuota es y cuántas son en total.');
       tot=t;primer=restarMeses(primer,n-1)}
