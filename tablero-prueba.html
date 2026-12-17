@@ -746,7 +746,7 @@ function vVenc(d){
   const falta=(CC.vl==='todos'?SUCS:SUCS.filter(s=>s===CC.vl)).map(s=>luzEstado(d,s)).filter(t=>t.v==='Falta cargar la boleta');
   const fila=x=>{const q=diffDias(x.vence,hoy),n=vNivel(x,hoy),deb=x.medio==='debito';
     const sub=[(x.pagada?'pagada'+(x.pagada_el?' el '+ddmm(x.pagada_el):''):cuandoTxt(q))+' · '+ddmm(x.vence),
-      x.pagada?(x.monto!=null?money(x.monto):''):(x.monto==null?'falta el monto':''),x.cuota?'cuota '+x.cuota+' de '+x.cuotas:'',x.medio?VMEDIOS[x.medio]||x.medio:'',x.empresa].filter(Boolean).join(' · ');
+      x.pagada?(x.monto!=null?money(x.monto):''):(x.monto==null?'falta el monto':''),x.cuota?'cuota '+x.cuota+' de '+x.cuotas:'',x.medio?VMEDIOS[x.medio]||x.medio:'',x.empresa,x.nota].filter(Boolean).join(' · ');
     const bt=x.pagada?`<button class="btn" data-vcno="${x.id}" title="Tocá para volver a marcarla sin pagar">Pagada ✓</button>`
       :`<button class="btn" data-vmon="${x.id}" title="Tocá para cambiar el monto" style="font-weight:700;color:#fff">${x.monto==null?'Poner monto':money(x.monto)+' ✏️'}</button> <button class="btn gold" data-vcok="${x.id}">${deb&&q<=0?'¿Se debitó? Sí':'Pagada'}</button>`;
     const cp=(d.vcomp||[]).includes(x.id)?`<button class="btn" data-vcver="${x.id}">Ver comprobante</button>`:`<button class="btn" data-vcup="${x.id}" title="Foto del comprobante">📎</button>`;
