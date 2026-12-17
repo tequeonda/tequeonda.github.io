@@ -746,9 +746,9 @@ function vVenc(d){
   const falta=(CC.vl==='todos'?SUCS:SUCS.filter(s=>s===CC.vl)).map(s=>luzEstado(d,s)).filter(t=>t.v==='Falta cargar la boleta');
   const fila=x=>{const q=diffDias(x.vence,hoy),n=vNivel(x,hoy),deb=x.medio==='debito';
     const sub=[(x.pagada?'pagada'+(x.pagada_el?' el '+ddmm(x.pagada_el):''):cuandoTxt(q))+' · '+ddmm(x.vence),
-      x.monto!=null?money(x.monto):'falta el monto',x.cuota?'cuota '+x.cuota+' de '+x.cuotas:'',x.medio?VMEDIOS[x.medio]||x.medio:'',x.empresa].filter(Boolean).join(' · ');
+      x.pagada?(x.monto!=null?money(x.monto):''):(x.monto==null?'falta el monto':''),x.cuota?'cuota '+x.cuota+' de '+x.cuotas:'',x.medio?VMEDIOS[x.medio]||x.medio:'',x.empresa].filter(Boolean).join(' · ');
     const bt=x.pagada?`<button class="btn" data-vcno="${x.id}" title="Tocá para volver a marcarla sin pagar">Pagada ✓</button>`
-      :`${x.monto==null||!x.luz?`<button class="btn" data-vmon="${x.id}">${x.monto==null?'Poner monto':'Monto'}</button> `:''}<button class="btn gold" data-vcok="${x.id}">${deb&&q<=0?'¿Se debitó? Sí':'Pagada'}</button>`;
+      :`<button class="btn" data-vmon="${x.id}" title="Tocá para cambiar el monto" style="font-weight:700;color:#fff">${x.monto==null?'Poner monto':money(x.monto)+' ✏️'}</button> <button class="btn gold" data-vcok="${x.id}">${deb&&q<=0?'¿Se debitó? Sí':'Pagada'}</button>`;
     const cp=(d.vcomp||[]).includes(x.id)?`<button class="btn" data-vcver="${x.id}">Ver comprobante</button>`:`<button class="btn" data-vcup="${x.id}" title="Foto del comprobante">📎</button>`;
     return `<div class="it"><span class="led ${n}"></span><div><b>${esc(x.concepto)} · ${esc(LUG[x.lugar]||x.lugar||'')}</b><small>${esc(sub)}</small>${x.cuota?`<div class="bar" style="height:6px;margin:5px 0 0;max-width:220px"><i style="width:${Math.round(100*x.cuota/x.cuotas)}%;background:var(--gold)"></i></div>`:''}</div><span class="trb" style="margin-left:auto;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;flex:none">${bt} ${d.vfijos!==null?cp:''}</span></div>`};
   const lista=falta.map(t=>`<div class="it"><span class="led o"></span><div><b>${esc(t.h)}</b><small>Falta cargar la boleta · ${esc(t.s)}</small></div></div>`).join('')+abiertos.map(fila).join('')
@@ -804,8 +804,9 @@ async function vencClick(b){
   if(b.dataset.vmon){const v=(CC.d.venc||[]).find(x=>x.id===Number(b.dataset.vmon));if(!v)return;
     const m=prompt('Monto de '+(v.concepto||'Luz')+' que vence el '+ddmm(v.vence1)+':',v.importe??'');if(m===null)return;const n=Number(String(m).replace(/\./g,'').replace(',','.'));
     if(m!==''&&!(n>=0))return alert('Poné solo el número.');const r=await sb.from('vencimientos').update({importe:m===''?null:n,saldo:null}).eq('id',v.id);if(r.error)return alert(r.error.message);return cargar()}
-  if(b.dataset.vfbaja){const f=(CC.d.vfijos||[]).find(x=>x.id===Number(b.dataset.vfbaja));if(!f||!confirm('¿Dar de baja '+f.concepto+' de '+LUG[f.lugar]+'? Los meses ya cargados quedan.'))return;
-    const r=await sb.from('vencimientos_fijos').update({activo:false}).eq('id',f.id);if(r.error)return alert(r.error.message);return cargar()}
+  if(b.dataset.vfbaja){const f=(CC.d.vfijos||[]).find(x=>x.id===Number(b.dataset.vfbaja));if(!f||!confirm('¿Dar de baja '+f.concepto+' de '+LUG[f.lugar]+'? Se borran sus vencimientos sin pagar desde hoy; lo ya pagado queda.'))return;
+    const r=await sb.from('vencimientos_fijos').update({activo:false}).eq('id',f.id);if(r.error)return alert(r.error.message);
+    const r2=await sb.from('vencimientos').delete().eq('fijo_id',f.id).eq('pagada',false).gte('vence1',hoyBA(CC.d));if(r2.error)alert(r2.error.message);return cargar()}
   if(b.dataset.vcup){CC.vcup=Number(b.dataset.vcup);const i=$('#vcFile');i.value='';return i.click()}
   if(b.dataset.vcver){const r=await sb.from('vencimientos_comprobantes').select('img').eq('venc_id',Number(b.dataset.vcver)).maybeSingle();if(r.error||!r.data)return alert('No pude abrir el comprobante.');return verComp(r.data.img)}
   if(b.id==='vfOk'){let c=$('#vfC').value;if(c==='Otro'){c=$('#vfO').value.trim();if(!c)return alert('Escribí qué es.')}
