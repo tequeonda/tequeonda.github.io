@@ -99,11 +99,12 @@
       const p = pref[s.id] || s.id;
       return `<details class="branch" id="${s.id}">
     <summary><span class="pin">📍</span>
-      <span class="bt"><h2>${esc(s.direccion)}${s.nuevo ? ' <span class="new">¡NUEVO!</span>' : ''}</h2><small>${esc(s.barrio)}</small></span>
+      <span class="bt"><h2>${esc(s.direccion)}${s.nuevo ? ' <span class="new">¡NUEVO!</span>' : ''}</h2><small>${esc(s.barrio)}${s.referencia ? ' · ' + esc(s.referencia) : ''}</small></span>
       <span class="chev">▾</span></summary>
     <div class="links">
       <div class="hours">${esc(s.horario_texto)}</div>
-      ${btn('main', p + '_menu', s.menu.url, '🛒', 'Menú y pedir online', s.menu.detalle)}
+      ${data.app ? btn('main', p + '_app', data.app.url, '⭐', 'Pedí en la app y sumá TequePuntos', data.app.detalle) : ''}
+      ${btn(data.app ? '' : 'main', p + '_menu', s.menu.url, '🛒', 'Menú online', s.menu.detalle)}
       ${btn('wa', p + '_whatsapp', 'https://wa.me/' + s.whatsapp, '💬', 'WhatsApp ' + s.nombre)}
       ${s.apps.map(a => btn('', p + '_' + a.id, a.url, ICON[a.id] || '🛵', 'Pedir por ' + a.nombre)).join('')}
       ${btn('', p + '_maps', s.maps, '🗺️', 'Cómo llegar')}
