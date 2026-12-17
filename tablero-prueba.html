@@ -785,7 +785,7 @@ function vVenc(d){
   return `${chips}${kp}
    <div class="two"><div class="pn"><h6>POR FECHA <span>rojo: vence mañana, hoy o ya venció · naranja: dentro del aviso</span></h6>${lista||'<div class="empty">Nada para pagar.</div>'}</div>
    <div class="pn"><h6>POR LUGAR <span>${VMESES[+mes.slice(5)-1]}</span></h6>${porL||'<div class="empty">Sin pagos este mes.</div>'}<div class="muted" style="margin-top:8px">Lo que deben los mayoristas está en la pestaña Mayorista.</div></div></div>
-   <div class="pn"><h6>PAGOS FIJOS Y CUOTAS <span>alquiler, expensas, caución…</span></h6>${fijos}<div class="sec" style="margin-top:10px">AGREGAR UN VENCIMIENTO</div>${form}</div>
+   <div class="pn"><h6>PAGOS FIJOS Y CUOTAS <span>alquiler, expensas, caución…</span></h6>${fijos}<div class="sec" style="margin-top:10px">AGREGAR UN VENCIMIENTO</div>${CC.vok?`<div class="it" style="color:#7ff09a;font-weight:700">${esc(CC.vok)}</div>`:''}${form}</div>
    <div class="pn"><h6>HISTORIAL ${y} <span>lo pagado por mes</span></h6>${hist}</div>
    <div class="sec">BOLETAS DE LUZ</div>${vVencLuz(d)}
    <input type="file" id="vcFile" accept="image/*,application/pdf" class="hidden">`;
@@ -811,7 +811,8 @@ async function vencClick(b){
     const lugar=$('#vfL').value,fe=$('#vfD').value,rep=$('#vfR').value,mt=$('#vfM').value,variable=$('#vfV').value==='1',medio=$('#vfP').value,av=Number($('#vfA').value),emp=$('#vfE').value.trim()||null;
     if(!fe)return alert('Poné la fecha del próximo vencimiento.');if(mt!==''&&!(Number(mt)>=0))return alert('El monto tiene que ser un número.');
     const monto=mt===''?null:Number(mt);
-    if(rep==='una'){const r=await sb.from('vencimientos').insert({sucursal_id:null,lugar,servicio:'unico',concepto:c,empresa:emp||'',vence1:fe,importe:monto,medio_pago:medio,avisar_dias:av});if(r.error)return alert(r.error.message);return cargar()}
+    if(rep==='una'){const r=await sb.from('vencimientos').insert({sucursal_id:null,lugar,servicio:'unico',concepto:c,empresa:emp||'',vence1:fe,importe:monto,medio_pago:medio,avisar_dias:av});if(r.error)return alert(r.error.message);
+      CC.limpiar=true;CC.vok=c+' de '+LUG[lugar]+' guardado ✓ Vence el '+ddmm(fe)+'/'+fe.slice(2,4)+'.';return cargar()}
     let primer=fe.slice(0,8)+'01',tot=null;
     if(rep==='cuotas'){const n=Number($('#vfN').value),t=Number($('#vfT').value);if(!(n>=1&&t>=n))return alert('Poné qué número de cuota es y cuántas son en total.');
       tot=t;primer=restarMeses(primer,n-1)}
@@ -819,7 +820,7 @@ async function vencClick(b){
     if(r.error){b.disabled=false;return alert(r.error.message)}
     await sb.rpc('generar_vencimientos');
     if(variable&&monto!=null)await sb.from('vencimientos').update({importe:monto}).eq('fijo_id',r.data.id).eq('vence1',fe);
-    b.disabled=false;return cargar()}
+    b.disabled=false;CC.limpiar=true;CC.vok=c+' de '+LUG[lugar]+' guardado ✓ El primer vencimiento es el '+ddmm(fe)+'/'+fe.slice(2,4)+'.';return cargar()}
 }
 const restarMeses=(s,n)=>{let [y,m]=s.split('-').map(Number);m-=n;while(m<1){m+=12;y--}return y+'-'+String(m).padStart(2,'0')+'-01'};
 document.addEventListener('change',async e=>{if(e.target.id!=='vcFile'||!e.target.files[0]||!CC.vcup)return;
@@ -833,7 +834,12 @@ function dibujar(){
   $('#health').innerHTML=`<span class="hp"><span class="led r"></span>${c.r} en rojo</span><span class="hp"><span class="led o"></span>${c.o} para mirar</span><span class="hp"><span class="led g"></span>${c.g} al día</span>`;
   $('#cuando').textContent=new Date(d.ahora).toLocaleString('es-AR',{timeZone:TZ,weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===CC.tab));
-  try{$('#vista').innerHTML=VISTAS[CC.tab](d)}catch(e){console.error(e);$('#vista').innerHTML='<div class="err">Algo falló al dibujar esta pestaña: '+esc(e.message)+'</div>'}
+  // lo que estabas escribiendo no se pierde cuando la página se actualiza sola
+  const guardo={},vista=$('#vista');if(!CC.limpiar&&CC.tabDib===CC.tab&&vista.querySelectorAll)vista.querySelectorAll('input[id],select[id]').forEach(i=>{if(i.type!=='file')guardo[i.id]=i.type==='checkbox'?i.checked:i.value});
+  const foco=document.activeElement&&document.activeElement.id;CC.limpiar=false;CC.tabDib=CC.tab;
+  try{$('#vista').innerHTML=VISTAS[CC.tab](d);
+    for(const [k,v] of Object.entries(guardo)){const i=document.getElementById(k);if(i&&v!==''&&v!==false){if(i.type==='checkbox')i.checked=v;else i.value=v}}
+    if(foco&&guardo[foco]!==undefined){const i=document.getElementById(foco);if(i)i.focus()}}catch(e){console.error(e);$('#vista').innerHTML='<div class="err">Algo falló al dibujar esta pestaña: '+esc(e.message)+'</div>'}
 }
 async function cargar(){
   $('#estado').textContent='Actualizando…';
@@ -871,13 +877,13 @@ document.addEventListener('click',async e=>{
     if(!v1)return alert('Poné el primer vencimiento.');if(v2&&v2<v1)return alert('El segundo vencimiento no puede ser anterior al primero.');
     const u=(CC.d.venc||[]).find(x=>x.sucursal_id===s)||{},f={sucursal_id:s,servicio:'luz',empresa:u.empresa||(s==='bonpland'?'Edenor':'Edesur'),cuenta:u.cuenta||null,vence1:v1};
     if(v2)f.vence2=v2;if(m!==''){f.importe=Number(m);f.saldo=null}if(kw!=='')f.kwh=Number(kw);
-    b.disabled=true;const r=await sb.from('vencimientos').upsert(f,{onConflict:'sucursal_id,servicio,vence1'});b.disabled=false;if(r.error)return alert(r.error.message);return cargar()}
+    b.disabled=true;const r=await sb.from('vencimientos').upsert(f,{onConflict:'sucursal_id,servicio,vence1'});b.disabled=false;if(r.error)return alert(r.error.message);CC.limpiar=true;return cargar()}
   if(b.dataset.vv){CC.vv=b.dataset.vv;return dibujar()}
   if(b.id==='mtOk'){const mes=$('#mtMes').value+'-01',filas=SUCS.map(s=>({mes,sucursal_id:s,meta:Number($('#mt_'+s).value)})).filter(x=>x.meta>0);
     if(!filas.length)return alert('Poné al menos una meta.');const r=await sb.from('ventas_metas').upsert(filas,{onConflict:'mes,sucursal_id'});if(r.error)return alert(r.error.message);CC.ymMeta=null;return cargar()}
   if(b.id==='crOk'){const f=$('#crF').value;if(!f)return alert('Elegí el día.');const r=await sb.from('dias_cerrados').upsert({fecha:f,motivo:$('#crM').value||null});if(r.error)return alert(r.error.message);return cargar()}
   if(b.dataset.cerborrar){if(!confirm('¿Volver a contar el '+ddmm(b.dataset.cerborrar)+' como día hábil?'))return;const r=await sb.from('dias_cerrados').delete().eq('fecha',b.dataset.cerborrar);if(r.error)return alert(r.error.message);return cargar()}
-  if(b.dataset.tab){CC.tab=b.dataset.tab;if(b.dataset.suc)CC.suc=b.dataset.suc;dibujar();window.scrollTo(0,0);return}
+  if(b.dataset.tab){CC.tab=b.dataset.tab;CC.vok=null;if(b.dataset.suc)CC.suc=b.dataset.suc;dibujar();window.scrollTo(0,0);return}
   if(b.dataset.per){CC.per=+b.dataset.per;return dibujar()}
   if(b.dataset.nivel){CC.nivel=b.dataset.nivel;return dibujar()}
   if(b.dataset.suc2){CC.suc=b.dataset.suc2;return dibujar()}
