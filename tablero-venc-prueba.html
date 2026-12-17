@@ -339,7 +339,7 @@ function adsEstado(d){
 /* ---------- lo que hay que resolver ---------- */
 function pendientes(d){
   const L=[],loc=locales(d),fp=fabProd(d),T=estado(d);
-  for(const t of T.filter(t=>(t.id.startsWith('luz-')||t.id==='pagos-fijos'||t.id==='cobros-may')&&(t.n==='r'||t.n==='o')))L.push({n:t.n,b:t.h+': '+t.v.toLowerCase(),s:t.s,tab:'venc'});
+  for(const t of T.filter(t=>(t.id.startsWith('luz-')||t.id==='pagos-fijos'||t.id==='cobros-may')&&(t.n==='r'||t.n==='o')))L.push({n:t.n,b:t.h+': '+t.v.toLowerCase(),s:t.s,tab:t.tab});
   for(const t of (d.transf||[]).filter(t=>t.estado==='pedida'))L.push({n:'o',b:'Transferencia '+t.numero+' para autorizar',s:(SUC[t.origen]||t.origen)+' → '+(SUC[t.destino]||t.destino)+': '+trItems(t),tab:'stock'});
   for(const t of (d.transf||[]).filter(t=>t.estado==='autorizada'))L.push({n:'o',b:'Transferencia '+t.numero+' sin confirmar en '+(SUC[t.destino]||t.destino),s:'Autorizada el '+diaHora(t.resuelto_en)+': '+trItems(t),tab:'stock'});
   for(const t of T.filter(t=>t.id.startsWith('cierre')&&t.n==='r'))L.push({n:'r',b:t.h+': '+t.v.toLowerCase(),s:t.s,tab:t.tab});
@@ -521,9 +521,9 @@ function vMayorista(d){
   const row=p=>`<tr><td>${esc(p.cliente)}</td><td>${esc(p.numero)}</td><td>${ddmm(p.fecha)}</td><td>${esc(p.estado)}</td><td>${money(p.monto)}</td><td>${num(p.deuda)?'<b style="color:#ff8a8a">'+money(p.deuda)+'</b>':'✓'}</td></tr>`;
   return `<div class="kpis"><div class="kp"><div class="l">Esta semana</div><div class="v">${money(sem.reduce((a,p)=>a+num(p.monto),0))}</div><div class="s">${sem.length} pedidos</div></div>
    <div class="kp"><div class="l">Este mes</div><div class="v">${money(mes.reduce((a,p)=>a+num(p.monto),0))}</div><div class="s">${mes.length} pedidos</div></div>
-   <div class="kp"><div class="l">A cobrar</div><div class="v" style="color:${deu.length?'var(--red)':'var(--green)'}">${money(deu.reduce((a,p)=>a+num(p.deuda),0))}</div><div class="s">${new Set(deu.map(p=>p.cliente)).size} clientes</div></div>
+${d.mcob?'':`<div class="kp"><div class="l">A cobrar</div><div class="v" style="color:${deu.length?'var(--red)':'var(--green)'}">${money(deu.reduce((a,p)=>a+num(p.deuda),0))}</div><div class="s">${new Set(deu.map(p=>p.cliente)).size} clientes</div></div>`}
    <div class="kp"><div class="l">Sin entregar</div><div class="v">${ab.length}</div><div class="s">${ab.map(p=>p.numero).join(', ')}</div></div></div>
-  <div class="pn"><h6>SIN ENTREGAR O SIN COBRAR</h6><table><tr><th>Cliente</th><th>Pedido</th><th>Fecha</th><th>Estado</th><th>Monto</th><th>Debe</th></tr>${[...new Set([...ab,...deu])].map(row).join('')||'<tr><td colspan="6" class="empty">Todo entregado y cobrado.</td></tr>'}</table></div>
+  ${d.mcob!==undefined?vCobrosMay(d):''}
   <div class="pn"><h6>PEDIDOS DE LA SEMANA</h6><table><tr><th>Cliente</th><th>Pedido</th><th>Fecha</th><th>Estado</th><th>Monto</th><th>Debe</th></tr>${sem.slice().reverse().map(row).join('')||'<tr><td colspan="6" class="empty">Sin pedidos esta semana.</td></tr>'}</table></div>`;
 }
 function vApp(d){
@@ -713,7 +713,22 @@ function vencEstado(d){
 function cobrosEstado(d){
   const C=mayCobros(d),ven=C.filter(p=>p.q!=null&&p.q<0),pr=C.filter(p=>p.q!=null&&p.q>=0&&p.q<=3);
   return{id:'cobros-may',n:ven.length?'r':pr.length?'o':'g',h:'Cobros mayoristas',v:ven.length?money(ven.reduce((a,p)=>a+num(p.deuda),0))+' vencido':pr.length?pr.length+' vencen pronto':'Nada vencido',
-    s:ven.length?ven.map(p=>p.cliente).slice(0,3).join(', '):C.length?money(C.reduce((a,p)=>a+num(p.deuda),0))+' a cobrar en total':'todo cobrado',tab:'venc'};
+    s:ven.length?ven.map(p=>p.cliente).slice(0,3).join(', '):C.length?money(C.reduce((a,p)=>a+num(p.deuda),0))+' a cobrar en total':'todo cobrado',tab:'mayorista'};
+}
+function vCobrosMay(d){
+  const hoy=hoyBA(d);
+  // cobros mayoristas
+  const C=mayCobros(d),ven=C.filter(p=>p.q!=null&&p.q<0),prv=C.filter(p=>p.q!=null&&p.q>=0),sf=C.filter(p=>p.q==null);
+  const sinCob=(d.mcob||[]).filter(p=>!['entregado','cancelado'].includes(p.estado)&&!(num(p.deuda)>0));
+  const pill=e=>`<span style="background:${e==='entregado'?'#12361d':e==='produccion'?'#3d2c0c':e==='listo'?'#16324f':'#2a2a2a'};color:${e==='entregado'?'#7ff09a':e==='produccion'?'#ffc46b':e==='listo'?'#8fc2ff':'#ccc'};border-radius:10px;padding:1px 7px;font-size:.66rem;font-weight:700;white-space:nowrap">${ESTMAY[e]||esc(e)}</span>`;
+  const crow=p=>`<tr><td>${esc(p.cliente)}<small style="display:block;color:#888">${esc(p.numero)} · ${ddmm(p.fecha)}</small></td><td>${pill(p.estado)}</td><td><b style="color:${p.q!=null&&p.q<0?'#ff8a8a':'#fff'}">${money(p.deuda)}</b></td><td>${p.pago_vence?ddmm(p.pago_vence)+`<small style="display:block;color:${p.q<0?'#ff8a8a':p.q<=3?'#ffc46b':'#888'}">${p.q<0?'vencido hace '+(-p.q)+' d':p.q===0?'vence hoy':'en '+p.q+' d'}</small>`:'<span class="muted">sin fecha</span>'}</td></tr>`;
+  return `<div class="pn"><h6>COBROS MAYORISTAS <span>lo que deben los clientes y cuándo vence</span></h6>
+   <div class="kpis" style="margin-bottom:8px"><div class="kp"><div class="l">A cobrar</div><div class="v">${money(C.reduce((a,p)=>a+num(p.deuda),0))}</div><div class="s">${pl(C.length,'pedido')}</div></div>
+   <div class="kp"><div class="l">Ya vencido</div><div class="v" style="color:${ven.length?'var(--red)':'var(--green)'}">${money(ven.reduce((a,p)=>a+num(p.deuda),0))}</div><div class="s">${pl(ven.length,'pedido')}</div></div>
+   <div class="kp"><div class="l">Por vencer</div><div class="v">${money([...prv,...sf].reduce((a,p)=>a+num(p.deuda),0))}</div><div class="s">${[prv.length?pl(prv.length,'pedido'):'',sf.length?sf.length+' sin fecha de pago':''].filter(Boolean).join(' · ')}</div></div></div>
+   ${C.length?`<div class="vt"><table><tr><th>Cliente</th><th>Estado</th><th>Debe</th><th>Vence el pago</th></tr>${C.map(crow).join('')}</table></div>`:'<div class="empty">Ningún mayorista debe nada.</div>'}
+   ${sinCob.length?`<div class="muted" style="margin-top:6px">Sin entregar y ya pagados: ${sinCob.map(p=>esc(p.numero+' '+p.cliente)+' ('+(ESTMAY[p.estado]||p.estado).toLowerCase()+')').join(', ')}</div>`:''}
+   ${d.mcob===null?'<div class="err" style="margin-top:6px">No pude leer los pedidos mayoristas.</div>':''}</div>`;
 }
 function vVenc(d){
   if(!d.venc)return'<div class="err">No pude leer los vencimientos. Probá con Actualizar.</div>';
@@ -741,18 +756,6 @@ function vVenc(d){
   // por lugar
   const porL=LUGS.map(l=>{const A=I.filter(x=>x.lugar===l&&x.vence.slice(0,7)===mes);if(!A.length)return'';const p=A.filter(x=>x.pagada);
     return `<div class="lg"><span style="background:${p.length===A.length?'var(--green)':'var(--orange)'}"></span>${LUG[l]}<em>${p.length} de ${pl(A.length,'pago')}</em><b>${money(sum(A))}</b></div>`}).join('');
-  // cobros mayoristas
-  const C=mayCobros(d),ven=C.filter(p=>p.q!=null&&p.q<0),prv=C.filter(p=>p.q!=null&&p.q>=0),sf=C.filter(p=>p.q==null);
-  const sinCob=(d.mcob||[]).filter(p=>!['entregado','cancelado'].includes(p.estado)&&!(num(p.deuda)>0));
-  const pill=e=>`<span style="background:${e==='entregado'?'#12361d':e==='produccion'?'#3d2c0c':e==='listo'?'#16324f':'#2a2a2a'};color:${e==='entregado'?'#7ff09a':e==='produccion'?'#ffc46b':e==='listo'?'#8fc2ff':'#ccc'};border-radius:10px;padding:1px 7px;font-size:.66rem;font-weight:700;white-space:nowrap">${ESTMAY[e]||esc(e)}</span>`;
-  const crow=p=>`<tr><td>${esc(p.cliente)}<small style="display:block;color:#888">${esc(p.numero)} · ${ddmm(p.fecha)}</small></td><td>${pill(p.estado)}</td><td><b style="color:${p.q!=null&&p.q<0?'#ff8a8a':'#fff'}">${money(p.deuda)}</b></td><td>${p.pago_vence?ddmm(p.pago_vence)+`<small style="display:block;color:${p.q<0?'#ff8a8a':p.q<=3?'#ffc46b':'#888'}">${p.q<0?'vencido hace '+(-p.q)+' d':p.q===0?'vence hoy':'en '+p.q+' d'}</small>`:'<span class="muted">sin fecha</span>'}</td></tr>`;
-  const may=`<div class="pn"><h6>COBROS MAYORISTAS <span>lo que deben los clientes y cuándo vence</span></h6>
-   <div class="kpis" style="margin-bottom:8px"><div class="kp"><div class="l">A cobrar</div><div class="v">${money(C.reduce((a,p)=>a+num(p.deuda),0))}</div><div class="s">${pl(C.length,'pedido')}</div></div>
-   <div class="kp"><div class="l">Ya vencido</div><div class="v" style="color:${ven.length?'var(--red)':'var(--green)'}">${money(ven.reduce((a,p)=>a+num(p.deuda),0))}</div><div class="s">${pl(ven.length,'pedido')}</div></div>
-   <div class="kp"><div class="l">Por vencer</div><div class="v">${money([...prv,...sf].reduce((a,p)=>a+num(p.deuda),0))}</div><div class="s">${[prv.length?pl(prv.length,'pedido'):'',sf.length?sf.length+' sin fecha de pago':''].filter(Boolean).join(' · ')}</div></div></div>
-   ${C.length?`<div class="vt"><table><tr><th>Cliente</th><th>Estado</th><th>Debe</th><th>Vence el pago</th></tr>${C.map(crow).join('')}</table></div>`:'<div class="empty">Ningún mayorista debe nada.</div>'}
-   ${sinCob.length?`<div class="muted" style="margin-top:6px">Sin entregar y ya pagados: ${sinCob.map(p=>esc(p.numero+' '+p.cliente)+' ('+(ESTMAY[p.estado]||p.estado).toLowerCase()+')').join(', ')}</div>`:''}
-   ${d.mcob===null?'<div class="err" style="margin-top:6px">No pude leer los pedidos mayoristas.</div>':''}</div>`;
   // pagos fijos y formulario
   const F=(d.vfijos||[]).filter(f=>f.activo&&(CC.vl==='todos'||f.lugar===CC.vl));
   const fijos=d.vfijos===null?'<div class="err">Falta preparar la base para guardar pagos fijos (alquiler, expensas, cuotas). Hasta entonces esta parte no guarda.</div>'
@@ -782,7 +785,7 @@ function vVenc(d){
   return `<div class="pn" style="border-color:#6b5512"><b style="color:var(--gold)">Copia de prueba.</b> <span class="muted">Lo que marques acá se guarda en la base de verdad. El centro de control de siempre no cambia.</span></div>
    ${chips}${kp}
    <div class="two"><div class="pn"><h6>POR FECHA <span>rojo: vence mañana, hoy o ya venció · naranja: dentro del aviso</span></h6>${lista||'<div class="empty">Nada para pagar.</div>'}</div>
-   <div><div class="pn"><h6>POR LUGAR <span>${VMESES[+mes.slice(5)-1]}</span></h6>${porL||'<div class="empty">Sin pagos este mes.</div>'}</div>${may}</div></div>
+   <div class="pn"><h6>POR LUGAR <span>${VMESES[+mes.slice(5)-1]}</span></h6>${porL||'<div class="empty">Sin pagos este mes.</div>'}<div class="muted" style="margin-top:8px">Lo que deben los mayoristas está en la pestaña Mayorista.</div></div></div>
    <div class="pn"><h6>PAGOS FIJOS Y CUOTAS <span>alquiler, expensas, caución…</span></h6>${fijos}<div class="sec" style="margin-top:10px">AGREGAR UN VENCIMIENTO</div>${form}</div>
    <div class="pn"><h6>HISTORIAL ${y} <span>lo pagado por mes</span></h6>${hist}</div>
    <div class="sec">BOLETAS DE LUZ</div>${vVencLuz(d)}
@@ -948,6 +951,6 @@ $('#salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
 document.addEventListener('change',e=>{if(e.target.id==='mtMes'){CC.ymMeta=e.target.value;dibujar()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CC.d)cargar()});
 (async()=>{const {data}=await sb.auth.getSession();if(data.session)start()})();
-window.CCtest={luzEstado,vVenc,vencEstado,cobrosEstado,vItems,mayCobros,restarMeses,detalleDia,mesCalc,mediosMes,estado,pendientes,aviso,adsCalc,ventasPorDia,fabNivel,movimientos,scriptAds,CC,dibujar,VISTAS};
+window.CCtest={luzEstado,vVenc,vMayorista,vCobrosMay,vencEstado,cobrosEstado,vItems,mayCobros,restarMeses,detalleDia,mesCalc,mediosMes,estado,pendientes,aviso,adsCalc,ventasPorDia,fabNivel,movimientos,scriptAds,CC,dibujar,VISTAS};
 </script>
 </body></html>
