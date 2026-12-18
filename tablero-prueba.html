@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;600;700&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
-<style>:root{--gold:#FFC72C;--red:#ff4d4d;--orange:#ffa62b;--green:#2fd15a;--blue:#4c8dff;--pn:#181818;--ln:#2c2c2c;--mut:#8f8f8f}
+<style>:root{--gold:#FFC72C;--red:#ff4d4d;--orange:#ffa62b;--green:#2fd15a;--blue:#4c8dff;--meta:#c86bff;--pn:#181818;--ln:#2c2c2c;--mut:#8f8f8f}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:#0c0c0c;color:#eee;font-family:"Fira Sans",system-ui,sans-serif;font-size:15px}
 button{font:inherit;cursor:pointer}
@@ -29,6 +29,7 @@ main{padding:12px;max-width:1400px;margin:0 auto;display:grid;gap:10px}
 .st .v{font-family:"Bebas Neue";font-size:1.35rem;letter-spacing:.5px;margin-top:3px;line-height:1.1}
 .st .s{font-size:.7rem;color:#9a9a9a;line-height:1.3;margin-top:2px}
 .st .go{position:absolute;right:9px;top:8px;font-size:.75rem;color:#666}
+.pn.ga{border-left:4px solid var(--blue)}.pn.ma{border-left:4px solid var(--meta)}.split{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:8px 0 6px;background:#222}.split i{display:flex;align-items:center;padding-left:8px;font-style:normal;font-size:.72rem;font-weight:700;color:#000;white-space:nowrap;overflow:hidden}.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{border:1.5px solid #444;border-radius:20px;padding:8px 14px;font-size:.8rem;font-weight:700;background:#151515;color:#ccc;min-height:40px;cursor:pointer}.chip.on{background:var(--gold);color:#000;border-color:var(--gold)}.mbar{height:12px;border-radius:6px;background:#2a2a2a;overflow:hidden;margin:8px 0 4px}.mbar i{display:block;height:100%;background:var(--meta)}.dot{width:9px;height:9px;border-radius:3px;display:inline-block;vertical-align:-1px;margin-right:4px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .kp{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:9px 10px}
 .kp .l{font-size:.66rem;color:#999;text-transform:uppercase;letter-spacing:.5px}
@@ -119,7 +120,7 @@ ol.pasos{margin:6px 0 8px 20px;font-size:.82rem;line-height:1.5}
 <input id="email" type="email" placeholder="Email" autocomplete="username"><input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">
 <button class="btn gold" id="entrar">Entrar</button><div class="muted" id="loginMsg"></div></div>
 <div id="app" class="hidden">
-<nav><button data-tab="resumen" class="on">RESUMEN</button><button data-tab="ventas">VENTAS</button><button data-tab="stock">STOCK</button><button data-tab="fabrica">FÁBRICA</button><button data-tab="mayorista">MAYORISTA</button><button data-tab="app">APP CLIENTES</button><button data-tab="ads">GOOGLE ADS</button><button data-tab="venc">VENCIMIENTOS</button></nav>
+<nav><button data-tab="resumen" class="on">RESUMEN</button><button data-tab="ventas">VENTAS</button><button data-tab="stock">STOCK</button><button data-tab="fabrica">FÁBRICA</button><button data-tab="mayorista">MAYORISTA</button><button data-tab="app">APP CLIENTES</button><button data-tab="ads">ADS</button><button data-tab="venc">VENCIMIENTOS</button></nav>
 <main id="vista"><div class="empty">Cargando…</div></main></div>
 <script>/* Teque Onda · Centro de control (lee centro_control() de la base) */
 const SUPABASE_URL='https://udygwhekniczimieqxgv.supabase.co';
@@ -280,6 +281,7 @@ function estado(d){
     s:rech.length?rech.reduce((a,p)=>a+num(p.n),0)+' rechazados':'ninguno rechazado',tab:'app'});
   // google ads
   T.push(adsEstado(d));
+  T.push(metaEstado(d));
   // luz de cada local
   if(d.venc)for(const s of SUCS)T.push(luzEstado(d,s));
   if(d.venc&&d.vfijos)T.push(vencEstado(d));
@@ -336,6 +338,66 @@ function adsEstado(d){
   return{id:'ads',n,h:'Google Ads',v:money(k.ayer.costo)+' ayer',s,tab:'ads'};
 }
 
+/* ---------- Meta Ads ---------- */
+function metaCalc(d){
+  const e=d.meta||{},dias=e.dias||[],t=d.turno,mes=t.slice(0,8)+'01';
+  const z=()=>({gasto:0,imp:0,alc:0,clics:0,msg:0});
+  const ac=(o,x)=>{o.gasto+=num(x.gasto);o.imp+=num(x.impresiones);o.alc+=num(x.alcance);o.clics+=num(x.clics);o.msg+=num(x.mensajes);return o};
+  const sum=(a,b)=>dias.filter(x=>x.fecha>=a&&x.fecha<=b).reduce(ac,z());
+  const camp={};for(const x of dias){const c=camp[x.campana_id]=camp[x.campana_id]||{nombre:x.campana,estado:x.estado,ult:x.fecha,hoy:z(),ayer:z(),d7:z(),mes:z()};
+    if(x.fecha>=c.ult){c.ult=x.fecha;c.nombre=x.campana;c.estado=x.estado}
+    if(x.fecha===t)ac(c.hoy,x);if(x.fecha===d.ayer)ac(c.ayer,x);if(x.fecha>=add(t,-7)&&x.fecha<=d.ayer)ac(c.d7,x);if(x.fecha>=mes)ac(c.mes,x)}
+  const d7=sum(add(t,-7),d.ayer),hoy=sum(t,t);
+  const tope=e.tope!=null?num(e.tope):null,gast=num(e.gastado_total),queda=tope!=null?Math.max(0,tope-gast):null;
+  // ritmo: promedio de los días con gasto de los últimos 7 (la prueba arrancó hace poco)
+  const conG=dias.filter(x=>x.fecha>=add(t,-7)&&x.fecha<=d.ayer).reduce((r,x)=>(r[x.fecha]=(r[x.fecha]||0)+num(x.gasto),r),{});
+  const nd=Object.values(conG).filter(v=>v>0).length,ritmo=nd?Object.values(conG).reduce((a,b)=>a+b,0)/nd:0;
+  return{e,conectado:!!e.ultima_carga,hoy,ayer:sum(d.ayer,d.ayer),d7,mes:sum(mes,t),camp,tope,gast,queda,ritmo,diasTope:queda!=null&&ritmo>0?queda/ritmo:null};
+}
+function metaEstado(d){
+  const m=metaCalc(d),e=m.e;
+  if(!d.meta)return{id:'meta',n:'n',h:'Meta Ads',v:'No pude leer',s:'probá con Actualizar',tab:'ads'};
+  if(!m.conectado)return{id:'meta',n:e.ultimo_error?'o':'n',h:'Meta Ads',v:'Sin datos todavía',s:e.ultimo_error?'error: '+e.ultimo_error:'la primera carga llega en la próxima hora',tab:'ads'};
+  const hs=(Date.now()-new Date(e.ultima_carga))/36e5;
+  if(hs>3)return{id:'meta',n:'o',h:'Meta Ads',v:'No llegan datos',s:'la última carga fue '+diaHora(e.ultima_carga)+(e.ultimo_error?' · '+e.ultimo_error:''),tab:'ads'};
+  let n='g',s=nf(m.ayer.msg)+' mensajes ayer';
+  if(m.queda!=null){s+=' · del tope quedan '+money(m.queda)+(m.diasTope!=null?' ('+Math.max(0,Math.floor(m.diasTope))+' días)':'');if(m.queda<=0||(m.diasTope!=null&&m.diasTope<3))n='r';else if(m.diasTope!=null&&m.diasTope<7)n='o'}
+  return{id:'meta',n,h:'Meta Ads',v:money(m.ayer.gasto)+' ayer',s,tab:'ads'};
+}
+function vMeta(d){
+  const m=metaCalc(d),e=m.e;
+  if(!m.conectado)return `<div class="pn ma"><h6>META ADS <span>Instagram y Facebook</span></h6><div class="empty">${e.ultimo_error?'La última prueba dio error: '+esc(e.ultimo_error):'Todavía no llegó la primera carga de Meta. Se trae sola cada hora.'}</div></div>`;
+  const C=Object.entries(m.camp).sort((x,y)=>y[1].d7.gasto+y[1].hoy.gasto-x[1].d7.gasto-x[1].hoy.gasto);
+  const est=s=>s==='ACTIVE'?'activa':s==='PAUSED'?'pausada':s==='CAMPAIGN_PAUSED'?'pausada':(s||'').toLowerCase().replace(/_/g,' ');
+  const rows=C.map(([id,c])=>`<tr><td>${esc(c.nombre)}<div class="muted">${esc(est(c.estado))}</div></td><td>${money(c.hoy.gasto)}${c.hoy.msg?' · '+nf(c.hoy.msg)+' msj':''}</td><td>${money(c.ayer.gasto)}${c.ayer.msg?' · '+nf(c.ayer.msg)+' msj':''}</td><td>${nf(c.d7.alc)}</td><td>${nf(c.d7.msg)}</td><td>${money(c.d7.gasto)}</td><td>${c.d7.msg?money(c.d7.gasto/c.d7.msg):'—'}</td></tr>`).join('');
+  const p=m.tope?Math.min(100,m.gast/m.tope*100):0,col=m.queda!=null&&(m.queda<=0||(m.diasTope!=null&&m.diasTope<3))?'var(--red)':m.diasTope!=null&&m.diasTope<7?'var(--orange)':'var(--gold)';
+  return `<div class="pn ma" data-red="m"><h6>META ADS <span>Instagram y Facebook · anuncios que abren el WhatsApp</span></h6>
+  <div class="kpis"><div class="kp"><div class="l">Hoy (hasta ahora)</div><div class="v">${money(m.hoy.gasto)}</div><div class="s">${nf(m.hoy.msg)} mensajes</div></div>
+   <div class="kp"><div class="l">Ayer</div><div class="v">${money(m.ayer.gasto)}</div><div class="s">${nf(m.ayer.msg)} mensajes${m.ayer.msg?' · '+money(m.ayer.gasto/m.ayer.msg)+' c/u':''}</div></div>
+   <div class="kp"><div class="l">Últimos 7 días</div><div class="v">${money(m.d7.gasto)}</div><div class="s">${nf(m.d7.msg)} mensajes de WhatsApp</div></div>
+   <div class="kp"><div class="l">Personas alcanzadas</div><div class="v">${nf(m.d7.alc)}</div><div class="s">en 7 días (suma por día)</div></div>
+   <div class="kp"><div class="l">Clicks al anuncio</div><div class="v">${nf(m.d7.clics)}</div><div class="s">en 7 días</div></div>
+   <div class="kp"><div class="l">Tope de la cuenta</div><div class="v" style="color:${col}">${m.queda!=null?money(m.queda):'—'}</div><div class="s">${m.tope?'quedan de '+money(m.tope)+(m.diasTope!=null?' · unos '+Math.max(0,Math.floor(m.diasTope))+' días':''):'la cuenta no tiene tope'}</div></div></div>
+  ${m.tope?`<div class="mbar"><i style="width:${p.toFixed(1)}%"></i></div><div class="muted">Gastado ${money(m.gast)} de ${money(m.tope)}. Meta frena los anuncios cuando llega al tope; el casillero se pone naranja con menos de 7 días y rojo con menos de 3.</div>`:''}
+  <div style="overflow-x:auto;margin-top:8px"><table><tr><th>Campaña</th><th>Hoy</th><th>Ayer</th><th>Alcance 7d</th><th>Mensajes 7d</th><th>Costo 7d</th><th>Por mensaje</th></tr>${rows}</table></div>
+  <div class="muted" style="margin-top:6px">Última carga desde Meta: ${esc(diaHora(e.ultima_carga))}. Se trae sola cada hora con una clave de solo lectura.</div></div>`;
+}
+function vAdsJuntos(d){
+  const k=adsCalc(d),m=metaCalc(d),gOk=!!(d.ads&&d.ads.conectado),f=CC.adsVer||'todo';
+  const jun=m.conectado&&gOk?(()=>{const g7=k.d7.costo,m7=m.d7.gasto,t7=g7+m7,pg=t7?g7/t7*100:50;
+   return `<div class="pn"><h6>LAS DOS JUNTAS <span>Google + Meta</span></h6><div class="kpis">
+   <div class="kp"><div class="l">Hoy (hasta ahora)</div><div class="v">${money(k.hoy.costo+m.hoy.gasto)}</div><div class="s">Google ${money(k.hoy.costo)} · Meta ${money(m.hoy.gasto)}</div></div>
+   <div class="kp"><div class="l">Ayer</div><div class="v">${money(k.ayer.costo+m.ayer.gasto)}</div><div class="s">Google ${money(k.ayer.costo)} · Meta ${money(m.ayer.gasto)}</div></div>
+   <div class="kp"><div class="l">Últimos 7 días</div><div class="v">${money(t7)}</div><div class="s">Google ${money(g7)} · Meta ${money(m7)}</div></div>
+   <div class="kp"><div class="l">En el mes</div><div class="v">${money(k.mes.costo+m.mes.gasto)}</div><div class="s">Google ${money(k.mes.costo)} · Meta ${money(m.mes.gasto)}</div></div>
+   <div class="kp"><div class="l">Gente que tocó o escribió</div><div class="v">${nf(k.d7.clicks+m.d7.msg)}</div><div class="s">7 días · ${nf(k.d7.clicks)} clicks Google · ${nf(m.d7.msg)} mensajes Meta</div></div></div>
+   ${t7?`<div class="split"><i style="width:${pg}%;background:var(--blue)">Google ${Math.round(pg)}%</i><i style="width:${100-pg}%;background:var(--meta)">Meta ${Math.round(100-pg)}%</i></div>
+   <div class="muted"><span class="dot" style="background:var(--blue)"></span>Google: ${k.d7.clicks?money(g7/k.d7.clicks)+' por click':'—'} &nbsp; <span class="dot" style="background:var(--meta)"></span>Meta: ${m.d7.msg?money(m7/m.d7.msg)+' por mensaje de WhatsApp':'—'} · un click y un mensaje no valen lo mismo: el mensaje ya es alguien preguntando.</div>`:''}</div>`})():'';
+  const chips=`<div class="chips">${[['todo','Las dos'],['g','Google'],['m','Meta']].map(([v,t])=>`<button class="chip${f===v?' on':''}" data-adsf="${v}">${t}</button>`).join('')}</div>`;
+  const g=f!=='m'?`<div class="sec">GOOGLE ADS</div>`+vAds(d):'',me=f!=='g'?vMeta(d):'';
+  return jun+chips+(f==='g'?g:f==='m'?me:me+g);
+}
+
 /* ---------- lo que hay que resolver ---------- */
 function pendientes(d){
   const L=[],loc=locales(d),fp=fabProd(d),T=estado(d);
@@ -359,6 +421,7 @@ function pendientes(d){
   const ag=(d.app&&d.app.agotados)||[];
   for(const s of SUCS){const a=ag.filter(x=>x.sucursal_id===s);if(a.length)L.push({n:'o',b:a.length+' agotados en la app de '+SUC[s],s:a.map(x=>x.nombre).join(', '),tab:'app'})}
   const ta=T.find(t=>t.id==='ads');if(ta.n==='r'||ta.n==='o')L.push({n:ta.n,b:'Google Ads: '+ta.v.toLowerCase(),s:ta.s,tab:'ads'});
+  const tm=T.find(t=>t.id==='meta');if(tm&&(tm.n==='r'||tm.n==='o'))L.push({n:tm.n,b:'Meta Ads: '+tm.v.toLowerCase(),s:tm.s,tab:'ads'});
   const ord={r:0,o:1,g:2,n:3};return L.sort((a,b)=>ord[a.n]-ord[b.n]);
 }
 
@@ -467,6 +530,7 @@ function vResumen(d){
    <div class="kp"><div class="l">App · últimos 7 días</div><div class="v">${pa.reduce((a,p)=>a+num(p.n),0)} pedidos</div><div class="s">${money(pa.reduce((a,p)=>a+num(p.total),0))}</div></div>
    <div class="kp"><div class="l">Clientes en la app</div><div class="v">${nf(cl.total)}</div><div class="s">${nf(cl.nuevos7)} nuevos en 7 días · ${nf(cl.conductores)} conductores</div></div>
    <div class="kp"><div class="l">Google Ads · 7 días</div><div class="v">${d.ads&&d.ads.conectado?money(k.d7.costo):'—'}</div><div class="s">${d.ads&&d.ads.conectado?nf(k.d7.clicks)+' clicks'+(k.d7.clicks?' · '+money(k.d7.costo/k.d7.clicks)+' c/u':''):'sin conectar'}</div></div>
+   ${(()=>{const m=metaCalc(d);return m.conectado?`<div class="kp"><div class="l">Meta Ads · 7 días</div><div class="v">${money(m.d7.gasto)}</div><div class="s">${nf(m.d7.msg)} mensajes${m.d7.msg?' · '+money(m.d7.gasto/m.d7.msg)+' c/u':''}</div></div>`:''})()}
   </div>
   <div class="two"><div class="pn"><h6>VENTAS · ÚLTIMOS 14 DÍAS <span>tocá Ventas para más</span></h6>${grafico(d,14)}</div>
    <div class="pn"><h6>CÓMO COBRARON <span>lun ${ddmm(lun)} a ${ddmm(esp)}</span></h6>${bloqueMedios(d,lun,esp)}</div></div>
@@ -828,7 +892,7 @@ document.addEventListener('change',async e=>{if(e.target.id!=='vcFile'||!e.targe
   try{$('#estado').textContent='Guardando comprobante…';const img=await achicar(e.target.files[0]);
     const r=await sb.from('vencimientos_comprobantes').upsert({venc_id:CC.vcup,img});if(r.error)throw r.error;cargar()}catch(err){$('#estado').textContent='';alert(err.message||err)}});
 
-const VISTAS={resumen:vResumen,ventas:vVentas,stock:vStock,fabrica:vFabrica,mayorista:vMayorista,app:vApp,ads:vAds,venc:vVenc};
+const VISTAS={resumen:vResumen,ventas:vVentas,stock:vStock,fabrica:vFabrica,mayorista:vMayorista,app:vApp,ads:vAdsJuntos,venc:vVenc};
 function dibujar(){
   const d=CC.d;if(!d)return;
   const T=estado(d),c={g:0,o:0,r:0};T.forEach(t=>c[t.n]!=null&&c[t.n]++);
@@ -846,23 +910,25 @@ async function cargar(){
   $('#estado').textContent='Actualizando…';
   const opc=p=>Promise.resolve(p).then(r=>r&&!r.error?r.data:null,()=>null);
   const gen=await opc(sb.rpc('generar_vencimientos'));
-  const [{data,error},mt,cr,tl,lv,vc,vf,mc,vcp]=await Promise.all([sb.rpc('centro_control'),
+  const [{data,error},mt,cr,tl,lv,vc,vf,mc,vcp,mdi,mes]=await Promise.all([sb.rpc('centro_control'),
     sb.from('ventas_metas').select('mes,sucursal_id,meta').order('mes'),
     sb.from('dias_cerrados').select('fecha,motivo').order('fecha'),
     opc(sb.rpc('transferencias_lista',{p_dias:30})),opc(sb.rpc('stock_locales_vivo')),
     opc(sb.from('vencimientos').select('*').order('vence1',{ascending:false}).limit(400)),
     opc(sb.from('vencimientos_fijos').select('*').order('id')),
     opc(sb.from('may_pedidos').select('numero,cliente,fecha,fecha_entrega,estado,monto,deuda,pago_estado,pago_medio,pago_vence').or('deuda.gt.0,estado.in.(solicitado,produccion,listo)').order('fecha')),
-    opc(sb.from('vencimientos_comprobantes').select('venc_id'))]);
+    opc(sb.from('vencimientos_comprobantes').select('venc_id')),
+    opc(sb.from('meta_diario').select('*').gte('fecha',restarMeses(new Date().toISOString().slice(0,7),1)).order('fecha')),opc(sb.from('meta_estado').select('*').eq('id',1).maybeSingle())]);
   if(error){$('#estado').textContent='';$('#vista').innerHTML='<div class="err">No pude leer la base: '+esc(error.message)+'</div>';return}
-  data.metas=mt.data||[];data.cerrados=cr.data||[];data.transf=tl||[];data.locvivo=lv;data.venc=vc;data.vfijos=vf;data.mcob=mc;data.vcomp=(vcp||[]).map(x=>x.venc_id);ajustarLocales(data);CC.d=data;data.esp=diaVer(data);$('#estado').textContent='';dibujar();
+  data.metas=mt.data||[];data.cerrados=cr.data||[];data.transf=tl||[];data.locvivo=lv;data.venc=vc;data.vfijos=vf;data.mcob=mc;data.vcomp=(vcp||[]).map(x=>x.venc_id);data.meta=mes?{...mes,dias:mdi||[]}:null;ajustarLocales(data);CC.d=data;data.esp=diaVer(data);$('#estado').textContent='';dibujar();
 }
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async e=>{
   if(e.target.id==='ddv'||e.target.id==='ddX')return cerrarDia();
   const dd=e.target.closest('[data-dia]');if(dd&&CC.d)return abrirDia(dd.dataset.dia);
-  const b=e.target.closest('[data-vl],[data-vmon],[data-vfbaja],[data-vcup],[data-vcver],#vfOk,[data-vcok],[data-vcno],[data-vcdel],#vcOk,[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar');if(!b)return;
+  const b=e.target.closest('[data-vl],[data-vmon],[data-vfbaja],[data-vcup],[data-vcver],#vfOk,[data-vcok],[data-vcno],[data-vcdel],#vcOk,[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar,[data-adsf]');if(!b)return;
+  if(b.dataset.adsf){CC.adsVer=b.dataset.adsf;return dibujar()}
   if(b.id==='recargar')return cargar();
   if(b.dataset.vl||b.dataset.vmon||b.dataset.vfbaja||b.dataset.vcup||b.dataset.vcver||b.id==='vfOk')return vencClick(b);
   if(b.dataset.trok||b.dataset.trno){const id=Number(b.dataset.trok||b.dataset.trno),ok=!!b.dataset.trok,t=(CC.d.transf||[]).find(x=>x.id===id);
@@ -957,6 +1023,6 @@ $('#salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
 document.addEventListener('change',e=>{if(e.target.id==='mtMes'){CC.ymMeta=e.target.value;dibujar()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CC.d)cargar()});
 (async()=>{const {data}=await sb.auth.getSession();if(data.session)start()})();
-window.CCtest={luzEstado,vVenc,vMayorista,vCobrosMay,vencEstado,cobrosEstado,vItems,mayCobros,restarMeses,detalleDia,mesCalc,mediosMes,estado,pendientes,aviso,adsCalc,ventasPorDia,fabNivel,movimientos,scriptAds,CC,dibujar,VISTAS};
+window.CCtest={luzEstado,vVenc,vMayorista,vCobrosMay,vencEstado,cobrosEstado,vItems,mayCobros,restarMeses,detalleDia,mesCalc,mediosMes,estado,pendientes,aviso,adsCalc,metaCalc,metaEstado,vMeta,vAdsJuntos,ventasPorDia,fabNivel,movimientos,scriptAds,CC,dibujar,VISTAS};
 </script>
 </body></html>
