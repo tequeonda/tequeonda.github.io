@@ -663,6 +663,37 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
   </div>
 </div>
 
+<!-- MODAL DATOS REMITO -->
+<div class="moverlay" id="mRem">
+  <div class="mbox">
+    <div class="mtitle">DATOS PARA EL REMITO</div>
+    <div class="msub" id="mrSub"></div>
+    <input type="hidden" id="mrNum">
+    <div style="font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 6px">PEDIDO EMPACADO</div>
+    <div class="mgrid">
+      <div class="fg"><label>📦 Cantidad de bultos *</label><input type="number" id="mrBultos" min="1" style="border:2px solid var(--gold);font-size:18px;font-weight:700" inputmode="numeric"></div>
+      <div class="fg"><label>⚖️ Peso aprox. (kg)</label><input type="number" id="mrPeso" min="0" step="0.1" inputmode="decimal"></div>
+    </div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);margin:14px 0 6px">CLIENTE <span style="font-weight:400">(queda en su ficha)</span></div>
+    <div class="mgrid">
+      <div class="fg"><label>Domicilio</label><input type="text" id="mrDir"></div>
+      <div class="fg"><label>Localidad</label><input type="text" id="mrLoc"></div>
+    </div>
+    <div class="mgrid">
+      <div class="fg"><label>Cód. Postal</label><input type="text" id="mrCp"></div>
+      <div class="fg"><label>Teléfono</label><input type="text" id="mrTel"></div>
+    </div>
+    <div class="mgrid">
+      <div class="fg"><label>DNI / CUIT</label><input type="text" id="mrCuit"></div>
+      <div class="fg"><label>Condición fiscal</label><select id="mrCond"><option value="">—</option><option>Responsable Inscripto</option><option>Monotributo</option><option>Exento</option><option>Consumidor Final</option></select></div>
+    </div>
+    <div class="mbtns">
+      <button class="btn-s" style="margin-top:0" id="mrCancel">Cancelar</button>
+      <button class="btn-p" style="padding:11px" id="mrSave">✓ VER REMITO</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL CLIENTE -->
 <div class="moverlay" id="mCli">
   <div class="mbox">
@@ -672,13 +703,20 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
     <div class="fg" style="margin-bottom:10px"><label>Nombre *</label><input type="text" id="mcNombre" placeholder="Bar El Panas"></div>
     <div class="mgrid">
       <div class="fg"><label>Dirección</label><input type="text" id="mcDir" placeholder="Av. Corrientes 1234"></div>
-      <div class="fg"><label>Barrio</label><input type="text" id="mcBarrio" placeholder="Palermo"></div>
+      <div class="fg"><label>Barrio / Localidad</label><input type="text" id="mcBarrio" placeholder="Palermo"></div>
     </div>
     <div class="mgrid">
       <div class="fg"><label>Provincia</label>
         <select id="mcProv"><option value="CABA">CABA</option><option value="Buenos Aires">Buenos Aires</option><option value="Córdoba">Córdoba</option><option value="Santa Fe">Santa Fe</option><option value="Mendoza">Mendoza</option><option value="Otro">Otro</option></select>
       </div>
       <div class="fg"><label>Teléfono</label><input type="text" id="mcTel" placeholder="11-XXXX-XXXX"></div>
+    </div>
+    <div class="mgrid">
+      <div class="fg"><label>Cód. Postal</label><input type="text" id="mcCp" placeholder="1414"></div>
+      <div class="fg"><label>DNI / CUIT</label><input type="text" id="mcCuit" placeholder="20-12345678-9"></div>
+    </div>
+    <div class="fg" style="margin-top:10px"><label>Condición fiscal</label>
+      <select id="mcCond"><option value="">—</option><option>Responsable Inscripto</option><option>Monotributo</option><option>Exento</option><option>Consumidor Final</option></select>
     </div>
     <div class="mgrid">
       <div class="fg"><label>Tipo</label>
@@ -1109,7 +1147,41 @@ function etqHTML(d,n,logo){
 // ── REMITO A4 ──
 function _remEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function _remExtras(){try{return JSON.parse(localStorage.getItem('toRemitoCli')||'{}')}catch(e){return{}}}
+function _remBultos(n){
+  var u=["","UNO","DOS","TRES","CUATRO","CINCO","SEIS","SIETE","OCHO","NUEVE","DIEZ","ONCE","DOCE","TRECE","CATORCE","QUINCE","DIECISÉIS","DIECISIETE","DIECIOCHO","DIECINUEVE","VEINTE","VEINTIUNO","VEINTIDÓS","VEINTITRÉS","VEINTICUATRO","VEINTICINCO","VEINTISÉIS","VEINTISIETE","VEINTIOCHO","VEINTINUEVE"];
+  var d=["","","","TREINTA","CUARENTA","CINCUENTA","SESENTA","SETENTA","OCHENTA","NOVENTA"];
+  n=parseInt(n,10);if(!n)return "";
+  var w=n<30?u[n]:(n<100?d[Math.floor(n/10)]+(n%10?" Y "+u[n%10]:""):"");
+  return n+(w?" ("+w+")":"");
+}
 function imprimirRemito(num){
+  var o=getOrders().find(function(x){return x.num===num;});
+  if(!o){alert('No encontré la orden '+num);return;}
+  var c=getClientes().find(function(x){return x.id===o.clienteId;})||{};
+  var ex=_remExtras()[o.clienteId||'']||{};
+  function sv(id,v){document.getElementById(id).value=v==null?"":v;}
+  sv("mrNum",num);sv("mrDir",c.direccion||ex.dir);sv("mrLoc",c.barrio||ex.loc);sv("mrCp",c.cp||ex.cp);
+  sv("mrTel",c.telefono||ex.tel);sv("mrCuit",c.cuit||ex.cuit);sv("mrCond",c.condFiscal||ex.cond||"");
+  sv("mrBultos",o.bultos||"");sv("mrPeso",o.peso||"");
+  document.getElementById("mrSub").textContent=num+" · "+(c.nombre||o.cliente||"")+". Poné los bultos y revisá los datos del cliente.";
+  document.getElementById("mRem").classList.add("open");
+  setTimeout(function(){var b=document.getElementById("mrBultos");b.focus();b.select&&b.select();},150);
+}
+document.getElementById("mrCancel").addEventListener("click",function(){document.getElementById("mRem").classList.remove("open");});
+document.getElementById("mRem").addEventListener("click",function(e){if(e.target===this)this.classList.remove("open");});
+document.getElementById("mrSave").addEventListener("click",function(){
+  function gv(id){return document.getElementById(id).value.trim();}
+  var num=gv("mrNum"),b=parseInt(gv("mrBultos"),10);
+  if(!b||b<1){alert("Poné la cantidad de bultos");document.getElementById("mrBultos").focus();return;}
+  var ords=getOrders(),oi=ords.findIndex(function(x){return x.num===num;});if(oi<0)return;
+  ords[oi]=Object.assign({},ords[oi],{bultos:b,peso:parseFloat(gv("mrPeso"))||null});
+  var cid=ords[oi].clienteId,cls=getClientes(),ci=cls.findIndex(function(x){return x.id===cid;});
+  if(ci>=0){cls[ci]=Object.assign({},cls[ci],{direccion:gv("mrDir"),barrio:gv("mrLoc"),cp:gv("mrCp"),telefono:gv("mrTel"),cuit:gv("mrCuit"),condFiscal:document.getElementById("mrCond").value});saveClientes(cls);}
+  saveOrders(ords);
+  document.getElementById("mRem").classList.remove("open");
+  _remitoAbrir(num);
+});
+function _remitoAbrir(num){
   var o=getOrders().find(function(x){return x.num===num;});
   if(!o){alert('No encontré la orden '+num);return;}
   var c=getClientes().find(function(x){return x.id===o.clienteId;})||{};
@@ -1155,7 +1227,7 @@ function imprimirRemito(num){
   +'.ed.free{border:0;display:block;min-height:16mm}'
   +ETQ_CSS+'@media print{body{background:#fff}.bar{display:none}.hoja{margin:0;box-shadow:none}.ed{border-bottom:0}.ed:empty{border-bottom:.4pt solid #c9c9c9}.ed.free:empty{border:0}}'
   +'</style></head><body>'
-  +'<div class="bar"><button id="bPrint">🖨 Imprimir remito</button><button id="bEtq">🏷 Imprimir etiquetas</button><span>Tocá los campos subrayados para completarlos antes de imprimir. Las etiquetas salen 4 por hoja A4, una por bulto.</span></div>'
+  +'<div class="bar"><button id="bPrint">🖨 Imprimir remito</button><button id="bEtq">🏷 Imprimir etiquetas</button><span>Los datos salen de la ficha del cliente y de la orden. Si algo cambia solo para este envío, tocalo en la hoja antes de imprimir.</span></div>'
   +'<div class="hoja"><div class="ytop"></div>'
   +'<div class="head"><img id="logo" src="'+logo+'" alt="Teque Onda"><div class="emi"><h1>ONDA FOODS SRL</h1><table>'
   +'<tr><td class="k">CUIT</td><td>30-71846304-8</td></tr><tr><td class="k">Teléfono</td><td>11-5152 2312</td></tr>'
@@ -1163,15 +1235,15 @@ function imprimirRemito(num){
   +'<div class="box"><div class="t">REMITO</div><div class="r"><span class="lb">Remito N°</span><span class="v">'+E(o.num)+'</span></div>'
   +'<div class="r"><span class="lb">Fecha</span><span class="v">'+ed('fecha',f)+'</span></div></div></div>'
   +'<div class="sec">DESTINATARIO</div><div class="dest"><table>'
-  +'<tr><td class="lb">Nombre / Razón social</td><td class="val">'+E(c.nombre||o.cliente||'')+'</td><td class="lb">Teléfono</td><td class="val">'+ed('tel',ex.tel||c.telefono||'')+'</td></tr>'
-  +'<tr><td class="lb">Domicilio</td><td class="val">'+ed('dir',ex.dir||c.direccion||'')+'</td><td class="lb">Provincia</td><td class="val">'+ed('prov',ex.prov||c.provincia||'')+'</td></tr>'
-  +'<tr><td class="lb">Localidad</td><td class="val">'+ed('loc',ex.loc||c.barrio||'')+'</td><td class="lb">Cód. Postal</td><td class="val">'+ed('cp',ex.cp||'')+'</td></tr>'
-  +'<tr><td class="lb">DNI / CUIT</td><td class="val">'+ed('cuit',ex.cuit||'')+'</td><td class="lb">Condición fiscal</td><td class="val">'+ed('cond',ex.cond||'')+'</td></tr>'
+  +'<tr><td class="lb">Nombre / Razón social</td><td class="val">'+E(c.nombre||o.cliente||'')+'</td><td class="lb">Teléfono</td><td class="val">'+ed('tel',c.telefono||ex.tel||'')+'</td></tr>'
+  +'<tr><td class="lb">Domicilio</td><td class="val">'+ed('dir',c.direccion||ex.dir||'')+'</td><td class="lb">Provincia</td><td class="val">'+ed('prov',c.provincia||ex.prov||'')+'</td></tr>'
+  +'<tr><td class="lb">Localidad</td><td class="val">'+ed('loc',c.barrio||ex.loc||'')+'</td><td class="lb">Cód. Postal</td><td class="val">'+ed('cp',c.cp||ex.cp||'')+'</td></tr>'
+  +'<tr><td class="lb">DNI / CUIT</td><td class="val">'+ed('cuit',c.cuit||ex.cuit||'')+'</td><td class="lb">Condición fiscal</td><td class="val">'+ed('cond',c.condFiscal||ex.cond||'')+'</td></tr>'
   +'</table></div>'
   +'<table class="det"><thead><tr><th class="c" style="width:30mm">CÓDIGO</th><th>DESCRIPCIÓN</th><th class="c" style="width:30mm">CANTIDAD</th></tr></thead><tbody>'+filas+'</tbody></table>'
   +'<div class="res"><div class="y"><span class="lb">Valor declarado mercadería</span><span class="big">$ '+money+'</span></div>'
-  +'<div><span class="lb">Peso aproximado</span><span class="big">'+ed('peso','')+'</span></div>'
-  +'<div><span class="lb">Cantidad de bultos</span><span class="big">'+ed('bultos','')+'</span></div></div>'
+  +'<div><span class="lb">Peso aproximado</span><span class="big">'+ed('peso',o.peso?String(o.peso).replace('.',',')+' kg':'')+'</span></div>'
+  +'<div><span class="lb">Cantidad de bultos</span><span class="big">'+ed('bultos',_remBultos(o.bultos))+'</span></div></div>'
   +'<div class="bottom"><div><div class="sec">RECIBÍ CONFORME</div><div class="firma lb">Firma y sello</div></div>'
   +'<div><div class="sec">DATOS DEL TRANSPORTISTA</div>'
   +'<table class="tr"><tr><td class="lb">Nombre</td><td colspan="3">'+ed('t1','')+'</td></tr><tr><td class="lb">Datos del vehículo</td><td colspan="3">'+ed('t2','')+'</td></tr>'
@@ -1183,7 +1255,7 @@ function imprimirRemito(num){
   +'function fit(){var w=document.documentElement.clientWidth,h=document.querySelector(".hoja"),px=210*96/25.4+32;document.body.style.zoom=w<px?(w/px):"";}'
   +'fit();window.addEventListener("resize",fit);'
   +'document.getElementById("bPrint").onclick=function(){'
-  +'try{var m=JSON.parse(localStorage.getItem("toRemitoCli")||"{}"),x=m[CID]||{};["tel","dir","prov","loc","cp","cuit","cond"].forEach(function(k){var el=document.querySelector("[data-k="+k+"]");if(el)x[k]=el.textContent.trim();});if(CID){m[CID]=x;localStorage.setItem("toRemitoCli",JSON.stringify(m));}}catch(e){}'
+  +''
   +'document.body.classList.remove("etq");document.body.style.zoom="";var l=document.getElementById("logo");if(l.complete)window.print();else{l.onload=l.onerror=function(){window.print();};}'
   +'};'
   +'function val(k){var el=document.querySelector("[data-k="+k+"]");return el?el.textContent.trim():"";}'
@@ -1662,10 +1734,12 @@ function abrirModalCli(id){
     document.getElementById("mcTipo").value=c.tipo||"bar";
     document.getElementById("mcFreq").value=c.frecuencia||"14";
     document.getElementById("mcNotas").value=c.notas||"";
+    var rx=_remExtras()[id]||{};document.getElementById("mcCp").value=c.cp||rx.cp||"";document.getElementById("mcCuit").value=c.cuit||rx.cuit||"";document.getElementById("mcCond").value=c.condFiscal||rx.cond||"";
   }else{
     document.getElementById("mcTitle").textContent="NUEVO CLIENTE";
     document.getElementById("mcId").value="";
-    ["mcNombre","mcDir","mcBarrio","mcTel","mcNotas"].forEach(id=>document.getElementById(id).value="");
+    ["mcNombre","mcDir","mcBarrio","mcTel","mcNotas","mcCp","mcCuit"].forEach(id=>document.getElementById(id).value="");
+    document.getElementById("mcCond").value="";
     document.getElementById("mcProv").value="CABA";
     document.getElementById("mcTipo").value="bar";
     document.getElementById("mcFreq").value="14";
@@ -1680,7 +1754,8 @@ document.getElementById("mcSave").addEventListener("click",function(){
   var clientes=getClientes();
   var data={nombre,direccion:document.getElementById("mcDir").value.trim(),barrio:document.getElementById("mcBarrio").value.trim(),
     provincia:document.getElementById("mcProv").value,telefono:document.getElementById("mcTel").value.trim(),
-    tipo:document.getElementById("mcTipo").value,frecuencia:document.getElementById("mcFreq").value,notas:document.getElementById("mcNotas").value.trim()};
+    tipo:document.getElementById("mcTipo").value,frecuencia:document.getElementById("mcFreq").value,notas:document.getElementById("mcNotas").value.trim(),
+    cp:document.getElementById("mcCp").value.trim(),cuit:document.getElementById("mcCuit").value.trim(),condFiscal:document.getElementById("mcCond").value};
   if(editId){var idx=clientes.findIndex(c=>c.id===editId);if(idx>=0)clientes[idx]={...clientes[idx],...data};}
   else{data.id=uid();data.createdAt=new Date().toISOString();clientes.push(data);}
   saveClientes(clientes);
