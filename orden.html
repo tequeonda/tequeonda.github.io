@@ -368,6 +368,7 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
   </div>
   <button class="btn-p" id="btnDL">⬇ DESCARGAR PNG — WHATSAPP</button>
   <button class="btn-s" id="btnPrint">🖨 IMPRIMIR TICKET</button>
+  <button class="btn-s" id="btnRemito">📄 IMPRIMIR REMITO A4</button>
   <button class="btn-g" id="btnBack">← NUEVA ORDEN</button>
   <div id="ticket">
     <div class="tc tl">TEQUE ONDA</div>
@@ -1048,6 +1049,7 @@ document.getElementById("btnPrint").addEventListener("click",function(){
   document.getElementById("ticket").style.display="block";
   setTimeout(()=>window.print(),300);
 });
+document.getElementById("btnRemito").addEventListener("click",function(){if(curOrderNum)imprimirRemito(curOrderNum);});
 document.getElementById("btnBack").addEventListener("click",()=>showPage(0));
 
 // ── RELOAD ──
@@ -1069,6 +1071,132 @@ function reloadAndPrint(num){
   var o=getOrders().find(x=>x.num===num);if(!o)return;
   fillCard(o);showPage(1);
   setTimeout(()=>{document.getElementById("ticket").style.display="block";setTimeout(()=>window.print(),300);},200);
+}
+
+// ── ETIQUETAS 1/4 A4 ──
+var ETQ_CSS='.etqs{display:none}body.etq .hoja{display:none}body.etq .etqs{display:block}'
++'.pg{position:relative;width:210mm;height:297mm;margin:16px auto;background:#fff;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.15);page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}'
++'.lab{position:absolute;width:105mm;height:148.5mm;padding:7mm;outline:.3pt dashed #bbb;outline-offset:-.15pt;display:flex;flex-direction:column;font-family:Helvetica,Arial,sans-serif;color:#1d1d1b}'
++'.lab .hd{display:flex;gap:4mm;align-items:center;padding-bottom:3.5mm;border-bottom:1.2mm solid #FFD200}.lab .hd img{width:22mm;height:22mm;object-fit:contain}'
++'.lab .rem{font-size:8pt;line-height:1.35}.lab .rem b{font-size:11pt;display:block;margin:.6mm 0}'
++'.lab .k{font-size:6.5pt;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.2pt}'
++'.lab .dst{flex:1;padding-top:4mm}.lab .nm{font-size:20pt;font-weight:700;line-height:1.1;margin:1.5mm 0 2.5mm}'
++'.lab .ln{font-size:12.5pt;line-height:1.45}.lab .ln.b{font-weight:700}'
++'.lab table.ft{width:100%;border-collapse:separate;border-spacing:0}.lab .ft td{vertical-align:middle}.lab .bul{background:#1d1d1b;color:#fff;border-radius:2mm;padding:3mm 4mm;width:46%;text-align:center}.lab td.gap{width:3mm}'
++'.lab .bul .k{color:#FFD200}.lab .bul .n{font-size:36pt;font-weight:700;line-height:1.05;color:#FFD200;white-space:nowrap}.lab .bul .n small{font-size:15pt;color:#fff}'
++'.lab .meta{background:#f4f4f2;border-radius:2mm;padding:3mm 4mm}.lab .meta b{font-size:12pt;display:block;margin-bottom:2mm}.lab .meta b:last-child{margin-bottom:0}'
++'.lab .frio{margin-top:3mm;background:#FFD200;text-align:center;font-weight:700;font-size:10pt;letter-spacing:1pt;padding:1.8mm 0;border-radius:1.5mm}'
++'@media print{body.etq .pg{margin:0;box-shadow:none}.lab{outline-color:#ccc}}';
+function etqHTML(d,n,logo){
+  function E(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  var pos=[[0,0],[105,0],[0,148.5],[105,148.5]],h='';
+  var loc=[d.loc,d.prov].filter(Boolean).join(', ');
+  for(var i=0;i<n;i++){
+    if(i%4===0)h+=(i?'</div>':'')+'<div class="pg">';
+    var p=pos[i%4];
+    h+='<div class="lab" style="left:'+p[0]+'mm;top:'+p[1]+'mm">'
+      +'<div class="hd"><img src="'+E(logo)+'" alt="Teque Onda"><div class="rem"><span class="k">Remitente</span><b>ONDA FOODS SRL</b>Bonpland 1708, CABA<br>Tel. 11-5152 2312</div></div>'
+      +'<div class="dst"><span class="k">Destinatario</span><div class="nm">'+E(d.nombre)+'</div>'
+      +(d.dir?'<div class="ln">'+E(d.dir)+'</div>':'')+(loc?'<div class="ln b">'+E(loc)+(d.cp?' ('+E(d.cp)+')':'')+'</div>':'')
+      +(d.tel?'<div class="ln">Tel. '+E(d.tel)+'</div>':'')+'</div>'
+      +'<table class="ft"><tr><td class="bul"><span class="k">Bulto</span><div class="n">'+(i+1)+'<small> / '+n+'</small></div></td><td class="gap"></td>'
+      +'<td class="meta"><span class="k">Remito N°</span><b>'+E(d.num)+'</b><span class="k">Fecha</span><b>'+E(d.fecha)+'</b></td></tr></table>'
+      +'<div class="frio">MANTENER CONGELADO</div></div>';
+  }
+  return h+(n?'</div>':'');
+}
+
+// ── REMITO A4 ──
+function _remEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function _remExtras(){try{return JSON.parse(localStorage.getItem('toRemitoCli')||'{}')}catch(e){return{}}}
+function imprimirRemito(num){
+  var o=getOrders().find(function(x){return x.num===num;});
+  if(!o){alert('No encontré la orden '+num);return;}
+  var c=getClientes().find(function(x){return x.id===o.clienteId;})||{};
+  var ex=_remExtras()[o.clienteId||'']||{};
+  var hoy=new Date().toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric'});
+  var f=o.fechaEntrega?o.fechaEntrega.split('-').reverse().join('/'):hoy;
+  var money=(Number(o.money)||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  var E=_remEsc;
+  function ed(k,v,cls){return '<span class="ed'+(cls?' '+cls:'')+'" contenteditable="true" data-k="'+k+'">'+E(v)+'</span>';}
+  var filas='';
+  (o.items||[]).forEach(function(it){
+    var d='Packs de '+(it.name||it.cod||'')+(it.desc?' · '+it.desc:'');
+    filas+='<tr><td class="c">'+E(it.cod||'')+'</td><td>'+E(d)+'</td><td class="c b">'+E(it.qty)+'</td></tr>';
+  });
+  for(var i=(o.items||[]).length;i<Math.max(6,(o.items||[]).length+2);i++)filas+='<tr><td>&nbsp;</td><td></td><td></td></tr>';
+  var logo=location.origin+'/img/logo-remito.png';
+  var html='<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+  +'<title>Remito '+E(o.num)+' - '+E(o.cliente||'')+'</title><style>'
+  +'@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;background:#e9e8e3;font-family:Helvetica,Arial,sans-serif;color:#1d1d1b;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+  +'.bar{position:sticky;top:0;z-index:5;background:#111;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}'
+  +'.bar button{background:#FFD200;color:#111;border:0;border-radius:7px;padding:10px 16px;font-weight:700;font-size:14px;cursor:pointer}'
+  +'.hoja{width:210mm;height:297mm;margin:16px auto;background:#fff;position:relative;padding:15mm;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.15)}'
+  +'.ytop{position:absolute;left:0;top:0;width:100%;height:6mm;background:#FFD200}.ybot{position:absolute;left:0;bottom:0;width:100%;height:3mm;background:#FFD200}'
+  +'.head{display:flex;align-items:flex-start;gap:6mm;margin-top:3mm}.head img{width:34mm;height:34mm;object-fit:contain}'
+  +'.emi{flex:1;padding-top:4mm}.emi h1{font-size:15pt;margin:0 0 3mm}.emi table td{font-size:9pt;padding:.6mm 0}.emi td.k{color:#6b6b6b;width:22mm}'
+  +'.box{width:62mm;border:1px solid #1d1d1b}.box .t{background:#1d1d1b;color:#fff;text-align:center;font-weight:700;font-size:20pt;padding:2.6mm 0;border-bottom:1.2mm solid #FFD200}'
+  +'.box .r{display:flex;justify-content:space-between;align-items:center;padding:4mm 5mm}.box .r+.r{border-top:.3mm solid #ddd;margin:0 5mm;padding:4mm 0}'
+  +'.lb{font-size:6.5pt;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.2pt}.box .v{font-weight:700;font-size:13pt}'
+  +'.sec{font-size:9pt;font-weight:700;margin:6.5mm 0 4mm;position:relative}.sec:after{content:"";position:absolute;left:0;bottom:-2mm;width:22mm;height:.9mm;background:#FFD200}'
+  +''
+  +'.dest{background:#f4f4f2;border-radius:2mm;padding:3mm 6mm}.dest table{width:100%;border-collapse:collapse}.dest td{padding:1.3mm 0;vertical-align:bottom}.dest td.lb{width:36mm;white-space:nowrap}.dest td.val{font-weight:700;font-size:9.5pt;padding-right:8mm}.dest .ed{display:block;width:100%}'
+  +'table.det{width:100%;border-collapse:collapse;margin-top:6mm;border:.8pt solid #1d1d1b}'
+  +'table.det th{background:#1d1d1b;color:#FFD200;font-size:8.5pt;text-align:left;padding:2.6mm 5mm}table.det th.c{text-align:center}'
+  +'table.det td{font-size:9.5pt;padding:0 5mm;height:7.4mm;border-top:.4pt solid #c9c9c9}table.det td+td{border-left:.4pt solid #c9c9c9}'
+  +'table.det tr:nth-child(even) td{background:#f4f4f2}.c{text-align:center}.b{font-weight:700;font-size:10.5pt}'
+  +'.res{display:flex;gap:4mm;margin-top:4mm}.res>div{flex:1;background:#f4f4f2;border-radius:2mm;padding:4mm 5mm;min-height:17mm}.res .y{background:#FFF6C2;border-left:1.6mm solid #FFD200}'
+  +'.res .big{font-weight:700;font-size:14pt;margin-top:2mm;display:block}'
+  +'.bottom{display:flex;gap:8mm}.bottom>div{flex:1}.firma{margin-top:22mm;border-top:.7pt solid #1d1d1b;margin-left:4mm;margin-right:4mm;text-align:center;padding-top:2mm}'
+  +'table.tr{width:100%;border-collapse:collapse}table.tr td{padding:1.2mm 0;vertical-align:bottom}table.tr td.lb{width:30mm}table.tr .ed{display:block;width:100%}'
+  +'.obs{border:.6pt solid #c9c9c9;border-radius:2mm;min-height:20mm;padding:3mm 4mm;font-size:9.5pt}'
+  +'.pie{position:absolute;left:0;right:0;bottom:6mm;text-align:center;font-size:7pt;color:#6b6b6b}'
+  +'.ed{display:inline-block;min-width:20mm;min-height:4.6mm;outline:none;border-bottom:.3mm dashed #c9a800}.ed:focus{background:#FFF6C2}'
+  +'.ed.free{border:0;display:block;min-height:16mm}'
+  +ETQ_CSS+'@media print{body{background:#fff}.bar{display:none}.hoja{margin:0;box-shadow:none}.ed{border-bottom:0}.ed:empty{border-bottom:.4pt solid #c9c9c9}.ed.free:empty{border:0}}'
+  +'</style></head><body>'
+  +'<div class="bar"><button id="bPrint">🖨 Imprimir remito</button><button id="bEtq">🏷 Imprimir etiquetas</button><span>Tocá los campos subrayados para completarlos antes de imprimir. Las etiquetas salen 4 por hoja A4, una por bulto.</span></div>'
+  +'<div class="hoja"><div class="ytop"></div>'
+  +'<div class="head"><img id="logo" src="'+logo+'" alt="Teque Onda"><div class="emi"><h1>ONDA FOODS SRL</h1><table>'
+  +'<tr><td class="k">CUIT</td><td>30-71846304-8</td></tr><tr><td class="k">Teléfono</td><td>11-5152 2312</td></tr>'
+  +'<tr><td class="k">Dirección</td><td>Bonpland 1708</td></tr><tr><td class="k">Cód. Postal</td><td>1414</td></tr><tr><td class="k">Localidad</td><td>CABA</td></tr></table></div>'
+  +'<div class="box"><div class="t">REMITO</div><div class="r"><span class="lb">Remito N°</span><span class="v">'+E(o.num)+'</span></div>'
+  +'<div class="r"><span class="lb">Fecha</span><span class="v">'+ed('fecha',f)+'</span></div></div></div>'
+  +'<div class="sec">DESTINATARIO</div><div class="dest"><table>'
+  +'<tr><td class="lb">Nombre / Razón social</td><td class="val">'+E(c.nombre||o.cliente||'')+'</td><td class="lb">Teléfono</td><td class="val">'+ed('tel',ex.tel||c.telefono||'')+'</td></tr>'
+  +'<tr><td class="lb">Domicilio</td><td class="val">'+ed('dir',ex.dir||c.direccion||'')+'</td><td class="lb">Provincia</td><td class="val">'+ed('prov',ex.prov||c.provincia||'')+'</td></tr>'
+  +'<tr><td class="lb">Localidad</td><td class="val">'+ed('loc',ex.loc||c.barrio||'')+'</td><td class="lb">Cód. Postal</td><td class="val">'+ed('cp',ex.cp||'')+'</td></tr>'
+  +'<tr><td class="lb">DNI / CUIT</td><td class="val">'+ed('cuit',ex.cuit||'')+'</td><td class="lb">Condición fiscal</td><td class="val">'+ed('cond',ex.cond||'')+'</td></tr>'
+  +'</table></div>'
+  +'<table class="det"><thead><tr><th class="c" style="width:30mm">CÓDIGO</th><th>DESCRIPCIÓN</th><th class="c" style="width:30mm">CANTIDAD</th></tr></thead><tbody>'+filas+'</tbody></table>'
+  +'<div class="res"><div class="y"><span class="lb">Valor declarado mercadería</span><span class="big">$ '+money+'</span></div>'
+  +'<div><span class="lb">Peso aproximado</span><span class="big">'+ed('peso','')+'</span></div>'
+  +'<div><span class="lb">Cantidad de bultos</span><span class="big">'+ed('bultos','')+'</span></div></div>'
+  +'<div class="bottom"><div><div class="sec">RECIBÍ CONFORME</div><div class="firma lb">Firma y sello</div></div>'
+  +'<div><div class="sec">DATOS DEL TRANSPORTISTA</div>'
+  +'<table class="tr"><tr><td class="lb">Nombre</td><td colspan="3">'+ed('t1','')+'</td></tr><tr><td class="lb">Datos del vehículo</td><td colspan="3">'+ed('t2','')+'</td></tr>'
+  +'<tr><td class="lb">Chofer</td><td colspan="3">'+ed('t3','')+'</td></tr><tr><td class="lb">Lugar de entrega</td><td colspan="3">'+ed('t4','')+'</td></tr>'
+  +'<tr><td class="lb">Fecha</td><td>'+ed('t5','')+'</td><td class="lb" style="width:12mm;padding-left:3mm">Hora</td><td>'+ed('t6','')+'</td></tr></table></div></div>'
+  +'<div class="sec">OBSERVACIONES</div><div class="obs">'+ed('obs',o.nota||'','free')+'</div>'
+  +'<div class="pie">ONDA FOODS SRL · CUIT 30-71846304-8 · Bonpland 1708, CABA</div><div class="ybot"></div></div><div class="etqs" id="etqs"></div>'
+  +'<script>'+etqHTML.toString()+'(function(){var CID='+JSON.stringify(o.clienteId||'')+',NOM='+JSON.stringify(c.nombre||o.cliente||'')+',NUM='+JSON.stringify(o.num)+',LOGO='+JSON.stringify(logo)+';'
+  +'function fit(){var w=document.documentElement.clientWidth,h=document.querySelector(".hoja"),px=210*96/25.4+32;document.body.style.zoom=w<px?(w/px):"";}'
+  +'fit();window.addEventListener("resize",fit);'
+  +'document.getElementById("bPrint").onclick=function(){'
+  +'try{var m=JSON.parse(localStorage.getItem("toRemitoCli")||"{}"),x=m[CID]||{};["tel","dir","prov","loc","cp","cuit","cond"].forEach(function(k){var el=document.querySelector("[data-k="+k+"]");if(el)x[k]=el.textContent.trim();});if(CID){m[CID]=x;localStorage.setItem("toRemitoCli",JSON.stringify(m));}}catch(e){}'
+  +'document.body.classList.remove("etq");document.body.style.zoom="";var l=document.getElementById("logo");if(l.complete)window.print();else{l.onload=l.onerror=function(){window.print();};}'
+  +'};'
+  +'function val(k){var el=document.querySelector("[data-k="+k+"]");return el?el.textContent.trim():"";}'
+  +'document.getElementById("bEtq").onclick=function(){var b=val("bultos"),n=parseInt((b.match(/\\d+/)||[])[0],10);'
+  +'if(!n){var r=prompt("¿Cuántos bultos son?","");n=parseInt(r,10);if(!n||n<1)return;if(n>200){alert("Máximo 200 bultos");return;}var el=document.querySelector("[data-k=bultos]");if(el)el.textContent=String(n);}'
+  +'var d={nombre:NOM,dir:val("dir"),loc:val("loc"),prov:val("prov"),cp:val("cp"),tel:val("tel"),num:NUM,fecha:val("fecha")};'
+  +'var box=document.getElementById("etqs");box.innerHTML=etqHTML(d,n,LOGO);document.body.style.zoom="";document.body.classList.add("etq");'
+  +'var imgs=[].slice.call(box.querySelectorAll("img")),left=imgs.length;function go(){setTimeout(function(){window.print();},150);}'
+  +'if(!left)go();else imgs.forEach(function(im){if(im.complete){if(!--left)go();}else im.onload=im.onerror=function(){if(!--left)go();};});};'
+  +'window.addEventListener("afterprint",function(){document.body.classList.remove("etq");fit();});})();<\/script></body></html>';
+  var w=window.open('','_blank');
+  if(!w){alert('El navegador bloqueó la ventana del remito. Permití ventanas emergentes para esta página.');return;}
+  w.document.open();w.document.write(html);w.document.close();
 }
 
 // ── COBROS ──
@@ -1877,6 +2005,7 @@ function renderProduccion(){
       '<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">'+itemsTxt+'</div>'+
       '<div style="display:flex;gap:6px;">'+
         (info.btn?'<button onclick="avanzarEstado(\''+o.num+'\')" style="flex:1;background:'+info.btnCol+';color:#fff;border:none;border-radius:7px;padding:9px;font-size:11px;font-weight:700;cursor:pointer;">'+info.btn+'</button>':'')+
+        '<button onclick="imprimirRemito(\''+o.num+'\')" title="Imprimir remito A4" style="background:var(--bg);border:1px solid var(--border);color:var(--ink);border-radius:7px;padding:9px 11px;font-size:11px;font-weight:700;cursor:pointer;">📄 Remito</button>'+
         (e!=="solicitado"?'<button onclick="retrocederEstado(\''+o.num+'\')" title="Retroceder un paso" style="background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:9px 11px;font-size:11px;cursor:pointer;">↶</button>':'')+
       '</div>'+
       '</div>';
@@ -2293,6 +2422,8 @@ function renderOList(){
     a2.addEventListener("click",function(){reloadAndDL(o.num);});acts.appendChild(a2);
     var a3=document.createElement("button");a3.className="oabtn";a3.textContent="🖨 Ticket";
     a3.addEventListener("click",function(){reloadAndPrint(o.num);});acts.appendChild(a3);
+    var a4=document.createElement("button");a4.className="oabtn";a4.textContent="📄 Remito";
+    a4.addEventListener("click",function(){imprimirRemito(o.num);});acts.appendChild(a4);
     div.querySelector(".odel").addEventListener("click",function(){
       var num=this.dataset.n;
       if(confirm("¿Eliminar orden "+num+"?"))deleteOrder(num);
