@@ -4511,10 +4511,21 @@ if((esIOS || desdeQR) && !instalada) programarCartel();
     lsSet('to_av_dia', hoyBA()); el.classList.add('on');
     return true;
   };
+  // Antes de mostrarla, mira en el celular si ya tiene los avisos (la app puede no haber terminado de cargar a los 7 s)
+  TO.revisarYMostrarAvisos=async function(){
+    try{
+      if(puedePush && Notification.permission==='granted' && navigator.serviceWorker && navigator.serviceWorker.getRegistration){
+        var reg = TO.swReg || await navigator.serviceWorker.getRegistration('/app');
+        var sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+        if(sub){ TO.avisosOn = true; return false; }
+      }
+    }catch(e){}
+    return TO.mostrarCartelAvisos();
+  };
   // ?veravisos: muestra la tarjeta para verla, sin reglas y sin anotar nada (no cambia lo que ven los clientes)
   var verAv = /[?&]veravisos\b/.test(location.search);
   if(verAv) setTimeout(function(){ el.classList.add('on'); }, 1500);
-  else setTimeout(TO.mostrarCartelAvisos, 7000);
+  else setTimeout(TO.revisarYMostrarAvisos, 7000);
   G('toAvOk').onclick=function(e){ e.stopPropagation(); cerrar(false); TO.activarAvisos(null); };
   G('toAvNo').onclick=function(e){ e.stopPropagation(); cerrar(true); };
   el.addEventListener('click',function(e){ if(e.target===el) cerrar(true); });   // tocar afuera = "Ahora no"
