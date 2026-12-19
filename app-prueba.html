@@ -3669,10 +3669,13 @@ TO.confirmar = async function(){
     if(/^Revisá el combo/.test(r.error.message)) TO.comboMal(r.error.message);
     return;
   }
+  var recien = {id:r.data.id, t:Date.now(), items:cart.map(function(c){ return {n:c.n, qty:c.qty, p:c.p}; })};
   cart=[]; cartBeneficio=null; updateBadge();
-  await refrescarCliente();
+  try{ renderCart(); }catch(e){}
+  refrescarCliente().catch(function(e){ console.warn(e); });   // en segundo plano: el pedido se muestra enseguida
   if(r.data.estado==='pendiente_pago'){ TO.pedido=r.data; await TO.pagar(r.data.id); return; }
-  seguirPedido(r.data);
+  TO._recien = recien;
+  if(TO.pedidoNuevo) TO.pedidoNuevo(r.data, items); else seguirPedido(r.data);
 };
 
 /* ---------- ENVÍO DEL PEDIDO: todo en un paso, con número único y reintentos ----------
@@ -4644,6 +4647,229 @@ TO.confirmar = async function(){
 };
 var _elegirAgot = TO.elegirSuc;
 TO.elegirSuc = function(id){ _elegirAgot(id); try{ TO.pintarSucBar(); }catch(e){} };
+
+/* ---------- VARIOS PEDIDOS EN CURSO, CONFIRMACIÓN CLARA Y AVISO DE PEDIDO REPETIDO (19/12) ----------
+   La app mostraba solo el pedido más nuevo: el QR de uno listo desaparecía al hacer otro.
+   Ahora se ven todos los pedidos en curso, cada uno con su estado y color; al confirmar se muestra
+   "¡Recibimos tu pedido!" al instante con el carrito vacío, y si se confirma lo mismo que un pedido
+   en curso de hace poco, se avisa antes de mandar otro igual. */
+TO.activos = [];
+TO.itemsPed = {};
+TO.nomProd = function(id){ var p=(TO.prods||[]).find(function(x){ return x.id===id; }); return p ? p.nombre : id; };
+TO.resumenItems = function(its){ return (its||[]).map(function(i){ return i.cantidad+' × '+TO.nomProd(i.producto_id); }).join(' · '); };
+TO.ESTILO = {
+  pendiente_pago:{t:'Falta el pago', bg:'#0b1d2a', bd:'#38bdf8', chip:'#38bdf8', tx:'#06202e'},
+  pagado:{t:'Recibido · esperando al local', bg:'#1c1c1c', bd:'#d4d4d4', chip:'#e5e5e5', tx:'#111'},
+  aceptado:{t:'En preparación', bg:'#1c1c1c', bd:'#F7B500', chip:'#F7B500', tx:'#111'},
+  listo:{t:'Listo para retirar', bg:'#0d1a0d', bd:'#22c55e', chip:'#22c55e', tx:'#fff'}
+};
+TO.ordenActivos = function(ps){
+  return ps.slice().sort(function(a,b){ var la=a.estado==='listo'?0:1, lb=b.estado==='listo'?0:1; if(la!==lb) return la-lb; return String(b.creado).localeCompare(String(a.creado)); });
+};
+TO.horaDe = function(f){ try{ return new Date(f).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}); }catch(e){ return ''; } };
+TO.firmaItems = function(arr){ return (arr||[]).map(function(i){ return i.producto_id+'x'+i.cantidad; }).sort().join('|'); };
+TO.sucNombre = function(id){ var s=(TO.sucs||[]).find(function(x){ return x.id===id; }); return s ? s.nombre : ''; };
+
+// Aviso de cambio de estado, con el número de cada pedido para no confundirlos
+TO.MSG_EST = {pagado:'llegó al local', aceptado:'el local lo aceptó y lo están preparando 🔥', listo:'¡está listo para retirar! ✅', retirado:'retirado. ¡Gracias!', rechazado:'el local no pudo tomarlo', cancelado:'se canceló porque no se completó el pago'};
+TO.avisarCambio = function(p){
+  var m = TO.MSG_EST[p.estado];
+  if(m){ var msg = 'Pedido #'+p.codigo+': '+m; showToast(msg,0); if(navigator.vibrate) navigator.vibrate([200,100,200]);
+    try{ if(document.hidden && window.Notification && Notification.permission==='granted') new Notification('Teque Onda',{body:msg}); }catch(e){} }
+  if(p.estado==='retirado') celebrar(p.id);
+  if(p.estado==='rechazado'||p.estado==='cancelado') refrescarCliente();
+  if(TO.pedido && TO.pedido.id===p.id){ TO.pedido = p; if(G('s-seguimiento').classList.contains('active')) pintarSeguimiento(p); }
+};
+
+// Una sola conexión en vivo para todos los pedidos del cliente
+TO.canalCli = null;
+TO.escucharCliente = async function(uid){
+  if(!uid){ try{ uid = await miId(); }catch(e){ return; } } if(!uid) return;
+  if(TO.canalCli && TO.canalCliUid===uid && ['closed','errored'].indexOf(TO.canalCli.state)<0) return;
+  if(TO.canalCli) try{ sb.removeChannel(TO.canalCli); }catch(e){}
+  TO.canalCliUid = uid;
+  TO.canalCli = sb.channel('cli-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'pedidos',filter:'cliente_id=eq.'+uid},function(){
+    clearTimeout(TO._tCli); TO._tCli = setTimeout(function(){ buscarPedidoActivo(); }, 300);
+  }).subscribe();
+};
+escuchar = function(p){
+  TO.pedido = p;
+  if(TO.canalPed){ try{ sb.removeChannel(TO.canalPed); }catch(e){} TO.canalPed = null; }
+  TO.escucharCliente(); TO.pintarPedidoTab();
+};
+avisar = function(p){ TO.avisarCambio(p); pintarBanner(TO.pedAct); TO.pintarPedidoTab(); };
+
+// Todos los pedidos en curso (antes: solo el más nuevo)
+buscarPedidoActivo = async function(){
+  var uid = await miId(); if(!uid) return;
+  var r = await sb.from('pedidos').select('*').eq('cliente_id', uid).in('estado', TO.ESTADOS_ACT).order('creado', {ascending:false}).limit(10);
+  if(r.error) return;
+  var nuevos = r.data || [], ids = nuevos.map(function(p){ return p.id; }), antes = {};
+  (TO.activos||[]).forEach(function(p){ antes[p.id] = p; });
+  var faltan = ids.filter(function(id){ return !TO.itemsPed[id]; });
+  if(faltan.length){
+    var it = await sb.from('pedido_items').select('pedido_id,producto_id,cantidad').in('pedido_id', faltan).order('id');
+    if(!it.error){ var m = {}; faltan.forEach(function(id){ m[id] = []; }); (it.data||[]).forEach(function(i){ (m[i.pedido_id] = m[i.pedido_id] || []).push(i); });
+      faltan.forEach(function(id){ if(m[id].length) TO.itemsPed[id] = m[id]; }); }
+  }
+  var primera = !TO._activosListos; TO._activosListos = true;
+  var cambios = [];
+  if(!primera){
+    nuevos.forEach(function(p){ var a = antes[p.id]; if(a && a.estado !== p.estado) cambios.push(p); });
+    var cerrados = Object.keys(antes).filter(function(id){ return ids.indexOf(Number(id)) < 0; });
+    for(var i=0; i<cerrados.length; i++){
+      var q = await sb.from('pedidos').select('*').eq('id', Number(cerrados[i])).maybeSingle();
+      if(q.data && q.data.estado !== antes[cerrados[i]].estado) cambios.push(q.data);
+    }
+  }
+  TO.activos = TO.ordenActivos(nuevos);
+  TO.pedAct = TO.activos[0] || null;
+  if(TO.pedido){ var v = nuevos.find(function(p){ return p.id === TO.pedido.id; }); if(v && !cambios.some(function(c){ return c.id===v.id; })) TO.pedido = v; }
+  else TO.pedido = TO.pedAct;
+  cambios.forEach(TO.avisarCambio);
+  pintarBanner(TO.pedAct); TO.pintarPedidoTab();
+  var listo = TO.activos.find(function(p){ return p.estado === 'listo' && TO._qrAuto !== p.id; });
+  if(listo && !G('s-seguimiento').classList.contains('active') && !G('s-carrito').classList.contains('active')){ TO._qrAuto = listo.id; seguirPedido(listo); }
+  TO.escucharCliente(uid);
+};
+
+// Franja del inicio: con 2 o más pedidos, dice cuántos y cuántos están listos
+var _bannerMulti = pintarBanner;
+pintarBanner = function(p){
+  var act = TO.activos || [];
+  if(act.length < 2) return _bannerMulti(p || act[0] || null);
+  var old = document.getElementById('toBanner'); if(old) old.remove();
+  var nl = act.filter(function(x){ return x.estado === 'listo'; }).length;
+  var est = nl ? 'background:#22c55e!important;color:#fff!important' : '';
+  document.querySelector('.ticker-wrap').insertAdjacentHTML('afterend', '<div class="to-banner" id="toBanner" onclick="goTo(\'carrito\')" style="'+est+'"><span>Tenés '+act.length+' pedidos en curso'+(nl ? ' · '+nl+' listo'+(nl>1?'s':'')+' para retirar ✅' : '')+'</span><span>Ver →</span></div>');
+};
+
+// Globito de la pestaña: QR si hay uno listo, si no la cantidad de pedidos
+TO.pintarNavPed = function(){
+  var b = document.getElementById('nav-carrito'); if(!b) return;
+  var d = document.getElementById('toNavPed'), act = (TO.activos && TO.activos.length) ? TO.activos : (TO.pedAct ? [TO.pedAct] : []);
+  if(!act.length){ if(d) d.remove(); return; }
+  if(!d){ d = document.createElement('span'); d.id = 'toNavPed'; b.appendChild(d); }
+  var listo = act.some(function(p){ return p.estado === 'listo'; });
+  d.textContent = listo ? 'QR' : (act.length > 1 ? String(act.length) : '●');
+  d.style.cssText = 'position:absolute;top:2px;left:50%;margin-left:10px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:'+(listo?'10px':'12px')+';font-weight:900;line-height:18px;text-align:center;color:'+(listo?'#fff':'#111')+';background:'+(listo?'#22c55e':'#F7B500')+';box-shadow:0 0 0 2px #111;pointer-events:none';
+};
+
+// Tarjeta de cada pedido en curso, con su color por estado
+TO.cardActivo = function(p){
+  var e = TO.ESTILO[p.estado] || TO.ESTILO.pagado, listo = p.estado === 'listo', its = TO.resumenItems(TO.itemsPed[p.id]);
+  var h = '<div style="margin:0 0 12px;padding:14px;border-radius:16px;background:'+e.bg+';border:2px solid '+e.bd+'">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="background:'+e.chip+';color:'+e.tx+';font-weight:900;font-size:12px;letter-spacing:.4px;text-transform:uppercase;border-radius:999px;padding:4px 10px">'+e.t+'</span><span style="font-weight:900;font-size:17px;color:#fff">#'+esc(p.codigo)+'</span></div>';
+  if(listo) h += '<div style="margin:12px 0 4px;font-size:14px;color:rgba(255,255,255,.85);text-align:center">Mostrá este código en el mostrador</div>'
+    + '<div style="background:#fff;padding:12px;border-radius:14px;width:180px;margin:0 auto">'+TO.qrSvg(p.codigo)+'</div>';
+  if(its) h += '<div style="margin-top:10px;font-size:14px;color:#fff;line-height:1.35">'+esc(its)+'</div>';
+  h += '<div style="margin-top:4px;font-size:13px;color:rgba(255,255,255,.6)">'+esc(TO.sucNombre(p.sucursal_id))+' · pedido a las '+TO.horaDe(p.creado)+' · '+fmtP(Number(p.total)||0)+(p.metodo_pago==='en_local'?' · pagás al retirar':'')+'</div>';
+  if(p.estado === 'pagado' || p.estado === 'aceptado'){
+    var k = p.estado === 'pagado' ? 1 : 2, bar = function(on){ return '<div style="flex:1;height:6px;border-radius:3px;background:'+(on?e.bd:'rgba(255,255,255,.18)')+'"></div>'; };
+    h += '<div style="display:flex;gap:6px;margin-top:10px">'+bar(k>=1)+bar(k>=2)+bar(false)+'</div>'
+      + '<div style="display:flex;justify-content:space-between;font-size:12px;color:rgba(255,255,255,.6);margin-top:4px"><span>Recibido</span><span>Preparando</span><span>Listo</span></div>';
+  }
+  h += '<button type="button" onclick="'+(p.estado==='pendiente_pago' ? 'TO.pagar('+p.id+',this)' : 'TO.abrirPedido('+p.id+')')+'" style="width:100%;margin-top:12px;padding:12px;border-radius:12px;border:0;font:inherit;font-weight:900;font-size:14px;cursor:pointer;background:'+e.chip+';color:'+e.tx+'">'+(p.estado==='pendiente_pago' ? '💳 Pagar' : 'Ver detalle')+'</button></div>';
+  return h;
+};
+// Pestaña Pedido: primero todos los pedidos en curso, después el carrito (que es un pedido nuevo y aparte)
+renderCart = function(){
+  var r = _renderCartPA.apply(this, arguments);
+  var el = G('cartBody'), act = (TO.activos && TO.activos.length) ? TO.activos : (TO.pedAct ? [TO.pedAct] : []);
+  if(!el || !act.length) return r;
+  var h = '<div style="margin:0 0 10px"><div style="font-size:20px;font-weight:900;color:#fff">'+(act.length>1 ? 'Tus '+act.length+' pedidos en curso' : 'Tu pedido en curso')+'</div>'
+    + (act.length>1 ? '<div style="font-size:13px;color:rgba(255,255,255,.6);margin-top:2px">Cada uno se retira con su propio código.</div>' : '')+'</div>'
+    + act.map(TO.cardActivo).join('')
+    + '<button type="button" onclick="TO.actualizarPed(this)" style="width:100%;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font:inherit;font-weight:800;font-size:14px;cursor:pointer">🔄 Actualizar</button>';
+  if(!cart.length){
+    el.innerHTML = h + '<div style="margin-top:16px;padding:14px;border-radius:14px;background:#1c1c1c;border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="font-size:14px;line-height:1.3;color:#fff"><b>Carrito vacío</b><br><span style="color:rgba(255,255,255,.6)">Lo que sumes ahora es un pedido nuevo.</span></div>'
+      + '<button onclick="goTo(\'inicio\')" style="padding:12px 16px;border-radius:12px;background:#222;color:#fff;font-weight:800;font-size:14px;border:1px solid rgba(255,255,255,.15);cursor:pointer;font-family:Barlow,sans-serif;white-space:nowrap">Ver menú</button></div>';
+  } else {
+    el.insertAdjacentHTML('afterbegin', h + '<div style="margin:18px 0 10px;padding-top:14px;border-top:1px dashed rgba(255,255,255,.25);font-size:13px;font-weight:900;color:#F7B500;text-transform:uppercase;letter-spacing:.5px">Pedido nuevo (aparte)</div>');
+  }
+  return r;
+};
+
+// Pantalla del pedido: "¡Recibimos tu pedido!" recién confirmado, y aviso de los otros pedidos en curso
+var _segMulti = pintarSeguimiento;
+pintarSeguimiento = function(p){
+  _segMulti(p);
+  var w = document.querySelector('#s-seguimiento .track-screen'); if(!w) return;
+  var top = w.querySelector('.back-row'), h = '';
+  var rc = TO._recien;
+  if(rc && rc.id === p.id && Date.now()-rc.t < 15*60000 && ['pagado','aceptado','listo'].indexOf(p.estado) >= 0){
+    h += '<div style="text-align:center;margin:6px 0 14px"><div style="width:64px;height:64px;border-radius:32px;background:#22c55e;display:flex;align-items:center;justify-content:center;margin:0 auto 10px">'
+      + '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>'
+      + '<div style="font-size:24px;font-weight:900;color:#fff">¡Recibimos tu pedido!</div>'
+      + '<div style="font-size:14px;color:rgba(255,255,255,.7);margin-top:4px">Ya llegó a '+esc(TO.sucNombre(p.sucursal_id))+'. No hace falta volver a pedirlo.</div></div>';
+    if(rc.items && rc.items.length) h += '<div style="background:#1c1c1c;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px 14px;margin-bottom:10px">'
+      + rc.items.map(function(i){ return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#fff;padding:2px 0"><span>'+i.qty+' × '+esc(i.n)+'</span><span style="font-weight:700">'+fmtP(i.p*i.qty)+'</span></div>'; }).join('') + '</div>';
+    h += '<div style="background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.45);border-radius:12px;padding:10px 12px;font-size:13px;color:#bbf7d0;margin-bottom:10px">Tu carrito quedó vacío. Si querés algo más, es un pedido nuevo y aparte.</div>';
+  }
+  var otros = (TO.activos||[]).filter(function(x){ return x.id !== p.id; });
+  otros.forEach(function(o){
+    var e = TO.ESTILO[o.estado] || TO.ESTILO.pagado, listo = o.estado === 'listo';
+    h += '<div style="display:flex;align-items:center;gap:10px;background:'+e.bg+';border:2px solid '+e.bd+';border-radius:14px;padding:10px 12px;margin-bottom:10px">'
+      + '<div style="flex:1;font-size:14px;line-height:1.3;color:#fff"><b>También tenés el #'+esc(o.codigo)+'</b><br><span style="color:rgba(255,255,255,.7)">'+e.t+'</span></div>'
+      + '<button type="button" onclick="TO.abrirPedido('+o.id+')" style="padding:11px 14px;border-radius:10px;border:0;font:inherit;font-weight:900;font-size:14px;cursor:pointer;background:'+e.chip+';color:'+e.tx+'">'+(listo ? 'Ver QR' : 'Ver')+'</button></div>';
+  });
+  if(h){ if(top) top.insertAdjacentHTML('afterend', h); else w.insertAdjacentHTML('afterbegin', h); }
+  if(otros.length) w.insertAdjacentHTML('beforeend', '<button type="button" onclick="goTo(\'carrito\')" style="width:100%;margin-top:10px;padding:14px;border-radius:13px;background:#222;color:#fff;font-weight:900;font-size:15px;border:1px solid rgba(255,255,255,.18);cursor:pointer;font-family:Barlow,sans-serif">Ver mis pedidos en curso ('+(otros.length+1)+')</button>');
+};
+
+// Recién confirmado: se suma a la lista enseguida y se muestra, sin esperar otras cargas
+TO.pedidoNuevo = function(p, items){
+  if(items) TO.itemsPed[p.id] = items.map(function(i){ return {pedido_id:p.id, producto_id:i.producto_id, cantidad:i.cantidad}; });
+  if(!(TO.activos||[]).some(function(x){ return x.id === p.id; })) TO.activos = TO.ordenActivos((TO.activos||[]).concat([p]));
+  TO.pedAct = TO.activos[0];
+  seguirPedido(p);
+  setTimeout(function(){ buscarPedidoActivo(); }, 1500);
+};
+
+// Aviso si se confirma lo mismo que un pedido en curso de hace poco
+TO.avisoRepetido = function(p){
+  var ov = document.getElementById('toRepe');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'toRepe'; ov.className = 'to-pase'; document.body.appendChild(ov); }
+  var min = Math.max(1, Math.round((Date.now()-new Date(p.creado).getTime())/60000)), e = TO.ESTILO[p.estado] || TO.ESTILO.pagado;
+  ov.innerHTML = '<div class="to-pase-box"><h3>Ya pediste esto hace '+(min===1 ? '1 minuto' : min+' minutos')+'</h3>'
+    + '<p>Tu pedido <b>#'+esc(p.codigo)+'</b> con lo mismo ya llegó a '+esc(TO.sucNombre(p.sucursal_id))+' (<b>'+esc(e.t.toLowerCase())+'</b>). Si confirmás, se hace <b>otro pedido igual</b> y se paga aparte.</p>'
+    + '<button class="to-pase-b" style="background:#F7B500;color:#111" onclick="document.getElementById(\'toRepe\').classList.remove(\'on\');TO.abrirPedido('+p.id+')">Ver mi pedido #'+esc(p.codigo)+'</button>'
+    + '<button class="to-pase-b gh" onclick="document.getElementById(\'toRepe\').classList.remove(\'on\');TO.confirmar(true)">Sí, quiero otro igual</button>'
+    + '<button class="to-pase-b tx" onclick="document.getElementById(\'toRepe\').classList.remove(\'on\')">Volver al carrito</button></div>';
+  ov.classList.add('on');
+};
+
+// Confirmar: el botón queda trabado desde el primer toque y se revisa si es un pedido repetido
+var _confMulti = TO.confirmar;
+TO.confirmar = async function(forzar){
+  if(TO._enviando || !cart.length) return;
+  TO._enviando = true;
+  var btn = G('toConfirm'); if(btn){ btn.disabled = true; var sp = btn.querySelector('span'); if(sp) sp.textContent = 'Enviando…'; }
+  try{
+    if(forzar !== true && TO.cliente){
+      try{ await buscarPedidoActivo(); }catch(e){}
+      var firma = TO.firmaItems(cart.map(function(c){ return {producto_id:c.id, cantidad:c.qty}; }));
+      var igual = (TO.activos||[]).find(function(p){ return p.sucursal_id === TO.suc && Date.now()-new Date(p.creado).getTime() < 20*60000 && TO.itemsPed[p.id] && TO.firmaItems(TO.itemsPed[p.id]) === firma; });
+      if(igual){ TO.avisoRepetido(igual); return; }
+    }
+    return await _confMulti.apply(this, []);
+  } finally {
+    TO._enviando = false;
+    if(cart.length && G('s-carrito').classList.contains('active')) renderCart();
+  }
+};
+
+// Si la app está abierta en dos ventanas, el carrito queda igual en las dos
+window.addEventListener('storage', function(e){
+  if(e.key !== 'to_carrito') return;
+  try{
+    var g = JSON.parse(e.newValue || 'null'), items = (g && Array.isArray(g.items)) ? g.items : [];
+    if(JSON.stringify(items) === JSON.stringify(cart)) return;
+    cart = items; updateBadge();
+    if(G('s-carrito').classList.contains('active')) renderCart();
+  }catch(x){}
+});
+
 
 boot();
 })();
