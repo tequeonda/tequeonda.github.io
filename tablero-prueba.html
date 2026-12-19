@@ -149,6 +149,10 @@ const diffDias=(a,b)=>Math.round((D(a)-D(b))/864e5);
 const hora=ts=>ts?new Date(ts).toLocaleTimeString('es-AR',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}):'';
 const diaHora=ts=>{if(!ts)return'';const f=new Date(ts).toLocaleDateString('en-CA',{timeZone:TZ});const t=CC.d&&CC.d.turno;
   if(f===add(t,1)||f===t)return hora(ts);return DIAS[dow(f)].toLowerCase()+' '+ddmm(f)+' '+hora(ts)};
+/* pedidos de la app del turno en curso, uno por uno (en vivo, sin esperar el cierre) */
+const AP_EST={pendiente_pago:['Esperando pago','n'],pagado:['Nuevo','o'],aceptado:['Preparando','b'],listo:['Listo','b'],retirado:['Retirado','g'],rechazado:['Rechazado','r'],cancelado:['Cancelado','n']};
+const apFuera=p=>['rechazado','cancelado','pendiente_pago'].includes(p.estado);
+const apHoy=d=>(d.app&&d.app.hoy)||[];
 /* último día abierto (los locales no abren domingo) */
 const cerrado=s=>((CC.d&&CC.d.cerrados)||[]).some(c=>c.fecha===s);
 const abierto=s=>dow(s)!==0&&!cerrado(s);
@@ -277,6 +281,11 @@ function estado(d){
   // app pedidos
   const pa=((d.app&&d.app.pedidos)||[]).filter(p=>p.turno===esp);
   const ok=pa.filter(p=>p.estado!=='rechazado'),rech=pa.filter(p=>p.estado==='rechazado');
+  const ph=apHoy(d);
+  if(esp!==d.turno&&ph.length){const hv=ph.filter(p=>!apFuera(p)),hr=ph.filter(p=>p.estado==='rechazado');
+    T.push({id:'pedidos',n:hr.length?'o':'g',h:'Pedidos de la app · hoy en vivo',v:hv.length+' hoy · '+money(hv.reduce((a,p)=>a+num(p.total),0)),
+      s:(hr.length?hr.length+' rechazados hoy · ':'')+'el '+ddmm(esp)+': '+ok.reduce((a,p)=>a+num(p.n),0)+' · '+money(ok.reduce((a,p)=>a+num(p.total),0))+(rech.length?' · '+rech.reduce((a,p)=>a+num(p.n),0)+' rech.':''),tab:'app'});
+  }else
   T.push({id:'pedidos',n:rech.length?'o':'g',h:'Pedidos de la app',v:ok.reduce((a,p)=>a+num(p.n),0)+' el '+ddmm(esp)+' · '+money(ok.reduce((a,p)=>a+num(p.total),0)),
     s:rech.length?rech.reduce((a,p)=>a+num(p.n),0)+' rechazados':'ninguno rechazado',tab:'app'});
   // google ads
@@ -590,6 +599,16 @@ ${d.mcob?'':`<div class="kp"><div class="l">A cobrar</div><div class="v" style="
   ${d.mcob!==undefined?vCobrosMay(d):''}
   <div class="pn"><h6>PEDIDOS DE LA SEMANA</h6><table><tr><th>Cliente</th><th>Pedido</th><th>Fecha</th><th>Estado</th><th>Monto</th><th>Debe</th></tr>${sem.slice().reverse().map(row).join('')||'<tr><td colspan="6" class="empty">Sin pedidos esta semana.</td></tr>'}</table></div>`;
 }
+function apHoyHtml(d){
+  const H=apHoy(d),t=d.turno,enc=H.filter(p=>['pagado','aceptado','listo'].includes(p.estado));
+  const k=s=>{const x=H.filter(p=>p.sucursal_id===s&&!apFuera(p));return x.length+' · '+money(x.reduce((a,p)=>a+num(p.total),0))};
+  const fila=p=>{const e=AP_EST[p.estado]||[p.estado,'n'];const cuando=p.estado==='retirado'&&p.retirado_en?' '+hora(p.retirado_en):p.estado==='listo'&&p.listo_en?' '+hora(p.listo_en):'';
+    return `<div class="it"><span class="led ${e[1]}"></span><div><b>${esc(hora(p.creado))} · ${esc(p.codigo)} · ${esc(SUC[p.sucursal_id]||p.sucursal_id)}</b><small>${p.metodo_pago==='en_local'?'paga en el local':p.metodo_pago==='mercadopago'?'Mercado Pago':esc(p.metodo_pago||'')}${p.tipo_entrega&&p.tipo_entrega!=='retiro'?' · '+esc(p.tipo_entrega):''}</small></div><span style="margin-left:auto;text-align:right;white-space:nowrap"><b>${money(p.total)}</b><small>${esc(e[0])}${esc(cuando)}</small></span></div>`};
+  return `<div class="pn" style="margin-bottom:10px;border-left:4px solid var(--gold)"><h6>PEDIDOS DE HOY · EN VIVO <span>${DIAS[dow(t)]} ${ddmm(t)} · se actualiza al abrir el panel</span></h6>
+   <div class="kpis" style="margin-bottom:8px"><div class="kp"><div class="l">Bonpland</div><div class="v">${k('bonpland')}</div></div><div class="kp"><div class="l">H. Primo</div><div class="v">${k('humberto-primo')}</div></div><div class="kp"><div class="l">En curso ahora</div><div class="v">${enc.length}</div><div class="s">nuevos, preparando o listos</div></div></div>
+   ${H.map(fila).join('')||'<div class="empty">Todavía no hay pedidos de la app hoy.</div>'}
+   <div class="muted" style="margin-top:6px">Solo muestra los pedidos. El cierre de caja no cambia.</div></div>`;
+}
 function vApp(d){
   const ap=d.app||{},P=ap.pedidos||[],fin=d.esp,ini=add(fin,-13);
   let filas='';for(let f=fin;f>=ini;f=add(f,-1)){const r=P.filter(p=>p.turno===f);if(!r.length)continue;
@@ -597,7 +616,7 @@ function vApp(d){
     const re=r.filter(p=>p.estado==='rechazado').reduce((a,p)=>a+num(p.n),0);
     filas+=`<tr><td>${DIAS[dow(f)]} ${ddmm(f)}</td><td>${c('bonpland')}</td><td>${c('humberto-primo')}</td><td>${re||''}</td></tr>`}
   const ag=ap.agotados||[],cl=ap.clientes||{};
-  return `<div class="kpis"><div class="kp"><div class="l">Clientes</div><div class="v">${nf(cl.total)}</div><div class="s">${nf(cl.nuevos7)} nuevos en 7 días</div></div><div class="kp"><div class="l">Conductores</div><div class="v">${nf(cl.conductores)}</div><div class="s">con promo de sellos</div></div><div class="kp"><div class="l">Agotados ahora</div><div class="v">${ag.length}</div><div class="s">${SUCS.map(s=>SUC[s]+' '+ag.filter(a=>a.sucursal_id===s).length).join(' · ')}</div></div></div>
+  return apHoyHtml(d)+`<div class="kpis"><div class="kp"><div class="l">Clientes</div><div class="v">${nf(cl.total)}</div><div class="s">${nf(cl.nuevos7)} nuevos en 7 días</div></div><div class="kp"><div class="l">Conductores</div><div class="v">${nf(cl.conductores)}</div><div class="s">con promo de sellos</div></div><div class="kp"><div class="l">Agotados ahora</div><div class="v">${ag.length}</div><div class="s">${SUCS.map(s=>SUC[s]+' '+ag.filter(a=>a.sucursal_id===s).length).join(' · ')}</div></div></div>
   <div class="two"><div class="pn"><h6>PEDIDOS POR TURNO <span>retirados · rechazados</span></h6><table><tr><th>Turno</th><th>Bonpland</th><th>H. Primo</th><th>Rech.</th></tr>${filas||'<tr><td colspan="4" class="empty">Sin pedidos.</td></tr>'}</table></div>
   <div class="pn"><h6>AGOTADOS EN LA APP</h6>${SUCS.map(s=>{const a=ag.filter(x=>x.sucursal_id===s);return `<div class="sec" style="margin:6px 0 2px">${SUC[s].toUpperCase()} · ${a.length}</div>`+(a.map(x=>`<div class="tl"><span>agotado</span>${esc(x.nombre)}</div>`).join('')||'<div class="empty">Nada agotado.</div>')}).join('')}<div class="muted" style="margin-top:8px">Se prenden y apagan desde el receptor o el panel.</div></div></div>`;
 }
