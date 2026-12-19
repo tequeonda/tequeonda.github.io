@@ -4667,6 +4667,7 @@ TO.ordenActivos = function(ps){
   return ps.slice().sort(function(a,b){ var la=a.estado==='listo'?0:1, lb=b.estado==='listo'?0:1; if(la!==lb) return la-lb; return String(b.creado).localeCompare(String(a.creado)); });
 };
 TO.horaDe = function(f){ try{ return new Date(f).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}); }catch(e){ return ''; } };
+TO.esRecien = function(p){ var rc = TO._recien; return !!(rc && p && rc.id === p.id && Date.now()-rc.t < 15*60000); };
 TO.firmaItems = function(arr){ return (arr||[]).map(function(i){ return i.producto_id+'x'+i.cantidad; }).sort().join('|'); };
 TO.sucNombre = function(id){ var s=(TO.sucs||[]).find(function(x){ return x.id===id; }); return s ? s.nombre : ''; };
 
@@ -4729,7 +4730,7 @@ buscarPedidoActivo = async function(){
   cambios.forEach(TO.avisarCambio);
   pintarBanner(TO.pedAct); TO.pintarPedidoTab();
   var listo = TO.activos.find(function(p){ return p.estado === 'listo' && TO._qrAuto !== p.id; });
-  if(listo && !G('s-seguimiento').classList.contains('active') && !G('s-carrito').classList.contains('active')){ TO._qrAuto = listo.id; seguirPedido(listo); }
+  if(listo && !G('s-seguimiento').classList.contains('active') && !G('s-carrito').classList.contains('active')){ TO._qrAuto = listo.id; if(TO.activos.length > 1) goTo('carrito'); else seguirPedido(listo); }
   TO.escucharCliente(uid);
 };
 
@@ -4759,7 +4760,7 @@ TO.pintarNavPed = function(){
 TO.cardActivo = function(p){
   var e = TO.ESTILO[p.estado] || TO.ESTILO.pagado, listo = p.estado === 'listo', its = TO.resumenItems(TO.itemsPed[p.id]);
   var h = '<div style="margin:0 0 12px;padding:14px;border-radius:16px;background:'+e.bg+';border:2px solid '+e.bd+'">'
-    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="background:'+e.chip+';color:'+e.tx+';font-weight:900;font-size:12px;letter-spacing:.4px;text-transform:uppercase;border-radius:999px;padding:4px 10px">'+e.t+'</span><span style="font-weight:900;font-size:17px;color:#fff">#'+esc(p.codigo)+'</span></div>';
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="background:'+e.chip+';color:'+e.tx+';font-weight:900;font-size:12px;letter-spacing:.4px;text-transform:uppercase;border-radius:999px;padding:4px 10px">'+e.t+'</span><span style="display:flex;align-items:center;gap:6px">'+(TO.esRecien(p) ? '<span style="background:#fff;color:#111;font-weight:900;font-size:11px;border-radius:6px;padding:2px 6px">NUEVO</span>' : '')+'<span style="font-weight:900;font-size:17px;color:#fff">#'+esc(p.codigo)+'</span></span></div>';
   if(listo) h += '<div style="margin:12px 0 4px;font-size:14px;color:rgba(255,255,255,.85);text-align:center">Mostrá este código en el mostrador</div>'
     + '<div style="background:#fff;padding:12px;border-radius:14px;width:180px;margin:0 auto">'+TO.qrSvg(p.codigo)+'</div>';
   if(its) h += '<div style="margin-top:10px;font-size:14px;color:#fff;line-height:1.35">'+esc(its)+'</div>';
@@ -4777,9 +4778,16 @@ renderCart = function(){
   var r = _renderCartPA.apply(this, arguments);
   var el = G('cartBody'), act = (TO.activos && TO.activos.length) ? TO.activos : (TO.pedAct ? [TO.pedAct] : []);
   if(!el || !act.length) return r;
-  var h = '<div style="margin:0 0 10px"><div style="font-size:20px;font-weight:900;color:#fff">'+(act.length>1 ? 'Tus '+act.length+' pedidos en curso' : 'Tu pedido en curso')+'</div>'
+  var rc = TO._recien, nuevo = rc && act.find(function(p){ return TO.esRecien(p); });
+  var h = '';
+  if(nuevo && !cart.length) h += '<div style="display:flex;align-items:center;gap:12px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.5);border-radius:14px;padding:12px 14px;margin:0 0 14px">'
+    + '<div style="width:36px;height:36px;border-radius:18px;background:#22c55e;flex:none;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>'
+    + '<div style="font-size:14px;line-height:1.3;color:#fff"><b style="font-size:16px">¡Recibimos tu pedido #'+esc(nuevo.codigo)+'!</b><br><span style="color:rgba(255,255,255,.75)">Tu carrito quedó vacío. No hace falta volver a pedirlo.</span></div></div>';
+  h += '<div style="margin:0 0 10px"><div style="font-size:20px;font-weight:900;color:#fff">'+(act.length>1 ? 'Tus '+act.length+' pedidos en curso' : 'Tu pedido en curso')+'</div>'
     + (act.length>1 ? '<div style="font-size:13px;color:rgba(255,255,255,.6);margin-top:2px">Cada uno se retira con su propio código.</div>' : '')+'</div>'
     + act.map(TO.cardActivo).join('')
+    + '<div style="font-size:13px;color:rgba(255,255,255,.6);text-align:center;margin:2px 0 10px;line-height:1.35">Cuando uno esté listo, su tarjeta se pone verde y sube arriba con el QR para retirar.</div>'
+    + (nuevo ? botonAvisos() : '')
     + '<button type="button" onclick="TO.actualizarPed(this)" style="width:100%;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font:inherit;font-weight:800;font-size:14px;cursor:pointer">🔄 Actualizar</button>';
   if(!cart.length){
     el.innerHTML = h + '<div style="margin-top:16px;padding:14px;border-radius:14px;background:#1c1c1c;border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="font-size:14px;line-height:1.3;color:#fff"><b>Carrito vacío</b><br><span style="color:rgba(255,255,255,.6)">Lo que sumes ahora es un pedido nuevo.</span></div>'
@@ -4795,26 +4803,8 @@ var _segMulti = pintarSeguimiento;
 pintarSeguimiento = function(p){
   _segMulti(p);
   var w = document.querySelector('#s-seguimiento .track-screen'); if(!w) return;
-  var top = w.querySelector('.back-row'), h = '';
-  var rc = TO._recien;
-  if(rc && rc.id === p.id && Date.now()-rc.t < 15*60000 && ['pagado','aceptado','listo'].indexOf(p.estado) >= 0){
-    h += '<div style="text-align:center;margin:6px 0 14px"><div style="width:64px;height:64px;border-radius:32px;background:#22c55e;display:flex;align-items:center;justify-content:center;margin:0 auto 10px">'
-      + '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>'
-      + '<div style="font-size:24px;font-weight:900;color:#fff">¡Recibimos tu pedido!</div>'
-      + '<div style="font-size:14px;color:rgba(255,255,255,.7);margin-top:4px">Ya llegó a '+esc(TO.sucNombre(p.sucursal_id))+'. No hace falta volver a pedirlo.</div></div>';
-    if(rc.items && rc.items.length) h += '<div style="background:#1c1c1c;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px 14px;margin-bottom:10px">'
-      + rc.items.map(function(i){ return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#fff;padding:2px 0"><span>'+i.qty+' × '+esc(i.n)+'</span><span style="font-weight:700">'+fmtP(i.p*i.qty)+'</span></div>'; }).join('') + '</div>';
-    h += '<div style="background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.45);border-radius:12px;padding:10px 12px;font-size:13px;color:#bbf7d0;margin-bottom:10px">Tu carrito quedó vacío. Si querés algo más, es un pedido nuevo y aparte.</div>';
-  }
-  var otros = (TO.activos||[]).filter(function(x){ return x.id !== p.id; });
-  otros.forEach(function(o){
-    var e = TO.ESTILO[o.estado] || TO.ESTILO.pagado, listo = o.estado === 'listo';
-    h += '<div style="display:flex;align-items:center;gap:10px;background:'+e.bg+';border:2px solid '+e.bd+';border-radius:14px;padding:10px 12px;margin-bottom:10px">'
-      + '<div style="flex:1;font-size:14px;line-height:1.3;color:#fff"><b>También tenés el #'+esc(o.codigo)+'</b><br><span style="color:rgba(255,255,255,.7)">'+e.t+'</span></div>'
-      + '<button type="button" onclick="TO.abrirPedido('+o.id+')" style="padding:11px 14px;border-radius:10px;border:0;font:inherit;font-weight:900;font-size:14px;cursor:pointer;background:'+e.chip+';color:'+e.tx+'">'+(listo ? 'Ver QR' : 'Ver')+'</button></div>';
-  });
-  if(h){ if(top) top.insertAdjacentHTML('afterend', h); else w.insertAdjacentHTML('afterbegin', h); }
-  if(otros.length) w.insertAdjacentHTML('beforeend', '<button type="button" onclick="goTo(\'carrito\')" style="width:100%;margin-top:10px;padding:14px;border-radius:13px;background:#222;color:#fff;font-weight:900;font-size:15px;border:1px solid rgba(255,255,255,.18);cursor:pointer;font-family:Barlow,sans-serif">Ver mis pedidos en curso ('+(otros.length+1)+')</button>');
+  var n = (TO.activos||[]).length;
+  if(n > 1) w.insertAdjacentHTML('beforeend', '<button type="button" onclick="goTo(\'carrito\')" style="width:100%;margin-top:10px;padding:14px;border-radius:13px;background:#222;color:#fff;font-weight:900;font-size:15px;border:1px solid rgba(255,255,255,.18);cursor:pointer;font-family:Barlow,sans-serif">Ver mis '+n+' pedidos en curso</button>');
 };
 
 // Recién confirmado: se suma a la lista enseguida y se muestra, sin esperar otras cargas
@@ -4822,7 +4812,9 @@ TO.pedidoNuevo = function(p, items){
   if(items) TO.itemsPed[p.id] = items.map(function(i){ return {pedido_id:p.id, producto_id:i.producto_id, cantidad:i.cantidad}; });
   if(!(TO.activos||[]).some(function(x){ return x.id === p.id; })) TO.activos = TO.ordenActivos((TO.activos||[]).concat([p]));
   TO.pedAct = TO.activos[0];
-  seguirPedido(p);
+  escuchar(p); pintarBanner(TO.pedAct);
+  goTo('carrito'); renderCart();
+  try{ var sc = G('s-carrito'); if(sc && sc.scrollIntoView) sc.scrollIntoView({block:'start'}); window.scrollTo(0,0); }catch(e){}
   setTimeout(function(){ buscarPedidoActivo(); }, 1500);
 };
 
