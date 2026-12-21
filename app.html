@@ -3005,6 +3005,14 @@ html.claro .ben-chk{border-color:rgba(0,0,0,.3)!important}
 .to-aviso.suc{background:#F7B500;color:#111}
 .to-aviso.pago{background:#fff;color:#111;margin-top:0}
 .to-aviso.pago.mp{background:#00b1ea;color:#fff}
+/* v12: menú corrido (todas las categorías una debajo de otra) */
+body.mc-on #prodList{display:block}
+body.mc-on #s-inicio .content>.sec-header,body.mc-on #qtyBar{display:none!important}
+.mc-sec{padding-bottom:10px}
+.mc-sec+.mc-sec{margin-top:16px;padding-top:6px;border-top:2px solid rgba(247,181,0,.35)}
+.mc-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;row-gap:18px}
+.mc-qty{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}
+.mc-qty::-webkit-scrollbar{display:none}
 </style>
 
 <div id="toLoading" class="to-loading">🧀<div>Cargando el menú…</div></div>
@@ -5035,6 +5043,103 @@ boot();
   openItem=function(p){ if(p&&p.ago){ var n=sucNom(); showToast(p.n+' está agotado'+(n?' en '+n:'')+'. Podés elegir otro local arriba del menú.',0); return; } return _oi.apply(this,arguments); };
   var _gt=goTo;
   goTo=function(s){ var r=_gt.apply(this,arguments); if(s==='carrito'&&TO.refrescarAgotados&&TO.sucs&&TO.sucs.length) TO.refrescarAgotados(); return r; };
+})();
+</script>
+<script>
+/* v12: menú corrido. Todas las categorías una debajo de otra, cada una con su título.
+   La barra de categorías marca dónde estás y, al tocarla, baja a esa categoría.
+   Al buscar, la lista vuelve a mostrar solo los resultados (como antes). */
+(function(){
+  if(typeof renderProds!=='function') return;
+  var _rpBase=renderProds, _giMc=getItems, _pcMc=pickCat, _rfMc=(typeof removeFav==='function')?removeFav:null;
+  TO.mcQtyCat=null; TO.mcVisto=null; TO.mcIr=null; TO.mcLock=0;
+  function on(){ return searchResults===null && CATS && CATS.length>1; }
+  function sc(){ return G('s-inicio'); }
+  function cw(){ return document.querySelector('#s-inicio .cats-wrap'); }
+  // El filtro por cantidad ("12 u.") vale solo para su categoría
+  getItems=function(){
+    if(TO.qtyF && TO.mcQtyCat && curCat!==TO.mcQtyCat){ var q=TO.qtyF; TO.qtyF=null; try{ return _giMc(); } finally{ TO.qtyF=q; } }
+    return _giMc();
+  };
+  function marcar(k){
+    var i=CATS.indexOf(k), bs=document.querySelectorAll('#catScroll .cat-btn');
+    for(var j=0;j<bs.length;j++) bs[j].classList.toggle('on', j===i);
+    var b=bs[i], c=G('catScroll');
+    if(b && c){ try{ c.scrollTo({left:Math.max(0,b.offsetLeft-16),behavior:'smooth'}); }catch(e){ c.scrollLeft=Math.max(0,b.offsetLeft-16); } }
+  }
+  function irA(k,suave){
+    var s=G('mc_'+k), w=cw(); if(!s) return;
+    TO.mcVisto=k; curCat=k; marcar(k);
+    TO.mcLock=Date.now()+(suave?900:150);
+    s.style.scrollMarginTop=((w?w.offsetHeight:0)+6)+'px';
+    try{ s.scrollIntoView({behavior:suave?'smooth':'auto',block:'start'}); }catch(e){ s.scrollIntoView(true); }
+  }
+  function pintar(){
+    var lista=G('prodList');
+    if(!lista || !on()){ document.body.classList.remove('mc-on'); return _rpBase.apply(this,arguments); }
+    document.body.classList.add('mc-on');
+    var cur=curCat, sub=curSub, qf=TO.qtyF, qc=TO.mcQtyCat, secs=[];
+    try{
+      CATS.forEach(function(k){
+        if(!MENU[k]) return;
+        curCat=k; curSub=null; TO.qtyF=(k===qc?qf:null);
+        _rpBase();
+        var n=getItems().length;
+        var s=document.createElement('section'); s.className='mc-sec'; s.id='mc_'+k; s.setAttribute('data-k',k);
+        s.innerHTML='<div class="sec-header"><div class="sec-title">'+escH(MENU[k].label)+'</div><div class="sec-count">'+n+' opciones</div></div>';
+        var bar=G('qtyBar');
+        if(bar && bar.style.display!=='none' && bar.innerHTML){
+          var qb=document.createElement('div'); qb.className='mc-qty';
+          qb.innerHTML=bar.innerHTML.replace(/pickQty\((\d+)\)/g,"TO.mcQty('"+k+"',$1)");
+          s.appendChild(qb);
+        }
+        var g=document.createElement('div'); g.className='mc-grid';
+        while(lista.firstChild) g.appendChild(lista.firstChild);
+        g.querySelectorAll('[onclick]').forEach(function(el){
+          el.setAttribute('onclick', el.getAttribute('onclick').replace(/openByIdx\(/g,"TO.mcAbrir('"+k+"',").replace(/toggleFavIdx\(/g,"TO.mcFav('"+k+"',"));
+        });
+        g.querySelectorAll('[id^="hb_"]').forEach(function(el){ el.id='mchb_'+k+'_'+el.id.slice(3); });
+        s.appendChild(g); secs.push(s);
+      });
+    } finally { curCat=cur; curSub=sub; TO.qtyF=qf; }
+    lista.innerHTML='';
+    secs.forEach(function(s){ lista.appendChild(s); });
+    var bar=G('qtyBar'); if(bar){ bar.style.display='none'; bar.innerHTML=''; }
+    var obj=TO.mcIr || (curCat!==(TO.mcVisto||CATS[0]) ? curCat : null); TO.mcIr=null;
+    if(obj && G('mc_'+obj)) irA(obj,false); else marcar(TO.mcVisto||CATS[0]);
+  }
+  renderProds=pintar;
+  pickCat=function(k){
+    if(on() && MENU[k] && G('mc_'+k)){ curSub=null; irA(k,true); return; }
+    TO.mcIr=k; _pcMc(k);
+  };
+  TO.mcAbrir=function(k,i){ var c=curCat; curCat=k; try{ openByIdx(i); } finally{ curCat=c; } };
+  TO.mcFav=function(k,i,btn){ var c=curCat; curCat=k; try{ toggleFavIdx(i,btn); } finally{ curCat=c; } };
+  TO.mcQty=function(k,n){
+    var off=(!n || (TO.qtyF===n && TO.mcQtyCat===k));
+    TO.qtyF=off?null:n; TO.mcQtyCat=off?null:k; TO.mcIr=k; renderProds();
+  };
+  if(_rfMc){ removeFav=function(){ var r=_rfMc.apply(this,arguments); if(document.body.classList.contains('mc-on')) renderProds(); return r; }; }
+  var _vpMc=TO.verPista;
+  TO.verPista=function(){
+    if(!on() || !G('mc_combo')) return _vpMc&&_vpMc.apply(this,arguments);
+    pickCat('combo');
+    setTimeout(function(){ var c=document.querySelector('#mc_combo .to-cond'); if(c) (c.closest('.pcard')||c).scrollIntoView({behavior:'smooth',block:'center'}); },950);
+  };
+  // Al deslizar, la barra marca la categoría que estás viendo
+  var pend=false;
+  function espiar(){
+    pend=false;
+    if(!document.body.classList.contains('mc-on') || Date.now()<TO.mcLock) return;
+    var s=sc(), w=cw(); if(!s || !w) return;
+    var lim=w.getBoundingClientRect().bottom+12, k=null, ss=document.querySelectorAll('#prodList .mc-sec');
+    for(var i=0;i<ss.length;i++){ if(ss[i].getBoundingClientRect().top<=lim) k=ss[i].getAttribute('data-k'); }
+    if(ss.length && s.scrollTop+s.clientHeight>=s.scrollHeight-4) k=ss[ss.length-1].getAttribute('data-k');
+    if(!k) k=CATS[0];
+    if(k!==TO.mcVisto){ TO.mcVisto=k; curCat=k; marcar(k); }
+  }
+  var s0=sc(); if(s0) s0.addEventListener('scroll',function(){ if(!pend){ pend=true; requestAnimationFrame(espiar); } },{passive:true});
+  try{ if(MENU && CATS) renderProds(); }catch(e){}
 })();
 </script>
 </body>
