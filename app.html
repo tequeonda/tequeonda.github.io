@@ -2930,6 +2930,9 @@ html.claro .prof-item-sub,html.claro .pcard-desc{color:rgba(0,0,0,.62)!important
 .pcard-img-badge .to-esp,.pcard-badge .to-esp{display:inline-block;padding:4px 9px}
 .pcard.esp{box-shadow:0 0 0 2px #E53935,0 6px 18px rgba(229,57,53,.25)!important}
 .pcard-price.esp-p{background:#E53935;color:#fff!important;padding:2px 10px;border-radius:10px;display:inline-block}
+/* v11: precios comunes en píldora blanca (negra en modo claro). ":not(.to-aviso)" hace que el modo claro automático no invierta esta regla */
+.pcard-price:not(.esp-p),.d-price,.ci-price{background:#fff;color:#111!important;padding:2px 10px;border-radius:10px;display:inline-block;width:max-content}
+html.claro .pcard-price:not(.esp-p):not(.to-aviso),html.claro .d-price:not(.to-aviso),html.claro .ci-price:not(.to-aviso){background:#111!important;color:#fff!important}
 .to-sellos{margin:14px 16px 0!important;padding:16px!important;border-radius:18px!important;background:linear-gradient(135deg,#0b3d91,#1e88ff)!important;border:0!important;color:#fff;cursor:pointer;box-shadow:0 6px 20px rgba(30,136,255,.35)}
 .to-sellos .ts-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .to-sellos .ts-t{font-size:17px;font-weight:900}
