@@ -3005,6 +3005,15 @@ html.claro .ben-chk{border-color:rgba(0,0,0,.3)!important}
 .to-aviso.suc{background:#F7B500;color:#111}
 .to-aviso.pago{background:#fff;color:#111;margin-top:0}
 .to-aviso.pago.mp{background:#00b1ea;color:#fff}
+/* v12: al final de la lista, "Seguí con <próxima>" y "¿Buscás otra cosa?" con las demás categorías */
+#toMasCats{padding:22px 0 8px}
+#toMasCats:empty{display:none}
+.mas-sig{width:100%;height:52px;border:none;border-radius:14px;background:#F7B500;color:#111;font:900 16px Barlow,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.mas-tit{font-size:18px;font-weight:900;color:#fff;margin:22px 0 10px}
+.mas-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mas-cat{height:50px;border-radius:12px;background:#1e1e1e;border:1px solid rgba(255,255,255,.12);color:#fff;font:800 14px Barlow,sans-serif;display:flex;align-items:center;gap:8px;padding:0 12px;cursor:pointer;text-align:left}
+.mas-ico{font-size:18px;line-height:1}
+#s-inicio .content{scroll-margin-top:60px}
 </style>
 
 <div id="toLoading" class="to-loading">🧀<div>Cargando el menú…</div></div>
@@ -5035,6 +5044,35 @@ boot();
   openItem=function(p){ if(p&&p.ago){ var n=sucNom(); showToast(p.n+' está agotado'+(n?' en '+n:'')+'. Podés elegir otro local arriba del menú.',0); return; } return _oi.apply(this,arguments); };
   var _gt=goTo;
   goTo=function(s){ var r=_gt.apply(this,arguments); if(s==='carrito'&&TO.refrescarAgotados&&TO.sucs&&TO.sucs.length) TO.refrescarAgotados(); return r; };
+})();
+</script>
+<script>
+/* v12: al final de cada categoría, botón a la próxima y "¿Buscás otra cosa?" con las demás */
+(function(){
+  if(typeof renderProds!=='function') return;
+  function pintarMas(){
+    var lista=G('prodList'); if(!lista) return;
+    var box=G('toMasCats');
+    if(!box){ box=document.createElement('div'); box.id='toMasCats'; lista.parentNode.insertBefore(box, lista.nextSibling); }
+    if(searchResults!==null || !CATS || CATS.length<2 || !MENU[curCat]){ box.innerHTML=''; return; }
+    var i=CATS.indexOf(curCat), sig=CATS[(i+1)%CATS.length];
+    var h='<button class="mas-sig" onclick="TO.irCat(\''+sig+'\')">Seguí con '+escH(MENU[sig].label)+
+      ' <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>';
+    h+='<div class="mas-tit">¿Buscás otra cosa?</div><div class="mas-grid">';
+    CATS.forEach(function(k){ if(k===curCat||!MENU[k]) return;
+      h+='<button class="mas-cat" onclick="TO.irCat(\''+k+'\')"><span class="mas-ico">'+(CAT_ICONS[k]||'')+'</span><span>'+escH(MENU[k].label)+'</span></button>'; });
+    box.innerHTML=h+'</div>';
+  }
+  TO.irCat=function(k){
+    pickCat(k);
+    try{ var on=document.querySelector('#catScroll .cat-btn.on'), cs=G('catScroll');
+      if(on&&cs) cs.scrollLeft=Math.max(0,on.offsetLeft-16); }catch(e){}
+    var ct=document.querySelector('#s-inicio .content');
+    if(ct&&ct.scrollIntoView) ct.scrollIntoView({behavior:'smooth',block:'start'});
+  };
+  var _rpMas=renderProds;
+  renderProds=function(){ var r=_rpMas.apply(this,arguments); try{ pintarMas(); }catch(e){} return r; };
+  try{ pintarMas(); }catch(e){}
 })();
 </script>
 </body>
