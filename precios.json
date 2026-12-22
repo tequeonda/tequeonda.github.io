@@ -1,6 +1,6 @@
 {
   "_ayuda": "Editá solo los numeros de 'precios'. Guardá y subí el archivo. La landing se actualiza sola.",
-  "actualizado": "2026-07-24",
+  "actualizado": "2026-12-22",
   "moneda": "ARS",
   "productos": [
     {
@@ -8,13 +8,13 @@
       "nombre": "Tequeño Queso x12 unds",
       "unidades": 12,
       "referenciaCalculadora": true,
-      "precios": { "10-19": 6300, "20-49": 5950, "50+": 5750 }
+      "precios": { "10-19": 6350, "20-49": 6100, "50+": 5950 }
     },
     {
       "cod": "TJQ",
       "nombre": "Tequeño Jamón/Queso x12 unds",
       "unidades": 12,
-      "precios": { "10-19": 9850, "20-49": 9500, "50+": 8600 }
+      "precios": { "10-19": 9990, "20-49": 9900, "50+": 8750 }
     },
     {
       "cod": "TF",
