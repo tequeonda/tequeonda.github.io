@@ -543,7 +543,8 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
 <!-- PRECIOS -->
 <div class="page" id="pg5">
   <h2 class="st">CONFIGURACIÓN DE PRECIOS</h2>
-  <p style="font-size:12px;color:var(--muted);margin-bottom:16px;">Los cambios se guardan automáticamente y aplican a todas las órdenes nuevas.</p>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Los cambios se guardan automáticamente y aplican a todas las órdenes nuevas.</p>
+  <div id="precBase" class="prec-base warn">💲 Precios: entrá a la base central para guardarlos ahí</div>
 
   <h2 class="st">TEQUEÑOS CON ESCALA</h2>
   <div class="panel" id="preciosEscala"></div>
@@ -877,7 +878,7 @@ var gp=function(row){
   var stored=localStorage.getItem(row.fixedKey);
   return stored?parseFloat(stored):0;
 };
-var saveFixedPrice=function(key,val){localStorage.setItem(key,val);};
+var saveFixedPrice=function(key,val){localStorage.setItem(key,val);if(typeof precCambio==="function")precCambio();};
 var updOrderNum=()=>{document.getElementById("nextNum").textContent=padNum(getCounter()+1)};
 
 // ── TABS ──
@@ -2623,6 +2624,7 @@ function renderCustomProds(){
       localStorage.setItem("toCustomProds",JSON.stringify(list));
       localStorage.removeItem("custom_"+p.cod.toLowerCase());
       syncCustomProds();initRows();renderRows();recalc();renderPrecios();
+      if(typeof precCambio==="function")precCambio(true);
     });
     box.appendChild(row);
   });
@@ -2642,6 +2644,7 @@ function agregarProductoCustom(){
   localStorage.setItem("toCustomProds",JSON.stringify(cp));
   localStorage.setItem("custom_"+cod.toLowerCase(),price);
   syncCustomProds();initRows();renderRows();recalc();renderPrecios();
+  if(typeof precCambio==="function")precCambio(true);
   ["npCod","npName","npDesc","npUnits","npPrice"].forEach(function(id){document.getElementById(id).value="";});
   var msg=document.getElementById("saveMsg");
   if(msg){msg.style.display="block";setTimeout(function(){msg.style.display="none";},2500);}
@@ -2661,6 +2664,7 @@ function saveAllPrecios(){
   loadAllPrices();
   initRows();
   renderRows();recalc();
+  if(typeof precCambio==="function")precCambio(true);
   var msg=document.getElementById("saveMsg");
   if(msg){msg.style.display="block";setTimeout(function(){msg.style.display="none";},2500);}
 }
@@ -3053,6 +3057,68 @@ var SB=SBSync({
   var o1=saveOrders;saveOrders=function(o){var v=getOrders();o1(o);SB.cambio('pedido',v,o);};
   var c1=saveClientes;saveClientes=function(c){var v=getClientes();c1(c);SB.cambio('cliente',v,c);};
 })();
+
+/* ===== Precios mayoristas → base central (22/12/2026) =====
+   Los precios siguen en el teléfono y además van a la base (tablas may_precios y may_productos_propios).
+   Primera vez (base vacía): suben los del teléfono. Después la base manda: al entrar se traen, y antes se guarda
+   un respaldo de lo que había en el teléfono (clave to_precios_respaldo). Sin señal o sin entrar, queda en espera. */
+var PREC_PEND='to_precios_pend',PREC_RESP='to_precios_respaldo',precTimer=null,precBusy=false;
+(function(){var c=document.createElement('style');c.textContent='.prec-base{font:600 12px/1.3 system-ui,sans-serif;padding:8px 10px;border-radius:8px;margin-bottom:14px}.prec-base.ok{background:#e8f6ec;color:#1b5e20}.prec-base.warn{background:#fff3e0;color:#8a4b00}.prec-base.err{background:#fde8e8;color:#b71c1c}';document.head.appendChild(c);})();
+function precEstado(t,cls){var el=document.getElementById('precBase');if(el){el.textContent='💲 '+t;el.className='prec-base '+(cls||'');}}
+function preciosTelefono(){
+  var precios=[];
+  PRODS.forEach(function(p){
+    if(p.escala&&PRICE_KEYS[p.cod]){
+      Object.keys(PRICE_KEYS[p.cod]).forEach(function(sc){var k=PRICE_KEYS[p.cod][sc];precios.push({clave:k,codigo:p.cod,escala:sc,valor:getStoredPrice(k,p.prices[sc])});});
+    }else if(p.fixedKey){
+      var v=localStorage.getItem(p.fixedKey);
+      if(v!==null&&v!==''&&!isNaN(parseFloat(v)))precios.push({clave:p.fixedKey,codigo:p.cod,escala:null,valor:parseFloat(v)});
+    }
+  });
+  var cp=[];try{cp=JSON.parse(localStorage.getItem('toCustomProds')||'[]');}catch(e){cp=[];}
+  return {precios:precios,productos:cp};
+}
+function subirPrecios(origen){
+  if(!SB.puede()){localStorage.setItem(PREC_PEND,'1');precEstado(SB.user?'Precios: este usuario no puede guardarlos en la base':'Precios: en espera, entrá a la base central para subirlos','warn');return Promise.resolve(false);}
+  if(precBusy){localStorage.setItem(PREC_PEND,'1');return Promise.resolve(false);}
+  precBusy=true;localStorage.setItem(PREC_PEND,'1');
+  var d=preciosTelefono();
+  return sb.rpc('guardar_precios_mayoristas',{p_precios:d.precios,p_productos:d.productos,p_origen:origen||'app'}).then(function(r){
+    precBusy=false;
+    if(r.error){precEstado('Precios: no se pudieron guardar en la base ('+(r.error.message||'sin conexión')+'). Se reintenta solo.','err');return false;}
+    localStorage.removeItem(PREC_PEND);precEstado('Precios guardados en la base '+sbHM(),'ok');return true;
+  },function(e){precBusy=false;precEstado('Precios: sin conexión, quedan en espera','err');return false;});
+}
+function precCambio(ya){
+  localStorage.setItem(PREC_PEND,'1');
+  if(precTimer)clearTimeout(precTimer);
+  precTimer=setTimeout(function(){precTimer=null;subirPrecios('app');},ya?50:1500);
+}
+function traerPrecios(){
+  if(!SB.puede())return Promise.resolve();
+  if(localStorage.getItem(PREC_PEND)){return subirPrecios('app').then(function(ok){if(ok)return traerPrecios();});}
+  return Promise.all([sb.from('may_precios').select('clave,valor'),sb.from('may_productos_propios').select('cod,nombre,cat,descripcion,unidades').eq('activo',true)]).then(function(rs){
+    if(rs[0].error||rs[1].error){precEstado('Precios: no se pudo leer la base. Uso los del teléfono.','err');return;}
+    var base=rs[0].data||[],prods=rs[1].data||[];
+    if(!base.length){return subirPrecios('primera');}
+    var loc=preciosTelefono(),lm={};loc.precios.forEach(function(x){lm[x.clave]=x.valor;});
+    var nuevos=prods.map(function(p){return {cod:p.cod,name:p.nombre,desc:p.descripcion||'',units:p.unidades||1,cat:p.cat||'Otros'};});
+    var difiere=base.some(function(x){return lm[x.clave]!==Number(x.valor);})||JSON.stringify(nuevos.map(function(p){return p.cod;}).sort())!==JSON.stringify(loc.productos.map(function(p){return String(p.cod).toUpperCase();}).sort());
+    if(difiere){
+      try{localStorage.setItem(PREC_RESP,JSON.stringify({fecha:new Date().toString(),datos:loc}));}catch(e){}
+      base.forEach(function(x){localStorage.setItem(x.clave,Number(x.valor));});
+      localStorage.setItem('toCustomProds',JSON.stringify(nuevos));
+      syncCustomProds();loadAllPrices();initRows();renderRows();recalc();
+      if(document.getElementById('pg5').classList.contains('active'))renderPrecios();
+    }
+    precEstado('Precios al día con la base '+sbHM(),'ok');
+  },function(){precEstado('Precios: sin conexión, uso los del teléfono','err');});
+}
+SB.cfg.alCambiarSesion=function(S){
+  if(S.puede())traerPrecios();
+  else precEstado(S.user?'Precios: este usuario no puede guardarlos en la base':'Precios: entrá a la base central para guardarlos ahí','warn');
+};
+window.addEventListener('online',function(){if(localStorage.getItem(PREC_PEND))subirPrecios('app');});
 SB.montar();
 </script>
 </body>
