@@ -1,0 +1,3009 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Costos · Teque Onda</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#FFC72C;--gold-d:#c79500;--green:#00a82d;--green-br:#00d838;--ink:#111111;
+--bg:#f4f3ee;--card:#ffffff;--line:#e6e4db;--txt:#222222;--muted:#888888;--red:#e23b3b;--orange:#e07c14;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);font-family:'Fira Sans',sans-serif;color:var(--txt);font-size:15px;line-height:1.4;}
+.cod{font-family:'Oswald',sans-serif;font-weight:600;letter-spacing:1px;color:var(--ink);background:#eceae3;padding:1px 7px;border-radius:5px;font-size:13px;white-space:nowrap;}
+.topbar{background:var(--ink);border-bottom:4px solid var(--gold);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100;}
+.brand{font-family:'Bebas Neue',sans-serif;font-size:21px;color:#fff;letter-spacing:3px;}
+.brand span{color:var(--gold);}
+.brand-sub{font-family:'Bebas Neue',sans-serif;font-size:12px;color:var(--green-br);letter-spacing:2px;}
+.wrap{max-width:560px;margin:0 auto;padding:14px 12px 90px;}
+.tabs{display:flex;gap:3px;margin-bottom:16px;background:var(--ink);border-radius:10px;padding:4px;overflow-x:auto;}
+.tab{flex:1;padding:9px 3px;text-align:center;font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:1.5px;color:#999;cursor:pointer;border:none;background:none;border-radius:7px;white-space:nowrap;}
+.tab.active{color:var(--ink);background:var(--gold);}
+
+/* ===== OPTIMIZACIÓN PC (dashboard con sidebar) ===== */
+@media (min-width:900px){
+  body{font-size:14px;}
+  .topbar{padding:10px 24px;}
+  /* la barra de tabs pasa a sidebar fija a la izquierda */
+  .tabs{
+    position:fixed;top:57px;left:0;bottom:0;width:170px;
+    flex-direction:column;gap:4px;margin:0;border-radius:0;
+    padding:14px 10px;overflow-y:auto;overflow-x:hidden;
+    border-right:3px solid var(--gold);z-index:90;
+  }
+  .tab{flex:none;width:100%;text-align:left;padding:12px 14px;font-size:15px;border-radius:8px;}
+  .tab:hover{background:#222;color:#ccc;}
+  .tab.active:hover{background:var(--gold);color:var(--ink);}
+  /* el contenido se corre a la derecha y usa todo el ancho */
+  .wrap{max-width:none;margin:0;margin-left:170px;padding:20px 28px 60px;}
+  /* grillas multi-columna para las listas de análisis */
+  #costLista, #localLista{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));
+    gap:14px;align-items:start;
+  }
+  /* cada bloque de rubro ocupa todo el ancho de la grilla y adentro re-grilla sus productos */
+  #costLista > div, #localLista > div{grid-column:1/-1;}
+  #costLista > div > div:last-child,
+  #localLista > div > div:last-child{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+    gap:10px;
+  }
+  /* KPIs en fila de hasta 4 */
+  .kpi-grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));}
+  /* paneles y secciones a doble columna cuando conviene */
+  .panel{margin-bottom:12px;}
+  /* insumos y recetas en 2 columnas */
+  #insLista{column-count:2;column-gap:18px;}
+  #insLista .ins-row{break-inside:avoid;}
+  /* modal más ancho y centrado */
+  .modal-box{max-width:640px;}
+  /* limitar ancho de bloques de texto/paneles sueltos para que no se estiren feo */
+  h2.st{max-width:1100px;}
+}
+@media (min-width:1400px){
+  .wrap{padding-left:40px;padding-right:40px;}
+  #costLista, #localLista{grid-template-columns:1fr;}
+  #costLista > div > div:last-child,
+  #localLista > div > div:last-child{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));}
+}
+.pg{display:none;}.pg.active{display:block;}
+h2.st{font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:3px;color:var(--ink);margin-bottom:10px;padding-bottom:5px;border-bottom:2px solid var(--gold);display:flex;justify-content:space-between;align-items:center;}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:14px;margin-bottom:14px;}
+input,select{background:#fff;border:1px solid #d6d4ca;border-radius:7px;color:var(--ink);font-family:'Fira Sans',sans-serif;font-size:15px;padding:9px 10px;width:100%;outline:none;-webkit-appearance:none;}
+input:focus,select:focus{border-color:var(--gold);}
+input[type=number]{font-family:'Bebas Neue';font-size:17px;color:var(--green);text-align:center;}
+.btn-p{width:100%;background:var(--gold);color:var(--ink);border:none;padding:13px;font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:2px;border-radius:9px;cursor:pointer;margin-bottom:8px;}
+.btn-s{background:#fff;color:var(--gold-d);border:1.5px solid var(--gold);padding:10px 14px;font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:1.5px;border-radius:8px;cursor:pointer;width:100%;margin-bottom:8px;}
+.btn-sm{background:#fff;color:var(--muted);border:1px solid #d6d4ca;padding:6px 11px;font-family:'Bebas Neue',sans-serif;font-size:12px;letter-spacing:1px;border-radius:6px;cursor:pointer;}
+.btn-sm.active{background:var(--ink);border-color:var(--ink);color:var(--gold);}
+.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;}
+.fg label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px;text-transform:uppercase;}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;}
+.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px;}
+.kpi{background:var(--ink);border-radius:11px;padding:13px 12px;}
+.kpi-val{font-family:'Bebas Neue',sans-serif;font-size:30px;color:var(--gold);line-height:1;}
+.kpi-lbl{font-size:10px;color:#bbb;font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-top:4px;}
+.kpi-sub{font-size:11px;color:var(--green-br);margin-top:2px;}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;}
+.tbl th{font-family:'Bebas Neue',sans-serif;font-size:11px;letter-spacing:1px;color:var(--muted);padding:6px 5px;text-align:right;font-weight:400;border-bottom:1px solid var(--line);}
+.tbl th:first-child{text-align:left;}
+.tbl td{padding:7px 5px;text-align:right;border-bottom:1px solid #f2f1ec;}
+.tbl td:first-child{text-align:left;}
+.tbl .num{font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--ink);}
+.tbl tr.tot td{border-top:2px solid var(--ink);border-bottom:none;font-weight:700;padding-top:9px;}
+.tabla-dyn{width:100%;}
+.tabla-dyn th{cursor:pointer;user-select:none;white-space:nowrap;padding:9px 8px;position:sticky;top:0;background:var(--ink);color:#fff;font-size:11px;z-index:1;}
+.tabla-dyn th:hover{background:#333;}
+.tabla-dyn th.sorted{color:var(--gold);}
+.tabla-dyn td{padding:7px 8px;font-size:13px;white-space:nowrap;}
+.tabla-dyn tr:hover td{background:#fffdf5;}
+.tabla-dyn .cat-sep td{background:#f0eee6;font-family:'Bebas Neue';letter-spacing:1px;font-size:12px;color:var(--ink);padding:5px 8px;}
+.tabla-dyn .num{font-family:'Bebas Neue';font-size:15px;}
+.mini-bar{display:inline-block;height:7px;border-radius:3px;background:var(--gold);vertical-align:middle;}
+.ins-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f2f1ec;}
+.ins-info{flex:1;min-width:0;}
+.ins-nom{font-size:14px;color:var(--txt);}
+.ins-pres{font-size:11px;color:var(--muted);}
+.ins-val{text-align:right;flex-shrink:0;}
+.ins-bulto{font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--ink);}
+.ins-unit{font-size:11px;color:var(--green);font-weight:600;}
+.badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;letter-spacing:.5px;}
+.b-ok{background:#dff3e4;color:#1a8a1a;}
+.b-warn{background:#fdf3d5;color:#a87b00;}
+.b-err{background:#fbe2e2;color:#c0392b;}
+.rec-card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:0 11px 11px 0;margin-bottom:10px;overflow:hidden;}
+.rec-card.incompleta{border-left-color:#d6d4ca;opacity:.75;}
+.rec-head{background:var(--gold);padding:10px 12px;display:block;cursor:pointer;}
+.rec-card.incompleta .rec-head{background:#eceae3;}
+.rec-top{display:flex;align-items:center;gap:7px;margin-bottom:8px;}
+.rec-top .cod{flex-shrink:0;}
+.rec-nom{font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:.5px;color:#2a2000;line-height:1.1;}
+.rec-price{display:flex;align-items:flex-end;justify-content:space-between;border-top:1px solid rgba(0,0,0,.12);padding-top:7px;gap:10px;flex-wrap:wrap;}
+.rec-card.incompleta .rec-price{border-top-color:rgba(0,0,0,.08);}
+.rp-main,.rp-unit{min-width:0;}
+.rp-num{font-family:'Bebas Neue',sans-serif;font-size:20px;font-weight:700;color:#1a1400;line-height:1;white-space:nowrap;}
+.rp-unum{font-family:'Bebas Neue',sans-serif;font-size:15px;font-weight:700;color:#3a2e00;line-height:1;white-space:nowrap;}
+.rp-unit{text-align:right;}
+.rp-lbl{font-size:10px;color:#6b5800;margin-top:2px;white-space:nowrap;}
+.rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px;margin-bottom:6px;}
+.rec-grid .rec-card{margin-bottom:0;}
+.rec-card.incompleta .rec-head{background:#eceae3;}
+.rec-cost{font-family:'Bebas Neue',sans-serif;font-size:17px;color:var(--ink);font-weight:700;white-space:nowrap;}
+.rec-cost span{color:#6b5800 !important;font-size:11px;font-weight:400;}
+.rec-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:6px;}
+@media(min-width:680px){.rec-grid{grid-template-columns:repeat(auto-fill,minmax(215px,1fr));}}
+.rec-grid .rec-card{margin-bottom:0;}
+.rec-cat-head{display:flex;align-items:center;gap:9px;margin:22px 0 11px;}
+.rec-cat-head .dot{width:13px;height:13px;border-radius:4px;flex-shrink:0;}
+.rec-cat-head .nm{font-family:'Bebas Neue';font-size:18px;letter-spacing:1.5px;color:var(--ink);}
+.rec-cat-head .ln{flex:1;height:2px;border-radius:2px;opacity:.25;}
+.rec-cat-head .ct{font-size:11px;color:var(--muted);letter-spacing:.5px;white-space:nowrap;}
+.rec-body{padding:10px 13px;display:none;}
+.rec-body.open{display:block;}
+.comp-bar{display:flex;height:22px;border-radius:5px;overflow:hidden;margin:8px 0 4px;}
+.comp-seg{display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;}
+.comp-leg{display:flex;gap:12px;font-size:11px;color:var(--muted);flex-wrap:wrap;}
+.comp-leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;}
+.imp-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f2f1ec;}
+.imp-lbl{width:120px;flex-shrink:0;font-size:12px;}
+.imp-wrap{flex:1;background:#eceae3;border-radius:4px;height:9px;overflow:hidden;}
+.imp-fill{height:100%;background:var(--gold);border-radius:4px;}
+.imp-val{font-family:'Bebas Neue',sans-serif;font-size:15px;width:52px;text-align:right;flex-shrink:0;}
+.empty{text-align:center;padding:30px 18px;color:var(--muted);font-size:14px;}
+.note{background:#fff;border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:0 9px 9px 0;padding:11px 13px;font-size:13px;color:#555;margin-bottom:12px;line-height:1.45;}
+.note b{color:var(--orange);}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;padding:16px;overflow-y:auto;}
+.modal.open{display:block;}
+.modal-box{background:#fff;border-radius:13px;max-width:520px;margin:20px auto;overflow:hidden;}
+.modal-head{background:var(--ink);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;}
+.modal-tit{font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--gold);letter-spacing:2px;}
+.modal-x{background:none;border:none;color:#999;font-size:22px;cursor:pointer;line-height:1;}
+.modal-body{padding:14px 16px;}
+.item-row{display:flex;gap:6px;align-items:center;margin-bottom:7px;}
+.del-x{background:none;border:none;color:#bbb;cursor:pointer;font-size:15px;flex-shrink:0;padding:0 3px;}
+.del-x:hover{color:var(--red);}
+.add-btn{width:100%;background:#fff;border:1px dashed var(--gold);border-radius:8px;color:var(--gold-d);font-size:13px;padding:8px;cursor:pointer;margin-bottom:10px;}
+.pill{display:inline-block;background:#eceae3;border-radius:10px;padding:2px 9px;font-size:11px;color:#555;margin-right:5px;}
+.sim-out{background:var(--ink);border-radius:9px;padding:12px 14px;margin-top:10px;}
+.sim-line{display:flex;justify-content:space-between;padding:4px 0;font-size:13px;color:#ccc;border-bottom:1px solid #333;}
+.sim-line:last-child{border-bottom:none;}
+.sim-line b{font-family:'Bebas Neue';font-size:16px;color:var(--gold);}
+</style>
+<style>
+.cv-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 12px;font:600 12px/1.3 system-ui,sans-serif}
+.cv-bar.ok{background:#e8f6ec;color:#1b5e20}.cv-bar.warn{background:#fff3e0;color:#8a4b00}.cv-bar.err{background:#fde8e8;color:#b71c1c}
+.cv-bar button{background:#111;color:#FFC72C;border:0;border-radius:7px;padding:6px 10px;font:700 12px system-ui,sans-serif;cursor:pointer}
+.cv-gate{position:fixed;inset:0;background:#f4f3ee;display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+.cv-box{background:#fff;border-top:6px solid #FFC72C;border-radius:12px;padding:22px;max-width:380px;width:100%}
+.cv-box h3{font-size:18px;margin-bottom:12px}.cv-box label{display:block;font-size:13px;margin:8px 0 4px}#cvMsg{font-size:13px;color:#b71c1c;min-height:20px;margin:8px 0}
+</style>
+</head>
+<body>
+<div id="cvBar" class="cv-bar warn"><span id="cvTxt">Conectando con la base...</span><span id="cvBtn"></span></div>
+<div id="cvGate" class="cv-gate"><div class="cv-box"><h3>Costos · solo dirección</h3><label for="cvMail">Email</label><input id="cvMail" type="email" autocomplete="username"><label for="cvPass">Contraseña</label><input id="cvPass" type="password" autocomplete="current-password"><div id="cvMsg" aria-live="polite"></div><button class="btn-p" onclick="cvEntrar()">ENTRAR</button></div></div>
+
+<div class="topbar">
+  <div>
+    <div class="brand">🧀 TEQUE <span>ONDA</span></div>
+    <div class="brand-sub">COSTOS · SOLO DIRECCIÓN</div>
+  </div>
+  <div style="display:flex;gap:6px;">
+    <button class="btn-sm" onclick="exportar()">⬇ Backup</button>
+    <button class="btn-sm" onclick="document.getElementById('fileRestaurar').click()">⬆ Restaurar</button>
+    <input type="file" id="fileRestaurar" accept="application/json" style="display:none" onchange="importar(this)">
+  </div>
+</div>
+
+<div class="wrap">
+<div class="tabs">
+  <button class="tab active" onclick="go(0)">INSUMOS</button>
+  <button class="tab" onclick="go(1)">RECETAS</button>
+  <button class="tab" onclick="go(2)">COMPRAS</button>
+  <button class="tab" onclick="go(3)">FIJOS</button>
+  <button class="tab" onclick="go(4)">COSTOS</button>
+  <button class="tab" onclick="go(5)">LOCAL</button>
+  <button class="tab" onclick="go(6)">PROMOS</button>
+  <button class="tab" onclick="go(7)">TABLA</button>
+  <button class="tab" onclick="go(8)">ANÁLISIS</button>
+  <button class="tab" onclick="go(9)">LISTA</button>
+</div>
+
+<!-- INSUMOS -->
+<div class="pg active" id="pg0">
+  <div class="note" id="notaJamon"></div>
+  <h2 class="st"><span>MATERIA PRIMA E INSUMOS</span><button class="btn-sm" onclick="nuevoInsumo()">+ Nuevo</button></h2>
+  <div class="panel" id="insLista"></div>
+</div>
+
+<!-- RECETAS -->
+<div class="pg" id="pg1">
+  <div class="note">Las recetas se cargan <b>por batch</b> (igual que tu Excel): ponés los insumos de una tanda y cuántas docenas/packs rinde. Tocá una receta para abrirla.</div>
+  <h2 class="st"><span>RECETAS POR PRODUCTO</span><button class="btn-sm" onclick="nuevaReceta()">+ Nueva</button></h2>
+  <div id="recLista"></div>
+</div>
+
+<!-- COMPRAS -->
+<div class="pg" id="pg2">
+  <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;">
+    <select id="cMes" onchange="rCompras()" style="flex:1;"></select>
+    <button class="btn-sm" onclick="nuevaCompra()">+ Compra</button>
+  </div>
+  <div class="kpi-grid" id="compKPI"></div>
+  <h2 class="st">REPARTO DEL MES</h2>
+  <div class="panel" id="compReparto"></div>
+  <h2 class="st">MOVIMIENTOS</h2>
+  <div id="compLista"></div>
+</div>
+
+<!-- FIJOS -->
+<div class="pg" id="pg3">
+  <div class="panel" style="padding:12px 14px;">
+    <div class="fg" style="margin-bottom:6px;"><label>Origen de los costos fijos</label>
+      <select id="fModo" onchange="cambiarModo()">
+        <option value="presupuesto">Presupuestado (base teórica a mano)</option>
+        <option value="real">Real del mes (compras + producción real)</option>
+      </select>
+    </div>
+    <div id="fMesWrap" style="display:none;">
+      <div class="fg"><label>Mes de compras (para nómina y operativos)</label><select id="fMesReal" onchange="saveFijos()"></select></div>
+      <div style="background:#f7f6f2;border-radius:8px;padding:10px 12px;margin-top:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.5px;">PRODUCCIÓN REAL DEL MES</span>
+          <button class="btn-sm" onclick="traerProduccion()" id="btnProd">↻ Traer del dashboard</button>
+        </div>
+        <div id="prodMesInfo" style="font-size:13px;color:#555;"></div>
+      </div>
+      <div class="note" style="margin-top:10px;margin-bottom:0;">La base ya no son "docenas teóricas" sino <b>puntos de trabajo reales</b>: cada producto pesa según cuánto se produjo × su factor de trabajo. Así la nómina se reparte según lo que realmente se fabricó.</div>
+    </div>
+  </div>
+  <div id="avisoNomina"></div>
+  <h2 class="st"><span>NÓMINA DE PRODUCCIÓN</span><button class="btn-sm" onclick="addNomina()">+ Persona</button></h2>
+  <div class="panel" id="nomLista"></div>
+  <h2 class="st"><span>GASTOS OPERATIVOS</span><button class="btn-sm" onclick="addGasto()">+ Gasto</button></h2>
+  <div class="panel" id="gasLista"></div>
+
+  <h2 class="st">FACTOR DE TRABAJO POR PIEZA</h2>
+  <div class="note">La mano de obra y los gastos operativos se reparten según cuánto trabajo da armar <b>cada pieza</b> individual (no cada pack). El tequeño es la base (1,0). Un pastelito y una empanada se arman uno por uno, así que dan más trabajo por pieza.
+    <div style="margin-top:6px;font-size:11px;">De dónde salen: 20 packs de pastelitos/hora, 100 empanadas/1,5h y 30 packs de tequeños/hora. Medido por pieza, el pastelito da ~2,5× y la empanada ~3× el trabajo de un tequeño. Ajustá si tu operación cambia.</div>
+  </div>
+  <div class="panel">
+    <div class="r3">
+      <div class="fg"><label>🧀 Tequeño (base)</label><input type="number" step="0.1" id="fFactorTeq" oninput="saveFijos()"></div>
+      <div class="fg"><label>🫓 Pastelito</label><input type="number" step="0.1" id="fFactorPast" oninput="saveFijos()"></div>
+      <div class="fg"><label>🥟 Empanada</label><input type="number" step="0.1" id="fFactorEmp" oninput="saveFijos()"></div>
+    </div>
+  </div>
+
+  <h2 class="st">BASE PRESUPUESTADA</h2>
+  <div class="panel">
+    <div class="r3">
+      <div class="fg"><label>Prod./día (packs)</label><input type="number" id="fProdDia" oninput="saveFijos()"></div>
+      <div class="fg"><label>Días/mes</label><input type="number" id="fDias" oninput="saveFijos()"></div>
+      <div class="fg"><label>Total mes</label><input type="number" id="fTotal" readonly style="background:#f7f6f2;color:var(--ink);"></div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.5;">
+      Se usa solo en modo <b>presupuestado</b>. En modo <b>real</b>, la base son las <b>piezas producidas × su factor de trabajo</b>. El costo indirecto se calcula por pieza y se multiplica por las piezas de cada pack.
+    </div>
+  </div>
+  <div class="kpi-grid" id="fijosKPI"></div>
+</div>
+
+<!-- COSTOS -->
+<div class="pg" id="pg4">
+  <div class="panel" style="padding:10px 12px;">
+    <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:7px;">CANAL DE VENTA</div>
+    <div style="display:flex;gap:6px;" id="canalBtns"></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:7px;" id="canalDesc"></div>
+  </div>
+  <div class="panel" style="padding:10px 12px;" id="escBox">
+    <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:7px;">ESCALA DE PRECIO A EVALUAR</div>
+    <div style="display:flex;gap:6px;" id="escBtns"></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:7px;" id="escDesc"></div>
+  </div>
+  <div class="kpi-grid" id="costKPI"></div>
+  <div class="panel" id="margBox" style="display:none;"></div>
+  <h2 class="st">COSTO Y RENTABILIDAD</h2>
+  <div id="costLista"></div>
+</div>
+
+<!-- LOCAL (fase 2: rentabilidad punta a punta) -->
+<div class="pg" id="pg5">
+  <div class="note">Rentabilidad <b>de punta a punta</b>: al costo de fábrica se le suma el costo de operar el local (prorrateo + empaque + comisión de apps), y se compara con el precio de venta al público según el canal.</div>
+
+  <h2 class="st"><span>COSTOS FIJOS DEL LOCAL</span><button class="btn-sm" onclick="addGastoLocal()">+ Gasto</button></h2>
+  <div class="panel" id="localFijosLista"></div>
+  <div class="panel">
+    <div class="r2">
+      <div class="fg"><label>Unidades vendidas / mes</label><input type="number" id="localUnidMes" oninput="saveLocal()"></div>
+      <div class="fg"><label>Costo fijo por unidad</label><input type="text" id="localCostoUnid" readonly style="background:#f7f6f2;color:var(--ink);"></div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);">Los costos fijos se reparten entre todas las unidades reales que vende el local en el mes (dato del artefacto de ingreso Palermo).</div>
+  </div>
+
+  <h2 class="st">COSTOS VARIABLES POR CANAL</h2>
+  <div class="panel">
+    <div class="r2">
+      <div class="fg"><label>Empaque delivery (por caja)</label><input type="number" id="localEmpaque" oninput="saveLocal()"></div>
+      <div class="fg"><label>Unidades por caja (pastel/emp)</label><input type="number" id="localUnidsPorCaja" oninput="saveLocal()"></div>
+      <div class="fg"><label>Factor freidora · Tequeño</label><input type="number" step="0.1" id="localFactorTeq" oninput="saveLocal()"></div>
+      <div class="fg"><label>Factor freidora · Empanada/Pastelito</label><input type="number" step="0.1" id="localFactorPastEmp" oninput="saveLocal()"></div>
+      <div class="fg"><label>Umbral +1 empleado (unid/mes)</label><input type="number" id="localSueldoUmbral" oninput="saveLocal()"></div>
+      <div class="fg"><label>Costo del empleado extra ($)</label><input type="number" id="localSueldoExtra" oninput="saveLocal()"></div>
+      <div class="fg"><label>Comisión apps (Rappi) %</label><input type="number" id="localComision" oninput="saveLocal()"></div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);">El empaque se suma en delivery y apps. La comisión se aplica solo en el canal apps, sobre el precio de venta.</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px;border-top:1px solid var(--line);padding-top:6px;"><b>Prorrateo por freidora:</b> el costo fijo se reparte según cuánto ocupa cada producto la freidora. Una empanada/pastelito ocupa ~2,5× lo que un tequeño (12 por tanda de 10 min vs 24 tequeños en 8 min). Editá los factores si tu operación cambia.</div>
+  </div>
+
+  <h2 class="st">RENTABILIDAD PUNTA A PUNTA</h2>
+  <div class="note" style="background:#fff8e6;border:1px solid var(--gold);">Los precios se cargan como <b>los vendés</b>: tequeños por <b>pack</b>, pastelitos y empanadas por <b>unidad</b>. Si antes cargaste pastelitos por pack (×6), tocá el botón para corregirlos a precio por unidad (una sola vez).
+    <div style="margin-top:8px;"><button class="btn-sm" onclick="corregirPreciosPastelitos()">↧ Dividir precios de pastelitos ÷6 (pasar de pack a unidad)</button></div>
+  </div>
+  <div class="panel" style="padding:10px 12px;">
+    <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:7px;">CANAL DE VENTA EN EL LOCAL</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;" id="subcanalBtns"></div>
+  </div>
+  <div class="kpi-grid" id="localKPI"></div>
+  <div id="localLista"></div>
+</div>
+
+<!-- PROMOS -->
+<div class="pg" id="pg6">
+  <div class="note">Armá combos con productos de fábrica y bebidas de reventa. Para las promos <b>surtidas</b>, elegís qué rellenos entran y el costo se recalcula. Se evalúa en todos los canales.</div>
+
+  <h2 class="st"><span>BEBIDAS Y REVENTA</span><button class="btn-sm" onclick="nuevaBebida()">+ Bebida</button></h2>
+  <div class="panel" id="bebidasLista"></div>
+
+  <h2 class="st"><span>PROMOS Y COMBOS</span><button class="btn-sm" onclick="nuevaPromo()">+ Promo</button></h2>
+  <div class="panel" style="padding:10px 12px;">
+    <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:7px;">CANAL DE VENTA</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;" id="promoCanalBtns"></div>
+  </div>
+  <div id="promosLista"></div>
+</div>
+
+<!-- TABLA (resumen dinámico tipo Excel) -->
+<div class="pg" id="pg7">
+  <div class="panel" style="padding:10px 12px;">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <div style="flex:1;min-width:130px;">
+        <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:5px;">VISTA</div>
+        <select id="tablaVista" onchange="cambiarVistaTabla()"><option value="fabrica">🏭 Fábrica (venta)</option><option value="local">🏪 Local (al público)</option></select>
+      </div>
+      <div style="flex:1;min-width:130px;" id="tablaCanalWrap">
+        <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:5px;">CANAL</div>
+        <select id="tablaCanal" onchange="rTabla()"><option value="externo">Mayorista externo</option><option value="local">Local (transferencia)</option><option value="franquicia">Franquicia</option></select>
+      </div>
+      <div style="flex:1;min-width:130px;display:none;" id="tablaSubWrap">
+        <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:5px;">SUB-CANAL</div>
+        <select id="tablaSub" onchange="rTabla()"><option value="salon">Salón</option><option value="takeaway">Take away</option><option value="delivery">Delivery propio</option><option value="apps">Rappi / apps</option></select>
+      </div>
+      <div style="flex:1;min-width:130px;">
+        <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:5px;">RUBRO</div>
+        <select id="tablaRubro" onchange="rTabla()"><option value="">Todos</option><option value="TEQUEÑOS">Tequeños</option><option value="PASTELITOS">Pastelitos</option><option value="MINI EMPANADAS">Empanadas</option></select>
+      </div>
+      <div style="flex:1;min-width:130px;" id="tablaEscWrap">
+        <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:5px;">ESCALA</div>
+        <select id="tablaEsc" onchange="rTabla()"><option value="todas">Todas (ventas reales)</option><option value="50+">50+ packs</option><option value="20-49">20–49</option><option value="10-19">10–19</option></select>
+      </div>
+    </div>
+    <div id="ventasMayWrap" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:12px;color:#555;">Ventas mayoristas: <b id="ventasMayInfo">sin datos</b></div>
+          <select id="tablaMes" onchange="rTabla()" style="width:auto;padding:5px 8px;font-size:12px;"><option value="todos">Todos los meses</option></select>
+        </div>
+        <button class="btn-sm" onclick="document.getElementById('fileVentasMay').click()">⬆ Importar backup de orden mayorista</button>
+        <input type="file" id="fileVentasMay" accept="application/json" style="display:none" onchange="importarVentasMay(this)">
+      </div>
+    </div>
+    <div id="ventasLocalWrap" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:12px;color:#555;">Ventas del local: <b id="ventasLocalInfo">sin datos</b></div>
+          <select id="tablaMesLocal" onchange="rTabla()" style="width:auto;padding:5px 8px;font-size:12px;"><option value="todos">Todos los meses</option></select>
+        </div>
+        <button class="btn-sm" onclick="document.getElementById('fileVentasLocal').click()">⬆ Importar backup de ingreso Palermo</button>
+        <input type="file" id="fileVentasLocal" accept="application/json" style="display:none" onchange="importarVentasLocal(this)">
+      </div>
+    </div>
+  </div>
+  <div class="kpi-grid" id="tablaKPI"></div>
+  <div id="donaCategoria"></div>
+  <div class="panel" style="padding:0;overflow-x:auto;">
+    <table class="tbl tabla-dyn" id="tablaResumen"></table>
+  </div>
+  <div style="font-size:12px;color:var(--muted);margin-top:8px;">Tocá cualquier encabezado para ordenar. La <b>ganancia del mes</b> = ganancia por unidad × producción del mes (necesita producción cargada en FIJOS).</div>
+  <div id="graficoLocal"></div>
+</div>
+
+<!-- ANALISIS -->
+<div class="pg" id="pg8">
+  <h2 class="st">¿QUÉ PASA SI VENDO MÁS O MENOS? (LOCAL)</h2>
+  <div class="note">El costo fijo del local se reparte entre las unidades que vendés. A más volumen, cada unidad carga menos gasto fijo y mejor margen. Movés el volumen y todos los márgenes se recalculan con tus precios y factores reales.</div>
+  <div class="panel" style="padding:14px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+      <label style="font-size:13px;color:var(--muted);white-space:nowrap;">Unidades/mes</label>
+      <input type="range" min="4000" max="40000" value="15000" step="500" id="volSlider" oninput="simVolumen()" style="flex:1;min-width:180px;">
+      <span style="font-family:Bebas Neue;font-size:20px;min-width:80px;text-align:right;" id="volOut">15.000</span>
+    </div>
+    <div class="kpi-grid" id="volKPI"></div>
+    <div style="font-size:12px;color:var(--muted);margin:10px 0 6px;">Margen por producto en salón (ordenado)</div>
+    <div id="volBarras"></div>
+    <div style="font-size:11px;color:var(--muted);margin-top:10px;">Referencia: 🟢 ≥40% · 🟡 25-39% · 🟠 12-24% · 🔴 &lt;12%. El punto de partida es tu volumen real del mes seleccionado en la tabla.</div>
+  </div>
+
+  <h2 class="st">SIMULADOR DE IMPACTO</h2>
+  <div class="panel">
+    <div class="r2">
+      <div class="fg"><label>Insumo</label><select id="simIns" onchange="simular()"></select></div>
+      <div class="fg"><label>Variación %</label><input type="number" id="simPct" value="10" oninput="simular()"></div>
+    </div>
+    <div id="simOut"></div>
+  </div>
+  <h2 class="st">PESO DE CADA INSUMO EN EL COSTO TOTAL</h2>
+  <div class="panel" id="pesoInsumos"></div>
+  <h2 class="st"><span>HISTÓRICO DE COSTOS</span><button class="btn-sm" onclick="guardarSnapshot()">📸 Snapshot</button></h2>
+  <div class="note">Guardá un snapshot al cierre de cada mes. Con dos o más vas a ver qué subió y cuánto movió el costo de cada producto.</div>
+  <div id="snapLista"></div>
+</div>
+
+<!-- LISTA DE PRECIOS PARA ENVIAR -->
+<div class="pg" id="pg9">
+  <div class="note">Generá la lista de precios lista para mandar. <b>Elegí el canal</b> y qué productos entran. Recomendado: <b>PNG</b> — se ve dentro del chat de WhatsApp sin que el cliente descargue nada.</div>
+
+  <h2 class="st">¿QUÉ LISTA VAS A SACAR?</h2>
+  <div class="panel" style="padding:14px;">
+    <div class="fg"><label>Canal</label>
+      <select id="lsCanal" onchange="lsSet('canal',this.value)">
+        <option value="externo">Mayorista externo — para clientes</option>
+        <option value="franquicia">Franquicia — para franquiciados</option>
+        <option value="local">Local propio — transferencia (uso interno)</option>
+      </select>
+    </div>
+    <div id="lsAviso"></div>
+    <div class="fg" id="wLsEsc"><label>Escalas por volumen</label>
+      <select id="lsEsc" onchange="lsSet('esc',this.value)">
+        <option value="todas">Mostrar las 3 escalas (10–19 / 20–49 / 50+)</option>
+        <option value="10-19">Solo 10–19 packs</option>
+        <option value="20-49">Solo 20–49 packs</option>
+        <option value="50+">Solo 50+ packs</option>
+      </select>
+    </div>
+    <div class="r2">
+      <div class="fg"><label>Título</label><input id="lsTit" onchange="lsSet('titulo',this.value)" placeholder="LISTA DE PRECIOS MAYORISTA"></div>
+      <div class="fg"><label>Vigencia</label><input id="lsVig" onchange="lsSet('vigencia',this.value)" placeholder="Agosto 2026"></div>
+    </div>
+    <label style="font-size:13px;display:flex;gap:7px;align-items:center;margin-bottom:8px;"><input type="checkbox" id="lsPorU" style="width:auto;" onchange="lsSet('porUnidad',this.checked)"> Mostrar también el precio por unidad (c/u)</label>
+    <label style="font-size:13px;display:flex;gap:7px;align-items:center;margin-bottom:4px;"><input type="checkbox" id="lsCod" style="width:auto;" onchange="lsSet('mostrarCod',this.checked)"> Mostrar el código del producto (TO, TF, PQ…)</label>
+  </div>
+
+  <h2 class="st"><span>PRODUCTOS EN LA LISTA</span><span style="font-size:12px;font-family:'Fira Sans';letter-spacing:0;color:var(--muted);" id="lsCuenta"></span></h2>
+  <div class="note" style="font-size:12px;">Los productos sin precio en este canal no se pueden incluir. El texto gris de cada producto es la descripción que ve el cliente: editala si querés.</div>
+  <div id="lsProds"></div>
+
+  <h2 class="st">CONDICIONES Y CONTACTO (PIE DE LA LISTA)</h2>
+  <div class="panel" style="padding:14px;">
+    <div class="fg"><label>Condiciones comerciales</label><textarea id="lsPie" rows="3" onchange="lsSetCanal('pie',this.value)"></textarea></div>
+    <div class="fg"><label>Contacto y direcciones</label><textarea id="lsCon" rows="3" onchange="lsSetCanal('contacto',this.value)"></textarea></div>
+  </div>
+
+  <h2 class="st">VISTA PREVIA</h2>
+  <div class="panel" style="padding:12px;background:#e9e7de;">
+    <div id="lsPrevWrap" style="text-align:center;"><canvas id="lsCanvas" style="max-width:100%;height:auto;border-radius:8px;box-shadow:0 3px 14px rgba(0,0,0,.18);"></canvas></div>
+  </div>
+
+  <h2 class="st">DESCARGAR / ENVIAR</h2>
+  <div class="panel" style="padding:14px;">
+    <button class="btn-p" onclick="lsCompartir()">📲 COMPARTIR POR WHATSAPP (PNG)</button>
+    <button class="btn-s" onclick="lsDescargarPNG()">⬇ DESCARGAR PNG</button>
+    <button class="btn-s" onclick="lsPDF()">📄 GUARDAR COMO PDF</button>
+    <button class="btn-s" onclick="lsCopiarTexto()">📋 COPIAR COMO TEXTO DE WHATSAPP</button>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px;">El botón de compartir abre el menú del celular (WhatsApp, mail, etc.). En PC bajá el PNG y arrastralo al chat.</div>
+  </div>
+</div>
+</div>
+
+<!-- MODAL -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <div class="modal-head"><span class="modal-tit" id="mTit">—</span><button class="modal-x" onclick="cerrarModal()">✕</button></div>
+    <div class="modal-body" id="mBody"></div>
+  </div>
+</div>
+
+<script>
+/* ===== CATALOGO DE PRODUCTOS (espejo del dashboard de fabrica) ===== */
+var PRODS=[
+ {cod:'TO',  nom:'Tequeño Original',        cat:'TEQUEÑOS', unidad:'Doc.', porUnid:12},
+ {cod:'TF',  nom:'Tequeño Fiestero',         cat:'TEQUEÑOS', unidad:'Pack', porUnid:25},
+ {cod:'TJQ', nom:'Tequeño Jamón y Queso',    cat:'TEQUEÑOS', unidad:'Doc.', porUnid:12},
+ {cod:'TYO', nom:'Tequeño Plátano y Queso',  cat:'TEQUEÑOS', unidad:'Pack', porUnid:5},
+ {cod:'TNU', nom:'Tequeño Nutella',          cat:'TEQUEÑOS', unidad:'Doc.', porUnid:12},
+ {cod:'TPA', nom:'Teque Pancho',              cat:'TEQUEÑOS', unidad:'Doc.', porUnid:12},
+ {cod:'TPC', nom:'Teque Pancho Cheddar',      cat:'TEQUEÑOS', unidad:'Doc.', porUnid:12},
+ {cod:'PME', nom:'Pastelito Mechada',        cat:'PASTELITOS', unidad:'Pack', porUnid:6},
+ {cod:'PMO', nom:'Pastelito Molida',         cat:'PASTELITOS', unidad:'Pack', porUnid:6},
+ {cod:'PPO', nom:'Pastelito Pollo',          cat:'PASTELITOS', unidad:'Pack', porUnid:6},
+ {cod:'PPZ', nom:'Pastelito Pizza',          cat:'PASTELITOS', unidad:'Pack', porUnid:6},
+ {cod:'PQ',  nom:'Pastelito Queso',          cat:'PASTELITOS', unidad:'Pack', porUnid:6},
+ {cod:'PPA', nom:'Pastelito Papa y Queso',   cat:'PASTELITOS', unidad:'Pack', porUnid:6},
+ {cod:'PJQ', nom:'Pastelito Jamón y Queso',  cat:'PASTELITOS', unidad:'Pack', porUnid:6},
+ {cod:'EME', nom:'Empanada Mechada',         cat:'MINI EMPANADAS', unidad:'Unid.', porUnid:1},
+ {cod:'EMO', nom:'Empanada Molida',          cat:'MINI EMPANADAS', unidad:'Unid.', porUnid:1},
+ {cod:'EPO', nom:'Empanada Pollo',           cat:'MINI EMPANADAS', unidad:'Unid.', porUnid:1},
+ {cod:'EJQ', nom:'Empanada Jamón y Queso',   cat:'MINI EMPANADAS', unidad:'Unid.', porUnid:1},
+ {cod:'EQ',  nom:'Empanada Queso',           cat:'MINI EMPANADAS', unidad:'Unid.', porUnid:1},
+ {cod:'EDM', nom:'Empanada Dominó',          cat:'MINI EMPANADAS', unidad:'Unid.', porUnid:1},
+ {cod:'EPA', nom:'Empanada Pabellón',        cat:'MINI EMPANADAS', unidad:'Unid.', porUnid:1},
+];
+
+/* ===== INSUMOS (de tu Lista de Costos) ===== */
+var INSUMOS_DEF=[];
+
+/* ===== RECETAS (batch) ===== */
+var RECETAS_DEF=[];
+
+var FIJOS_DEF={nomina:[],gastos:[],prodDia:0,dias:22,modo:'presupuesto',mesReal:'',baseReal:0,factorPiezaTeq:1.0,factorPiezaPast:2.5,factorPiezaEmp:3.0};
+var ESCALAS=['10-19','20-49','50+'];
+var ESC_LBL={'10-19':'10–19 packs','20-49':'20–49 packs','50+':'50+ packs'};
+var ESC_DESC={'10-19':'Precio estándar','20-49':'Intermedio · envío gratis','50+':'Mejor precio · envío gratis'};
+
+var CANALES=['externo','local','franquicia'];
+var CANAL_LBL={externo:'Mayorista externo',local:'Local propio',franquicia:'Franquicia'};
+var CANAL_COL={externo:'#185FA5',franquicia:'#7F77DD',local:'#3B6D11'};
+var CANAL_DESC={externo:'Clientes que revenden · con escala por volumen',local:'Transferencia interna · la ganancia real está en el local',franquicia:'Precio estándar a franquiciados'};
+
+/* Estructura de precios por canal:
+   { prod: { COD: { ext:{modo:'escala'|'unico', p:{...}}, loc:precioUnico, fra:precioUnico } } }
+   externo conserva escala/unico; local y franquicia son numero unico. */
+var PRECIOS_DEF={prod:{}};
+var curEsc='50+';
+var curCanal='externo';
+var RUBROS={
+ OPER:['Alquiler','Servicios (luz/gas/agua)','Internet/teléfono','Limpieza','Empaque y bolsas','Mantenimiento','Transporte','Impuestos','Otros'],
+ MO:['Nómina fija','Personal extra','Horas extra','Cargas sociales','Otros'],
+ MP:['Materia prima']
+};
+var DEST_NOM={MP:'Materia prima',OPER:'Costo operativo',MO:'Mano de obra'};
+var DEST_COL={MP:'#FFC72C',OPER:'#00a82d',MO:'#111111'};
+
+/* ===== STORAGE ===== */
+var MEM={},CARGADO=false,PRECIO_MAY={};
+function ld(k,d){try{var v=MEM[k]===undefined?null:JSON.parse(MEM[k]);return v===null?JSON.parse(JSON.stringify(d)):v;}catch(e){return d;}}
+var _cambiosSinBackup=false;
+function sv(k,v){MEM[k]=JSON.stringify(v);cvCambio();}
+window.addEventListener('beforeunload',function(e){
+  if(_cambiosSinBackup){e.preventDefault();e.returnValue='Hay cambios sin guardar en la base.';return e.returnValue;}
+});
+function insumos(){
+  var L=ld('insumos',null);
+  if(!L)return INSUMOS_DEF;
+  var have=L.map(function(x){return x.cod;});
+  var falta=INSUMOS_DEF.filter(function(d){return have.indexOf(d.cod)<0;});
+  if(falta.length){L=L.concat(falta);sv('insumos',L);}
+  return L;
+}
+function recetas(){
+  var L=ld('recetas',null);
+  if(!L)return RECETAS_DEF;
+  var have=L.map(function(x){return x.cod;});
+  var falta=RECETAS_DEF.filter(function(d){return have.indexOf(d.cod)<0;});
+  if(falta.length){L=L.concat(falta);sv('recetas',L);}
+  return L;
+}
+function fijos(){return ld('fijos',FIJOS_DEF);}
+function precios(){
+  var p=ld('precios',null);
+  if(!p)return PRECIOS_DEF;
+  if(!p.prod){ var n={prod:{}}; Object.keys(p).forEach(function(k){n.prod[k]={ext:{modo:'unico',p:{u:p[k]}},loc:0,fra:0};}); p=n; }
+  var ch=false;
+  Object.keys(p.prod).forEach(function(k){
+    var v=p.prod[k];
+    if(v && v.modo!==undefined){ p.prod[k]={ext:{modo:v.modo,p:v.p||{}},loc:0,fra:0}; ch=true; }
+    else { if(v.ext===undefined){v.ext={modo:'unico',p:{u:0}};ch=true;} if(v.loc===undefined){v.loc=0;ch=true;} if(v.fra===undefined){v.fra=0;ch=true;} }
+  });
+  Object.keys(PRECIOS_DEF.prod).forEach(function(k){if(!p.prod[k]){p.prod[k]=PRECIOS_DEF.prod[k];ch=true;}});
+  if(ch)sv('precios',p);
+  return p;
+}
+function precioProd(cod){
+  var P=precios().prod[cod];
+  if(!P)return {ext:{modo:'unico',p:{u:0}},loc:0,fra:0};
+  return P;
+}
+/* precio del producto en el canal actual (o el pasado), en la escala dada si aplica */
+function extDe(cod){return PRECIO_MAY[cod]||(precioProd(cod).ext)||{modo:'unico',p:{u:0}};}
+function precioDe(cod,esc,canal){
+  var P=precioProd(cod);
+  var ca=canal||curCanal;
+  if(ca==='local')return P.loc||0;
+  if(ca==='franquicia')return P.fra||0;
+  var E=extDe(cod);
+  if(E.modo==='escala')return (E.p&&E.p[esc||curEsc])||0;
+  return (E.p&&E.p.u)||0;
+}
+/* modo del canal externo para saber si mostrar escala */
+function modoExterno(cod){return extDe(cod).modo||'unico';}
+function snaps(){return ld('snaps',[]);}
+function compras(){return ld('compras',[]);}
+function mesDe(f){return (f||'').slice(0,7);}
+function mesNom(m){
+  if(!m)return '';
+  var M=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  var p=m.split('-');return M[parseInt(p[1],10)-1]+' '+p[0];
+}
+function mesesConCompras(){
+  var ms={};compras().forEach(function(c){ms[mesDe(c.fecha)]=1;});
+  var hoy=new Date().toISOString().slice(0,7);ms[hoy]=1;
+  return Object.keys(ms).sort().reverse();
+}
+function comprasMes(m){return compras().filter(function(c){return mesDe(c.fecha)===m;});}
+function totalMes(m,dest){return comprasMes(m).filter(c=>c.destino===dest).reduce((s,c)=>s+(c.monto||0),0);}
+
+function ins(c){return insumos().find(x=>x.cod===c)||{cod:c,nom:c,pres:1,un:'',bulto:0};}
+function prod(c){return PRODS.find(x=>x.cod===c)||{cod:c,nom:c,unidad:'',porUnid:1};}
+function cu(c){var i=ins(c);return i.pres>0?i.bulto/i.pres:0;}
+function $(n){return (n||0).toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function $2(n){return (n||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function pct(n){return (n||0).toLocaleString('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';}
+
+/* ===== CALCULO ===== */
+/* factor de trabajo POR PIEZA según categoría (tequeño base 1, pastelito, empanada) */
+function factorPiezaDe(cod){
+  var f=fijos();
+  var p=prod(cod); if(!p)return 1;
+  if(p.cat==='TEQUEÑOS')return (f.factorPiezaTeq!=null?f.factorPiezaTeq:1.0);
+  if(p.cat==='PASTELITOS')return (f.factorPiezaPast!=null?f.factorPiezaPast:2.5);
+  return (f.factorPiezaEmp!=null?f.factorPiezaEmp:3.0);   // empanadas
+}
+/* piezas individuales que produce un batch de la receta (rinde × piezas por unidad de venta) */
+function piezasPorUnidadVenta(cod){var p=prod(cod);return p?(p.porUnid||1):1;}
+/* factor viejo (compatibilidad, ya no se usa en el cálculo principal) */
+function factorDe(cod){var r=recetas().find(x=>x.cod===cod);return r?(r.factorMO||1):1;}
+function prodMes(){return ld('prodMes',{});}
+/* puntos totales del mes: producción convertida a PIEZAS × factor por pieza */
+function puntosMes(){
+  var pm=prodMes();
+  if(!pm.datos)return 0;
+  var t=0;
+  Object.keys(pm.datos).forEach(function(c){
+    var packs=pm.datos[c]||0;            // producción cargada (packs para teq/past, unidades para emp)
+    var piezas=packs*piezasPorUnidadVenta(c);
+    t+=piezas*factorPiezaDe(c);
+  });
+  return t;
+}
+function baseMes(){
+  var f=fijos();
+  if(f.modo==='real'){var p=puntosMes();return p>0?p:0;}
+  // presupuesto: prodDia y dias están en PACKS de tequeño equivalente -> convertir a piezas base
+  // asumimos que la base de presupuesto ya representa el volumen en puntos-pieza equivalentes
+  return (f.prodDia||0)*(f.dias||0)*12;   // 12 piezas por pack de referencia (tequeño)
+}
+function totNomina(){
+  var f=fijos();
+  if(f.modo==='real')return totalMes(f.mesReal,'MO')||f.nomina.reduce((s,x)=>s+(x.m||0),0);
+  return f.nomina.reduce((s,x)=>s+(x.m||0),0);
+}
+function totGastos(){
+  var f=fijos();
+  if(f.modo==='real')return totalMes(f.mesReal,'OPER')||f.gastos.reduce((s,x)=>s+(x.m||0),0);
+  return f.gastos.reduce((s,x)=>s+(x.m||0),0);
+}
+/* costo de MO y OP POR PIEZA-PUNTO (un punto = una pieza de tequeño) */
+function moPunto(){var b=baseMes();return b>0?totNomina()/b:0;}
+function opPunto(){var b=baseMes();return b>0?totGastos()/b:0;}
+function moUnit(){return moPunto();}
+function opUnit(){return opPunto();}
+
+function costear(r){
+  var mpBatch=r.items.reduce((s,it)=>s+(it.q||0)*cu(it.i),0);
+  var rinde=r.rinde||0;
+  var mp=rinde>0?mpBatch/rinde:0;                 // materia prima por unidad de venta (pack)
+  var pu=piezasPorUnidadVenta(r.cod);             // piezas por unidad de venta
+  var fp=factorPiezaDe(r.cod);                    // factor de trabajo por pieza
+  // costo MO/OP por PIEZA × piezas del pack = costo por unidad de venta
+  var mo=moPunto()*fp*pu;
+  var op=opPunto()*fp*pu;
+  var total=mp+mo+op;
+  var pr=precioDe(r.cod,arguments[1],arguments[2]);
+  return {mpBatch:mpBatch,mp:mp,mo:mo,op:op,total:total,precio:pr,
+          margen:pr>0?pr-total:0, margenPct:pr>0?(pr-total)/pr*100:0};
+}
+function desglose(r){
+  return r.items.map(it=>({cod:it.i,nom:ins(it.i).nom,q:it.q,cu:cu(it.i),sub:(it.q||0)*cu(it.i)}))
+                .sort((a,b)=>b.sub-a.sub);
+}
+
+/* ===== NAV ===== */
+function go(i){
+  document.querySelectorAll('.pg').forEach((p,j)=>p.classList.toggle('active',i===j));
+  document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',i===j));
+  [rInsumos,rRecetas,rCompras,rFijos,rCostos,rLocal,rPromos,rTabla,rAnalisis,rLista][i]();
+}
+
+/* ===== INSUMOS ===== */
+function rInsumos(){
+  var j=ins('JAM');
+  document.getElementById('notaJamon').innerHTML=(j.nota&&j.nota.indexOf('REVISAR')>=0)
+   ?'<b>⚠ Revisar jamón ahumado.</b> Tu Lista de Costos dice $14.500/kg pero la receta de tequeño J&Q calcula a $8/gr (= $8.000/kg). Cargué $8.000 para que los números coincidan con tu Excel. Corregilo si el bueno es 14.500.'
+   :'<b>Tip.</b> Cada vez que cambia un precio, editalo acá: queda registrado con fecha y podés ver el impacto en Análisis.';
+  var html='';
+  insumos().forEach(function(x,idx){
+    var u=x.pres>0?x.bulto/x.pres:0;
+    html+='<div class="ins-row"><div class="ins-info"><div class="ins-nom"><span class="cod">'+x.cod+'</span> '+x.nom+'</div>'+
+      '<div class="ins-pres">'+$2(x.pres)+' '+x.un+' · bulto $'+$(x.bulto)+(x.nota?' · <i>'+x.nota+'</i>':'')+'</div></div>'+
+      '<div class="ins-val"><div class="ins-bulto">$'+$2(u)+'</div><div class="ins-unit">por '+(x.un||'u')+'</div></div>'+
+      '<button class="btn-sm" onclick="editInsumo('+idx+')">✎</button></div>';
+  });
+  document.getElementById('insLista').innerHTML=html||'<div class="empty">Sin insumos.</div>';
+}
+function editInsumo(idx){
+  var L=insumos(),x=L[idx];
+  abrirModal('Editar insumo',
+   '<div class="r2"><div class="fg"><label>Código</label><input id="eC" value="'+x.cod+'"></div>'+
+   '<div class="fg"><label>Nombre</label><input id="eN" value="'+x.nom+'"></div></div>'+
+   '<div class="r3"><div class="fg"><label>Presentación</label><input type="number" step="any" id="eP" value="'+x.pres+'"></div>'+
+   '<div class="fg"><label>Unidad</label><select id="eU">'+['Kg','Gr','Unid','Lt'].map(u=>'<option '+(x.un===u?'selected':'')+'>'+u+'</option>').join('')+'</select></div>'+
+   '<div class="fg"><label>Costo bulto</label><input type="number" step="any" id="eB" value="'+x.bulto+'"></div></div>'+
+   '<div class="fg"><label>Nota</label><input id="eNo" value="'+(x.nota||'')+'"></div>'+
+   '<button class="btn-p" onclick="saveInsumo('+idx+')">GUARDAR</button>'+
+   '<button class="btn-sm" style="width:100%;color:var(--red);border-color:#e8b0b0;" onclick="delInsumo('+idx+')">Eliminar</button>');
+}
+function nuevoInsumo(){
+  var L=insumos();L.push({cod:'NUEVO',nom:'Nuevo insumo',pres:1,un:'Kg',bulto:0,nota:''});sv('insumos',L);editInsumo(L.length-1);
+}
+function saveInsumo(idx){
+  var L=insumos(),x=L[idx];
+  var nb=parseFloat(document.getElementById('eB').value)||0;
+  if(nb!==x.bulto){x.hist=x.hist||[];x.hist.push({f:new Date().toISOString().slice(0,10),b:x.bulto});}
+  x.cod=document.getElementById('eC').value.trim().toUpperCase();
+  x.nom=document.getElementById('eN').value.trim();
+  x.pres=parseFloat(document.getElementById('eP').value)||1;
+  x.un=document.getElementById('eU').value;
+  x.bulto=nb;x.nota=document.getElementById('eNo').value.trim();
+  sv('insumos',L);cerrarModal();rInsumos();
+}
+function delInsumo(idx){if(!confirm('¿Eliminar insumo?'))return;var L=insumos();L.splice(idx,1);sv('insumos',L);cerrarModal();rInsumos();}
+
+/* ===== RECETAS ===== */
+function rRecetas(){
+  var R=recetas();
+  // orden de categorías y sus estilos
+  var ORDEN=['TEQUEÑOS','PASTELITOS','MINI EMPANADAS'];
+  var CATICON={'TEQUEÑOS':'🧀','PASTELITOS':'🫓','MINI EMPANADAS':'🥟'};
+  var CATCOL={'TEQUEÑOS':'#FFC72C','PASTELITOS':'#FF8A4C','MINI EMPANADAS':'#3fae6e'};
+  // agrupar índices por categoría
+  var grupos={};
+  R.forEach(function(r,idx){
+    var p=prod(r.cod);
+    var cat=(p&&p.cat)||'OTROS';
+    if(!grupos[cat])grupos[cat]=[];
+    grupos[cat].push({r:r,idx:idx});
+  });
+  // orden final: primero las conocidas, luego cualquier otra
+  var cats=ORDEN.filter(function(c){return grupos[c];})
+    .concat(Object.keys(grupos).filter(function(c){return ORDEN.indexOf(c)<0;}));
+
+  var html='';
+  cats.forEach(function(cat){
+    var col=CATCOL[cat]||'#999';
+    var icon=CATICON[cat]||'';
+    html+='<div class="rec-cat-head">'+
+      '<span class="dot" style="background:'+col+';"></span>'+
+      '<span class="nm">'+icon+' '+cat+'</span>'+
+      '<span class="ln" style="background:'+col+';"></span>'+
+      '<span class="ct">'+grupos[cat].length+' productos</span>'+
+      '</div>';
+    html+='<div class="rec-grid">';
+    grupos[cat].forEach(function(g){
+      var r=g.r,idx=g.idx,p=prod(r.cod),c=costear(r);
+      var completa=r.rinde>0&&r.items.some(it=>it.q>0);
+      var pu=p.porUnid||1;
+      var unidLbl=(p.unidad||'unidad').toLowerCase();
+      var packLbl=pu>1?('por '+unidLbl+' ('+pu+')'):'por unidad';
+      var cuerpoPrecio;
+      if(completa){
+        if(pu>1){
+          cuerpoPrecio=
+            '<div class="rec-price">'+
+              '<div class="rp-main"><div class="rp-num">$'+$2(c.total)+'</div><div class="rp-lbl">'+packLbl+'</div></div>'+
+              '<div class="rp-unit"><div class="rp-unum">$'+$2(c.total/pu)+'</div><div class="rp-lbl">por unidad</div></div>'+
+            '</div>';
+        } else {
+          cuerpoPrecio=
+            '<div class="rec-price">'+
+              '<div class="rp-main"><div class="rp-num">$'+$2(c.total)+'</div><div class="rp-lbl">por unidad</div></div>'+
+            '</div>';
+        }
+      } else {
+        cuerpoPrecio='<div class="rec-price"><span class="badge b-warn">falta cargar receta</span></div>';
+      }
+      html+='<div class="rec-card '+(completa?'':'incompleta')+'">'+
+        '<div class="rec-head" onclick="tog('+idx+')">'+
+          '<div class="rec-top">'+
+            '<span class="cod">'+r.cod+'</span>'+
+            '<span class="rec-nom">'+p.nom+'</span>'+
+          '</div>'+
+          cuerpoPrecio+
+        '</div>'+
+        '<div class="rec-body" id="rb'+idx+'">'+cuerpoReceta(r,idx)+'</div></div>';
+    });
+    html+='</div>';
+  });
+  document.getElementById('recLista').innerHTML=html;
+}
+function tog(i){document.getElementById('rb'+i).classList.toggle('open');}
+function cuerpoReceta(r,idx){
+  var p=prod(r.cod),c=costear(r),d=desglose(r);
+  var h='<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Rinde <b>'+(r.rinde||0)+' '+p.unidad+'</b> por batch · Factor MO <b>'+$2(r.factorMO||1)+'</b></div>';
+  // insumos como lista compacta: nombre + subtotal a la derecha; cantidad×precio debajo
+  h+='<div style="font-size:11px;color:var(--muted);letter-spacing:.5px;margin-bottom:4px;">INSUMOS DEL BATCH</div>';
+  d.forEach(function(x){
+    h+='<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);">'+
+      '<div style="min-width:0;flex:1;">'+
+        '<div style="font-size:13px;line-height:1.2;"><span class="cod">'+x.cod+'</span> '+x.nom+'</div>'+
+        '<div style="font-size:11px;color:var(--muted);margin-top:1px;">'+$2(x.q)+' × $'+$2(x.cu)+'/u</div>'+
+      '</div>'+
+      '<div class="num" style="font-family:Bebas Neue;font-size:15px;white-space:nowrap;">$'+$2(x.sub)+'</div>'+
+      '</div>';
+  });
+  // MP del batch destacado
+  h+='<div style="display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 4px;border-top:2px solid var(--ink);margin-top:2px;">'+
+    '<span style="font-weight:700;font-size:13px;">MP del batch</span>'+
+    '<span class="num" style="font-family:Bebas Neue;font-size:17px;white-space:nowrap;">$'+$2(c.mpBatch)+'</span>'+
+    '</div>';
+  // resumen de costo por unidad de venta
+  h+='<div style="background:#faf8f0;border-radius:8px;padding:9px 11px;margin-top:10px;">';
+  h+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:#555;font-size:13px;">Materia prima / '+p.unidad+'</span><span class="num" style="white-space:nowrap;">$'+$2(c.mp)+'</span></div>';
+  h+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:#555;font-size:13px;">Mano de obra</span><span class="num" style="white-space:nowrap;">$'+$2(c.mo)+'</span></div>';
+  h+='<div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:#555;font-size:13px;">Gastos operativos</span><span class="num" style="white-space:nowrap;">$'+$2(c.op)+'</span></div>';
+  h+='<div style="display:flex;justify-content:space-between;padding:6px 0 2px;border-top:1px solid var(--line);margin-top:3px;"><span style="font-weight:700;font-size:14px;">COSTO TOTAL</span><span class="num" style="font-family:Bebas Neue;font-size:18px;color:var(--green);white-space:nowrap;">$'+$2(c.total)+'</span></div>';
+  h+='</div>';
+  h+='<button class="btn-s" style="margin-top:10px;width:100%;" onclick="editReceta('+idx+')">✎ EDITAR RECETA</button>';
+  return h;
+}
+function editReceta(idx){
+  var R=recetas(),r=R[idx],p=prod(r.cod);
+  var opts=insumos().map(i=>'<option value="'+i.cod+'">'+i.cod+' — '+i.nom+'</option>').join('');
+  var rows=r.items.map(function(it,k){
+    return '<div class="item-row" data-k="'+k+'"><select class="iSel" style="flex:2;">'+opts+'</select>'+
+     '<input type="number" step="any" class="iQ" style="width:88px;" value="'+it.q+'">'+
+     '<button class="del-x" onclick="this.parentNode.remove()">✕</button></div>';
+  }).join('');
+  abrirModal('Receta · '+p.nom,
+   '<div class="r2"><div class="fg"><label>Rinde (batch)</label><input type="number" step="any" id="rR" value="'+(r.rinde||0)+'"></div>'+
+   '<div class="fg"><label>Unidad</label><input value="'+p.unidad+'" readonly style="background:#f7f6f2;"></div></div>'+
+   '<div class="fg"><label>Factor mano de obra (1 = normal)</label><input type="number" step="any" id="rF" value="'+(r.factorMO||1)+'"></div>'+
+   '<div class="fg"><label>Insumos del batch</label></div><div id="rItems">'+rows+'</div>'+
+   '<button class="add-btn" onclick="addItemRec()">+ Agregar insumo</button>'+
+   '<button class="btn-p" onclick="saveReceta('+idx+')">GUARDAR RECETA</button>');
+  var sels=document.querySelectorAll('#rItems .iSel');
+  r.items.forEach(function(it,k){if(sels[k])sels[k].value=it.i;});
+}
+function addItemRec(){
+  var opts=insumos().map(i=>'<option value="'+i.cod+'">'+i.cod+' — '+i.nom+'</option>').join('');
+  document.getElementById('rItems').insertAdjacentHTML('beforeend',
+   '<div class="item-row"><select class="iSel" style="flex:2;">'+opts+'</select>'+
+   '<input type="number" step="any" class="iQ" style="width:88px;" value="0">'+
+   '<button class="del-x" onclick="this.parentNode.remove()">✕</button></div>');
+}
+function saveReceta(idx){
+  var R=recetas(),r=R[idx];
+  r.rinde=parseFloat(document.getElementById('rR').value)||0;
+  r.factorMO=parseFloat(document.getElementById('rF').value)||1;
+  r.items=[];
+  document.querySelectorAll('#rItems .item-row').forEach(function(row){
+    var c=row.querySelector('.iSel').value,q=parseFloat(row.querySelector('.iQ').value)||0;
+    if(c)r.items.push({i:c,q:q});
+  });
+  sv('recetas',R);cerrarModal();rRecetas();
+}
+function nuevaReceta(){
+  var usados=recetas().map(r=>r.cod);
+  var libres=PRODS.filter(p=>usados.indexOf(p.cod)<0);
+  if(!libres.length){alert('Ya hay receta para todos los productos.');return;}
+  abrirModal('Nueva receta','<div class="fg"><label>Producto</label><select id="nrP">'+
+   libres.map(p=>'<option value="'+p.cod+'">'+p.cod+' — '+p.nom+'</option>').join('')+'</select></div>'+
+   '<button class="btn-p" onclick="crearReceta()">CREAR</button>');
+}
+function crearReceta(){
+  var R=recetas();R.push({cod:document.getElementById('nrP').value,rinde:0,factorMO:1,items:[]});
+  sv('recetas',R);cerrarModal();rRecetas();
+}
+
+/* ===== FIJOS ===== */
+function rFijos(){
+  var f=fijos();
+  var real=(f.modo==='real');
+  var avisoNom=(f.nomina&&f.nomina.some(function(p){return /elianny/i.test(p.n||'');}))
+    ?'<div class="note" style="border-left-color:var(--red);margin-bottom:12px;"><b style="color:var(--red);">Nómina desactualizada.</b> Todavía figura Eliannys de una versión anterior guardada en este dispositivo. Tocá la ✕ de su fila para quitarla — la fábrica ahora tiene 3 personas.</div>':'';
+  var av=document.getElementById('avisoNomina');
+  if(av)av.innerHTML=avisoNom;
+  document.getElementById('fModo').value=f.modo||'presupuesto';
+  document.getElementById('fMesWrap').style.display=real?'block':'none';
+  var ms=mesesConCompras();
+  var selM=document.getElementById('fMesReal');
+  selM.innerHTML=ms.map(m=>'<option value="'+m+'">'+mesNom(m)+'</option>').join('');
+  if(f.mesReal&&ms.indexOf(f.mesReal)>=0)selM.value=f.mesReal; else {f.mesReal=ms[0];sv('fijos',f);selM.value=ms[0];}
+  document.getElementById('fProdDia').value=f.prodDia;
+  document.getElementById('fDias').value=f.dias;
+  document.getElementById('fTotal').value=baseMes();
+  document.getElementById('fFactorTeq').value=(f.factorPiezaTeq!=null?f.factorPiezaTeq:1.0);
+  document.getElementById('fFactorPast').value=(f.factorPiezaPast!=null?f.factorPiezaPast:2.5);
+  document.getElementById('fFactorEmp').value=(f.factorPiezaEmp!=null?f.factorPiezaEmp:3.0);
+  renderProdInfo();
+  var h='';
+  f.nomina.forEach(function(x,i){
+    h+='<div class="item-row"><input value="'+x.n+'" oninput="upNom('+i+',\'n\',this.value)" style="flex:1;">'+
+       '<input value="'+(x.rol||'')+'" oninput="upNom('+i+',\'rol\',this.value)" style="flex:1.4;font-size:12px;">'+
+       '<input type="number" value="'+x.m+'" oninput="upNom('+i+',\'m\',this.value)" style="width:104px;">'+
+       '<button class="del-x" onclick="delNom('+i+')">✕</button></div>';
+  });
+  h+='<div style="text-align:right;font-family:Bebas Neue;font-size:18px;margin-top:6px;">TOTAL $'+$(totNomina())+'</div>';
+  document.getElementById('nomLista').innerHTML=h;
+  var g='';
+  f.gastos.forEach(function(x,i){
+    g+='<div class="item-row"><input value="'+x.n+'" oninput="upGas('+i+',\'n\',this.value)" style="flex:1;">'+
+       '<input type="number" value="'+x.m+'" oninput="upGas('+i+',\'m\',this.value)" style="width:104px;">'+
+       '<button class="del-x" onclick="delGas('+i+')">✕</button></div>';
+  });
+  g+='<div style="text-align:right;font-family:Bebas Neue;font-size:18px;margin-top:6px;">TOTAL $'+$(totGastos())+'</div>';
+  document.getElementById('gasLista').innerHTML=g;
+  var org=real?('real · '+mesNom(f.mesReal)):'presupuestado';
+  var unidad=real?'punto':'docena';
+  document.getElementById('fijosKPI').innerHTML=
+   '<div class="kpi"><div class="kpi-val">$'+$2(moPunto())+'</div><div class="kpi-lbl">Mano de obra / '+unidad+'</div><div class="kpi-sub">'+$(totNomina())+' ÷ '+$2(baseMes())+' · '+org+'</div></div>'+
+   '<div class="kpi"><div class="kpi-val">$'+$2(opPunto())+'</div><div class="kpi-lbl">Operativos / '+unidad+'</div><div class="kpi-sub">'+$(totGastos())+' ÷ '+$2(baseMes())+' · '+org+'</div></div>';
+}
+function renderProdInfo(){
+  var el=document.getElementById('prodMesInfo');if(!el)return;
+  var pm=prodMes();
+  if(!pm.datos||!Object.keys(pm.datos).length){el.innerHTML='<span style="color:var(--orange);">Sin datos. Tocá "Traer del dashboard" para importar la producción real.</span>';return;}
+  var pts=puntosMes();
+  var uds=Object.values(pm.datos).reduce((s,v)=>s+v,0);
+  var conReceta=Object.keys(pm.datos).filter(function(c){return recetas().some(function(r){return r.cod===c;});}).length;
+  el.innerHTML='<b>'+mesNom(pm.mes||'')+'</b> · '+uds.toLocaleString('es-AR')+' unidades de venta producidas · <b style="color:var(--green);">'+$2(pts)+' puntos de trabajo</b> (base de reparto)';
+}
+function traerProduccion(){
+  var btn=document.getElementById('btnProd');btn.disabled=true;btn.textContent='Trayendo...';
+  var f=fijos();var mesObjetivo=f.mesReal||new Date().toISOString().slice(0,7);
+  var cb='prod_'+Date.now();
+  window[cb]=function(data){
+    delete window[cb];var s=document.getElementById('jsonp-prod');if(s)s.remove();
+    btn.disabled=false;btn.textContent='↻ Traer del dashboard';
+    if(!data||!data.reportes||!Array.isArray(data.reportes)){alert('No se pudo leer la producción.');return;}
+    var datos={};
+    data.reportes.forEach(function(r){
+      if((r.tipo==='produccion'||r.tipo==='ambos')&&r.fecha&&r.fecha.slice(0,7)===mesObjetivo&&r.produccion){
+        r.produccion.forEach(function(x){datos[x.cod]=(datos[x.cod]||0)+(x.qty||0);});
+      }
+    });
+    if(!Object.keys(datos).length){alert('No hay producción cargada para '+mesNom(mesObjetivo)+' en el dashboard.');return;}
+    sv('prodMes',{mes:mesObjetivo,datos:datos});
+    renderProdInfo();rFijos();
+  };
+  var API_FAB='https://script.google.com/macros/s/AKfycbwCZaM0VXpUp-4RX0lCH8gsAl26nqdSnL6lNQaTnGn4gSTdBlQEDo4vm2OF8gG_rfo/exec';
+  var script=document.createElement('script');script.id='jsonp-prod';script.src=API_FAB+'?callback='+cb+'&t='+Date.now();
+  script.onerror=function(){delete window[cb];btn.disabled=false;btn.textContent='↻ Traer del dashboard';alert('Sin conexión con el dashboard.');};
+  document.head.appendChild(script);
+}
+function upNom(i,k,v){var f=fijos();f.nomina[i][k]=(k==='m')?(parseFloat(v)||0):v;sv('fijos',f);if(k==='m')rFijos();}
+function upGas(i,k,v){var f=fijos();f.gastos[i][k]=(k==='m')?(parseFloat(v)||0):v;sv('fijos',f);if(k==='m')rFijos();}
+function delNom(i){var f=fijos();f.nomina.splice(i,1);sv('fijos',f);rFijos();}
+function delGas(i){var f=fijos();f.gastos.splice(i,1);sv('fijos',f);rFijos();}
+function addNomina(){var f=fijos();f.nomina.push({n:'Nombre',rol:'Rol',m:0});sv('fijos',f);rFijos();}
+function addGasto(){var f=fijos();f.gastos.push({n:'Gasto',m:0});sv('fijos',f);rFijos();}
+function saveFijos(){
+  var f=fijos();
+  f.prodDia=parseFloat(document.getElementById('fProdDia').value)||0;
+  f.dias=parseFloat(document.getElementById('fDias').value)||0;
+  var ft=document.getElementById('fFactorTeq'),fp=document.getElementById('fFactorPast'),fe=document.getElementById('fFactorEmp');
+  if(ft)f.factorPiezaTeq=parseFloat(ft.value)||1.0;
+  if(fp)f.factorPiezaPast=parseFloat(fp.value)||2.5;
+  if(fe)f.factorPiezaEmp=parseFloat(fe.value)||3.0;
+  var mr=document.getElementById('fMesReal');if(mr&&mr.value)f.mesReal=mr.value;
+  sv('fijos',f);
+  document.getElementById('fTotal').value=baseMes();
+  rFijos();
+}
+
+
+/* ===== COMPRAS ===== */
+function rCompras(){
+  var sel=document.getElementById('cMes');
+  var ms=mesesConCompras();
+  var cur=sel.value||ms[0];
+  sel.innerHTML=ms.map(m=>'<option value="'+m+'">'+mesNom(m)+'</option>').join('');
+  sel.value=ms.indexOf(cur)>=0?cur:ms[0];
+  var m=sel.value;
+
+  var tMP=totalMes(m,'MP'),tOP=totalMes(m,'OPER'),tMO=totalMes(m,'MO');
+  var tot=tMP+tOP+tMO;
+  document.getElementById('compKPI').innerHTML=
+   '<div class="kpi"><div class="kpi-val">$'+$(tot)+'</div><div class="kpi-lbl">Total comprado</div><div class="kpi-sub">'+comprasMes(m).length+' movimientos</div></div>'+
+   '<div class="kpi"><div class="kpi-val">$'+$(tOP+tMO)+'</div><div class="kpi-lbl">Fijos del mes</div><div class="kpi-sub">Oper + MO</div></div>';
+
+  var rep='';
+  [['MP',tMP],['OPER',tOP],['MO',tMO]].forEach(function(d){
+    var w=tot>0?d[1]/tot*100:0;
+    rep+='<div class="imp-row"><div class="imp-lbl">'+DEST_NOM[d[0]]+'</div>'+
+     '<div class="imp-wrap"><div class="imp-fill" style="width:'+Math.max(2,w)+'%;background:'+DEST_COL[d[0]]+';"></div></div>'+
+     '<div class="imp-val">$'+$(d[1])+'</div></div>';
+  });
+  var porRubro={};
+  comprasMes(m).forEach(function(c){if(c.destino==='MP')return;var k=c.rubro||'Otros';porRubro[k]=(porRubro[k]||0)+(c.monto||0);});
+  var rk=Object.keys(porRubro).sort((a,b)=>porRubro[b]-porRubro[a]);
+  if(rk.length){
+    rep+='<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:6px;">POR RUBRO</div>';
+    var mx=porRubro[rk[0]];
+    rk.forEach(function(k){
+      rep+='<div class="imp-row"><div class="imp-lbl">'+k+'</div>'+
+       '<div class="imp-wrap"><div class="imp-fill" style="width:'+Math.max(3,porRubro[k]/mx*100)+'%"></div></div>'+
+       '<div class="imp-val">$'+$(porRubro[k])+'</div></div>';
+    });
+  }
+  document.getElementById('compReparto').innerHTML=rep||'<div class="empty">Sin compras este mes.</div>';
+
+  var L=comprasMes(m).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  var h='';
+  L.forEach(function(c){
+    var all=compras(),gi=all.findIndex(x=>x.id===c.id);
+    var det=c.destino==='MP'?('<span class="cod">'+(c.insumo||'?')+'</span> '+ins(c.insumo).nom+(c.cant?' · '+$2(c.cant)+' '+(c.un||''):'')):c.rubro;
+    h+='<div class="panel" style="padding:10px 13px;margin-bottom:8px;">'+
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">'+
+      '<div style="flex:1;min-width:0;"><div style="font-size:14px;">'+c.detalle+'</div>'+
+      '<div style="font-size:11px;color:var(--muted);margin-top:2px;">'+c.fecha.split('-').reverse().join('/')+
+      ' · <span style="color:'+DEST_COL[c.destino]+';font-weight:700;">'+DEST_NOM[c.destino]+'</span> · '+det+
+      (c.prov?' · '+c.prov:'')+'</div></div>'+
+      '<div style="text-align:right;flex-shrink:0;"><div style="font-family:Bebas Neue;font-size:19px;">$'+$(c.monto)+'</div>'+
+      '<button class="btn-sm" style="margin-top:3px;" onclick="editCompra('+gi+')">✎</button></div></div></div>';
+  });
+  document.getElementById('compLista').innerHTML=h||'<div class="empty">Sin movimientos en este mes.</div>';
+}
+
+function formCompra(c,idx){
+  var insOpts=insumos().map(i=>'<option value="'+i.cod+'">'+i.cod+' — '+i.nom+'</option>').join('');
+  return '<div class="r2">'+
+   '<div class="fg"><label>Fecha</label><input type="date" id="kF" value="'+c.fecha+'"></div>'+
+   '<div class="fg"><label>Monto $</label><input type="number" step="any" id="kM" value="'+(c.monto||'')+'"></div></div>'+
+   '<div class="fg"><label>Detalle</label><input id="kD" value="'+(c.detalle||'')+'" placeholder="Ej: 10 bolsas de almacenaje"></div>'+
+   '<div class="fg"><label>Proveedor (opcional)</label><input id="kP" value="'+(c.prov||'')+'"></div>'+
+   '<div class="fg"><label>¿A qué se asigna?</label><select id="kDest" onchange="togDest()">'+
+     Object.keys(DEST_NOM).map(k=>'<option value="'+k+'" '+(c.destino===k?'selected':'')+'>'+DEST_NOM[k]+'</option>').join('')+
+   '</select></div>'+
+   '<div id="wRubro" class="fg"><label>Rubro</label><select id="kR"></select></div>'+
+   '<div id="wMP" style="display:none;">'+
+     '<div class="fg"><label>Insumo</label><select id="kI">'+insOpts+'</select></div>'+
+     '<div class="r2"><div class="fg"><label>Cantidad</label><input type="number" step="any" id="kC" value="'+(c.cant||'')+'"></div>'+
+     '<div class="fg"><label>Unidad</label><select id="kU">'+['Kg','Gr','Unid','Lt'].map(u=>'<option '+(c.un===u?'selected':'')+'>'+u+'</option>').join('')+'</select></div></div>'+
+     '<div id="kAviso" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>'+
+     '<label style="font-size:13px;display:flex;gap:7px;align-items:center;margin-bottom:10px;"><input type="checkbox" id="kUpd" style="width:auto;" checked> Actualizar el precio del insumo con esta compra</label>'+
+   '</div>'+
+   '<button class="btn-p" onclick="saveCompra('+idx+')">GUARDAR</button>'+
+   (idx>=0?'<button class="btn-sm" style="width:100%;color:var(--red);border-color:#e8b0b0;" onclick="delCompra('+idx+')">Eliminar</button>':'');
+}
+function togDest(){
+  var d=document.getElementById('kDest').value;
+  document.getElementById('wMP').style.display=(d==='MP')?'block':'none';
+  document.getElementById('wRubro').style.display=(d==='MP')?'none':'block';
+  var r=document.getElementById('kR');
+  var prev=r.value;
+  r.innerHTML=(RUBROS[d]||[]).map(x=>'<option>'+x+'</option>').join('');
+  if(prev)r.value=prev;
+  calcAviso();
+}
+function calcAviso(){
+  var a=document.getElementById('kAviso');if(!a)return;
+  var m=parseFloat(document.getElementById('kM').value)||0;
+  var c=parseFloat(document.getElementById('kC').value)||0;
+  var u=document.getElementById('kU').value;
+  var i=document.getElementById('kI').value;
+  if(m>0&&c>0){
+    var nuevo=m/c, viejo=cu(i);
+    var v=viejo>0?((nuevo-viejo)/viejo*100):0;
+    a.innerHTML='Costo de esta compra: <b>$'+$2(nuevo)+' por '+u+'</b>'+
+      (viejo>0?' · actual $'+$2(viejo)+' <span style="color:'+(v>0?'#c0392b':'#1a8a1a')+';font-weight:700;">('+(v>0?'+':'')+pct(v)+')</span>':'');
+  } else a.textContent='';
+}
+function nuevaCompra(){
+  var hoy=new Date().toISOString().slice(0,10);
+  abrirModal('Nueva compra',formCompra({fecha:hoy,destino:'OPER'},-1));
+  togDest();hookCompra();
+}
+function editCompra(idx){
+  var c=compras()[idx];
+  abrirModal('Editar compra',formCompra(c,idx));
+  togDest();
+  if(c.destino==='MP'&&c.insumo)document.getElementById('kI').value=c.insumo;
+  if(c.rubro&&document.getElementById('kR'))document.getElementById('kR').value=c.rubro;
+  hookCompra();
+}
+function hookCompra(){
+  ['kM','kC'].forEach(function(id){var e=document.getElementById(id);if(e)e.addEventListener('input',calcAviso);});
+  ['kU','kI'].forEach(function(id){var e=document.getElementById(id);if(e)e.addEventListener('change',calcAviso);});
+  calcAviso();
+}
+function saveCompra(idx){
+  var L=compras();
+  var dest=document.getElementById('kDest').value;
+  var o={
+    id: idx>=0?L[idx].id:('c'+Date.now()),
+    fecha:document.getElementById('kF').value,
+    detalle:document.getElementById('kD').value.trim()||'(sin detalle)',
+    prov:document.getElementById('kP').value.trim(),
+    monto:parseFloat(document.getElementById('kM').value)||0,
+    destino:dest
+  };
+  if(dest==='MP'){
+    o.insumo=document.getElementById('kI').value;
+    o.cant=parseFloat(document.getElementById('kC').value)||0;
+    o.un=document.getElementById('kU').value;
+    o.rubro='Materia prima';
+    if(document.getElementById('kUpd').checked&&o.cant>0){
+      var I=insumos(),ix=I.findIndex(x=>x.cod===o.insumo);
+      if(ix>=0){
+        I[ix].hist=I[ix].hist||[];
+        I[ix].hist.push({f:o.fecha,b:I[ix].bulto});
+        I[ix].pres=o.cant;I[ix].un=o.un;I[ix].bulto=o.monto;
+        sv('insumos',I);
+      }
+    }
+  } else { o.rubro=document.getElementById('kR').value; }
+  if(!o.fecha){alert('Poné la fecha');return;}
+  if(idx>=0)L[idx]=o; else L.push(o);
+  sv('compras',L);cerrarModal();rCompras();
+}
+function delCompra(idx){if(!confirm('¿Eliminar movimiento?'))return;var L=compras();L.splice(idx,1);sv('compras',L);cerrarModal();rCompras();}
+function cambiarModo(){
+  var f=fijos();f.modo=document.getElementById('fModo').value;sv('fijos',f);rFijos();
+}
+
+/* ===== COSTOS ===== */
+function rCostos(){
+  var esExt=(curCanal==='externo');
+  var cb=document.getElementById('canalBtns');
+  cb.innerHTML=CANALES.map(function(c){
+    var act=(c===curCanal);
+    return '<button class="btn-sm '+(act?'active':'')+'" style="flex:1;'+(act?'background:'+CANAL_COL[c]+';border-color:'+CANAL_COL[c]+';color:#fff;':'')+'" onclick="setCanal(\''+c+'\')">'+CANAL_LBL[c].toUpperCase()+'</button>';
+  }).join('');
+  document.getElementById('canalDesc').textContent=CANAL_DESC[curCanal];
+  document.getElementById('escBox').style.display=esExt?'block':'none';
+
+  var eb=document.getElementById('escBtns');
+  eb.innerHTML=ESCALAS.map(e=>'<button class="btn-sm '+(e===curEsc?'active':'')+'" style="flex:1;" onclick="setEsc(\''+e+'\')">'+ESC_LBL[e]+'</button>').join('');
+  document.getElementById('escDesc').textContent=ESC_DESC[curEsc]+' · los productos sin escala usan su precio único.';
+
+  var esc=esExt?curEsc:null;
+  var R=recetas().filter(r=>r.rinde>0&&r.items.some(i=>i.q>0));
+  var conPrecio=R.filter(r=>costear(r,esc,curCanal).precio>0);
+  var margProm=conPrecio.length?conPrecio.reduce((s,r)=>s+costear(r,esc,curCanal).margenPct,0)/conPrecio.length:0;
+  var subKpi=curCanal==='local'?'precio de transferencia':conPrecio.length+' con precio';
+  document.getElementById('costKPI').innerHTML=
+   '<div class="kpi"><div class="kpi-val">'+conPrecio.length+'/'+R.length+'</div><div class="kpi-lbl">Con precio en este canal</div></div>'+
+   '<div class="kpi"><div class="kpi-val">'+pct(margProm)+'</div><div class="kpi-lbl">'+(curCanal==='local'?'Margen fábrica':'Margen promedio')+'</div><div class="kpi-sub">'+subKpi+'</div></div>';
+
+  var mb0=document.getElementById('margBox');mb0.style.display=esExt?'block':'none';
+  if(esExt){var MG=margenes();mb0.innerHTML='<div style="font-size:12px;margin-bottom:8px;"><b>Margen objetivo para el precio sugerido (%)</b><br><span style="color:var(--muted);">El precio final se decide en la app mayorista. Acá solo se sugiere.</span></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">'+
+    [['10-19','10–19'],['20-49','20–49'],['50+','50+'],['u','Único']].map(function(x){return '<div class="fg"><label for="mg_'+x[1]+'">'+x[1]+'</label><input id="mg_'+x[1]+'" type="number" min="0" max="89" value="'+MG[x[0]]+'" onchange="setMargen(\''+x[0]+'\',this.value)"></div>';}).join('')+'</div>';}
+
+  if(!R.length){document.getElementById('costLista').innerHTML='<div class="empty">Cargá al menos una receta.</div>';return;}
+
+  var CATCOL={'TEQUEÑOS':'#FFC72C','PASTELITOS':'#FF8A4C','MINI EMPANADAS':'#3fae6e','POSTRES':'#9B6BE0','CACHITOS':'#E0A92C'};
+  var CATBG ={'TEQUEÑOS':'#fffdf5','PASTELITOS':'#fffaf6','MINI EMPANADAS':'#f7fdf9','POSTRES':'#faf7fe','CACHITOS':'#fdfaf2'};
+  var CATICON={'TEQUEÑOS':'🧀','PASTELITOS':'🫓','MINI EMPANADAS':'🥟','POSTRES':'🍫','CACHITOS':'🥐'};
+  var ORDEN=['TEQUEÑOS','PASTELITOS','MINI EMPANADAS','POSTRES','CACHITOS'];
+
+  var h='';
+  ORDEN.forEach(function(cat){
+    var items=R.filter(function(r){return prod(r.cod).cat===cat;});
+    if(!items.length)return;
+    var col=CATCOL[cat]||'#FFC72C', bg=CATBG[cat]||'#fffdf5';
+    // margen promedio del rubro (solo con precio)
+    var cp=items.filter(function(r){return costear(r,esc,curCanal).precio>0;});
+    var mProm=cp.length?cp.reduce(function(s,r){return s+costear(r,esc,curCanal).margenPct;},0)/cp.length:0;
+
+    h+='<div style="border-left:5px solid '+col+';background:'+bg+';border-radius:0 11px 11px 0;border:1px solid var(--line);margin-bottom:14px;overflow:hidden;">';
+    h+='<div style="background:'+col+';padding:7px 13px;display:flex;justify-content:space-between;align-items:center;">'+
+       '<span style="font-family:Bebas Neue;font-size:16px;letter-spacing:2px;color:#111;">'+(CATICON[cat]||'')+' '+cat+'</span>'+
+       '<span style="font-family:Bebas Neue;font-size:14px;color:#111;">'+(cp.length?'margen prom '+pct(mProm):items.length+' productos')+'</span></div>';
+    h+='<div style="padding:10px 12px;">';
+
+    items.slice().sort(function(a,b){return costear(b,esc,curCanal).margenPct-costear(a,esc,curCanal).margenPct;}).forEach(function(r){
+      var p=prod(r.cod),c=costear(r,esc,curCanal),PP=precioProd(r.cod);
+      var t=c.total||1, wm=c.mp/t*100, wo=c.mo/t*100, wp=c.op/t*100;
+      var mb=c.precio>0?(c.margenPct>=25?'b-ok':c.margenPct>=12?'b-warn':'b-err'):'b-warn';
+      var pu=p.porUnid||1;
+      var costoU=c.total/pu, precioU=c.precio/pu, ganU=c.margen/pu;
+      h+='<div style="background:#fff;border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-bottom:9px;">'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">'+
+        '<span style="font-family:Bebas Neue;font-size:15px;letter-spacing:1px;"><span class="cod">'+r.cod+'</span> '+p.nom+'</span>'+
+        '<span class="badge '+mb+'">'+(c.precio>0?pct(c.margenPct):'sin precio')+'</span></div>'+
+        '<div class="comp-bar">'+
+          '<div class="comp-seg" style="width:'+wm+'%;background:#FFC72C;color:#111;">'+(wm>13?Math.round(wm)+'%':'')+'</div>'+
+          '<div class="comp-seg" style="width:'+wo+'%;background:#111;">'+(wo>13?Math.round(wo)+'%':'')+'</div>'+
+          '<div class="comp-seg" style="width:'+wp+'%;background:#00a82d;">'+(wp>13?Math.round(wp)+'%':'')+'</div></div>'+
+        '<div class="comp-leg"><span><i style="background:#FFC72C"></i>MP $'+$2(c.mp)+'</span>'+
+        '<span><i style="background:#111"></i>MO $'+$2(c.mo)+'</span>'+
+        '<span><i style="background:#00a82d"></i>Oper $'+$2(c.op)+'</span></div>';
+      // fila por PACK/DOCENA + por UNIDAD
+      h+='<div style="display:flex;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line);">'+
+        '<div style="flex:1;">'+
+          '<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">Por '+p.unidad+' ('+pu+'u)</div>'+
+          '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:2px;">'+
+            '<span style="font-family:Bebas Neue;font-size:20px;">$'+$2(c.total)+'</span>'+
+            '<span style="font-size:11px;color:var(--muted);">costo</span></div>'+
+          '<div style="display:flex;justify-content:space-between;align-items:baseline;">'+
+            '<span style="font-family:Bebas Neue;font-size:20px;color:'+(c.margen>0?'var(--green)':'var(--red)')+';">$'+$(c.precio)+'</span>'+
+            '<span style="font-size:11px;color:var(--muted);">'+(curCanal==='local'?'transf.':'precio')+'</span></div>'+
+        '</div>'+
+        '<div style="flex:1;border-left:1px solid var(--line);padding-left:8px;">'+
+          '<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">Por unidad</div>'+
+          '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:2px;">'+
+            '<span style="font-family:Bebas Neue;font-size:20px;">$'+$2(costoU)+'</span>'+
+            '<span style="font-size:11px;color:var(--muted);">costo</span></div>'+
+          '<div style="display:flex;justify-content:space-between;align-items:baseline;">'+
+            '<span style="font-family:Bebas Neue;font-size:20px;color:'+(ganU>0?'var(--green)':'var(--red)')+';">$'+$2(precioU)+'</span>'+
+            '<span style="font-size:11px;color:var(--muted);">precio</span></div>'+
+        '</div></div>';
+      if(c.precio>0){
+        h+='<div style="text-align:right;font-size:12px;margin-top:5px;color:'+(c.margen>0?'var(--green)':'var(--red)')+';">Ganancia $'+$2(c.margen)+' / '+p.unidad+'  ·  $'+$2(ganU)+' / unidad</div>';
+      }
+      if(curCanal==='externo' && modoExterno(r.cod)==='escala'){
+        h+='<table class="tbl" style="margin-top:8px;"><thead><tr><th>Escala</th><th>Sugerido</th><th>Final</th><th>Margen</th></tr></thead><tbody>';
+        ESCALAS.forEach(function(e){
+          var ce=costear(r,e,'externo');
+          var colr=ce.margenPct>=25?'#1a8a1a':ce.margenPct>=12?'#a87b00':'#c0392b';
+          h+='<tr'+(e===curEsc?' style="background:#fffdf5;"':'')+'><td>'+ESC_LBL[e]+'</td><td class="num">$'+$(sugerido(ce.total,e))+'</td>'+
+             '<td class="num">$'+$(ce.precio)+'</td><td style="color:'+colr+';font-weight:700;">'+pct(ce.margenPct)+'</td></tr>';
+        });
+        h+='</tbody></table>';
+      }else if(curCanal==='externo'&&prod(r.cod).cat!=='MINI EMPANADAS'){
+        h+='<div style="font-size:13px;margin-top:8px;">Sugerido <b>$'+$(sugerido(c.total,'u'))+'</b> · Final <b>$'+$(c.precio)+'</b></div>';
+      }
+      h+='<button class="btn-s" style="margin-top:9px;" onclick="editPrecio(\''+r.cod+'\')">✎ EDITAR PRECIOS</button>';
+      h+='</div>';
+    });
+    h+='</div></div>';
+  });
+  document.getElementById('costLista').innerHTML=h;
+}
+function setEsc(e){curEsc=e;rCostos();}
+function setCanal(c){curCanal=c;rCostos();}
+function editPrecio(cod){
+  var PP=precioProd(cod),p=prod(cod);
+  var E=PP.ext||{modo:'unico',p:{}};
+  var h='';
+  // CANAL EXTERNO
+  h+='<div style="border-left:4px solid '+CANAL_COL.externo+';padding:2px 0 2px 10px;margin-bottom:10px;">'+
+     '<div style="font-family:Bebas Neue;font-size:15px;letter-spacing:1px;color:'+CANAL_COL.externo+';margin-bottom:6px;">MAYORISTA EXTERNO</div>'+
+     '<div class="fg"><label>Tipo</label><select id="pModo" onchange="togPrecio()">'+
+     '<option value="escala" '+(E.modo==='escala'?'selected':'')+'>Por escala (3 tramos)</option>'+
+     '<option value="unico" '+(E.modo==='unico'?'selected':'')+'>Precio único</option></select></div>'+
+     '<div id="wEsc">'+ESCALAS.map(e=>'<div class="fg"><label>'+ESC_LBL[e]+'</label>'+
+       '<input type="number" step="any" id="pe_'+e.replace('+','x').replace('-','_')+'" value="'+((E.p&&E.p[e])||'')+'"></div>').join('')+'</div>'+
+     '<div id="wUni" class="fg"><label>Precio único por '+p.unidad+'</label><input type="number" step="any" id="pUni" value="'+((E.p&&E.p.u)||'')+'"></div>'+
+     '</div>';
+  // CANAL LOCAL
+  h+='<div style="border-left:4px solid '+CANAL_COL.local+';padding:2px 0 2px 10px;margin-bottom:10px;">'+
+     '<div style="font-family:Bebas Neue;font-size:15px;letter-spacing:1px;color:'+CANAL_COL.local+';margin-bottom:6px;">LOCAL PROPIO</div>'+
+     '<div class="fg"><label>Precio de transferencia por '+p.unidad+'</label><input type="number" step="any" id="pLoc" value="'+(PP.loc||'')+'"></div>'+
+     '</div>';
+  // CANAL FRANQUICIA
+  h+='<div style="border-left:4px solid '+CANAL_COL.franquicia+';padding:2px 0 2px 10px;margin-bottom:12px;">'+
+     '<div style="font-family:Bebas Neue;font-size:15px;letter-spacing:1px;color:'+CANAL_COL.franquicia+';margin-bottom:6px;">FRANQUICIA</div>'+
+     '<div class="fg"><label>Precio estándar por '+p.unidad+'</label><input type="number" step="any" id="pFra" value="'+(PP.fra||'')+'"></div>'+
+     '</div>';
+  if(PRECIO_MAY[cod])h='<div class="note">El precio mayorista de este producto se cambia en la app mayorista.</div>'+h.replace('<div style="border-left:4px solid '+CANAL_COL.externo,'<div style="display:none;border-left:4px solid '+CANAL_COL.externo);
+  h+='<button class="btn-p" onclick="savePrecio(\''+cod+'\')">GUARDAR PRECIOS</button>';
+  abrirModal('Precios · '+p.nom,h);togPrecio();
+}
+function togPrecio(){
+  var m=document.getElementById('pModo').value;
+  document.getElementById('wEsc').style.display=(m==='escala')?'block':'none';
+  document.getElementById('wUni').style.display=(m==='unico')?'block':'none';
+}
+function savePrecio(cod){
+  var P=precios(),m=document.getElementById('pModo').value;
+  var ext={modo:m,p:{}};
+  if(m==='escala'){ESCALAS.forEach(function(e){ext.p[e]=parseFloat(document.getElementById('pe_'+e.replace('+','x').replace('-','_')).value)||0;});}
+  else{ext.p.u=parseFloat(document.getElementById('pUni').value)||0;}
+  P.prod[cod]={
+    ext:ext,
+    loc:parseFloat(document.getElementById('pLoc').value)||0,
+    fra:parseFloat(document.getElementById('pFra').value)||0
+  };
+  sv('precios',P);cerrarModal();rCostos();
+}
+
+
+/* ===== LOCAL (fase 2: rentabilidad punta a punta) ===== */
+var LOCAL_DEF={fijos:[],unidMes:0,empaque:0,unidsPorCaja:6,comision:35,factorTeq:1.0,factorPastEmp:2.5,sueldoBase:0,sueldoUmbral:20000,sueldoExtra:0};
+var SUBCANALES=['salon','takeaway','delivery','apps'];
+var SUB_LBL={salon:'Salón',takeaway:'Take away',delivery:'Delivery propio',apps:'Rappi / apps'};
+var SUB_COL={salon:'#3B6D11',takeaway:'#185FA5',delivery:'#c79500',apps:'#c0392b'};
+var curSub='salon';
+
+function local(){return ld('local',LOCAL_DEF);}
+function localFijoTotal(){return local().fijos.reduce((s,x)=>s+(x.m||0),0);}
+
+/* separa el costo total del local en: fijos puros, variables (por unidad), y sueldos escalonados */
+function localCostosSeparados(){
+  var L=local();
+  var ref=L.unidMes||15700;   // volumen de referencia donde se midieron los gastos
+  var fijoPuro=0, varTotalRef=0, sueldos=0;
+  (L.fijos||[]).forEach(function(g){
+    var tipo=g.tipo||'fijo';
+    if(g.n==='Sueldos'||tipo==='escalonado'){ sueldos+=(g.m||0); }
+    else if(tipo==='variable'){ varTotalRef+=(g.m||0); }
+    else { fijoPuro+=(g.m||0); }
+  });
+  // costo variable POR UNIDAD (medido al volumen de referencia, se mantiene por unidad)
+  var varPorUnid=(ref>0)?varTotalRef/ref:0;
+  return {fijoPuro:fijoPuro, varPorUnid:varPorUnid, sueldosBase:sueldos, ref:ref};
+}
+/* sueldos al volumen dado (salta al cruzar el umbral) */
+function localSueldos(vol){
+  var L=local();
+  var base=localCostosSeparados().sueldosBase;
+  var umbral=L.sueldoUmbral||20000;
+  var extra=L.sueldoExtra||0;
+  return (vol>umbral)?(base+extra):base;
+}
+/* costo fijo TOTAL del local a un volumen dado (fijos + sueldos escalonados; los variables van aparte por unidad) */
+function localFijoAVolumen(vol){
+  var s=localCostosSeparados();
+  return s.fijoPuro+localSueldos(vol);
+}
+function localCostoUnid(){var L=local();return (L.unidMes>0)?localFijoTotal()/L.unidMes:0;}
+
+/* ── PUNTOS DE SERVICIO DEL LOCAL ──
+   El costo fijo se reparte por el trabajo real de servir, no por unidad física.
+   Pack de tequeños = 1 punto (sea TO de 12 o fiestero de 25).
+   Empanada / pastelito (unidad) = 0.3 puntos.
+   Así el fiestero no queda castigado por tener más unidades. */
+function factorServicio(cod){
+  var p=prod(cod); if(!p)return 0.3;
+  if(p.cat==='TEQUEÑOS')return 1.0;
+  return 0.3;
+}
+/* MÉTODO FREIDORA: el costo fijo se reparte según cuánto ocupa cada producto la freidora.
+   Factor POR UNIDAD FÍSICA (editable en LOCAL): tequeño = factorTeq, empanada/pastelito = factorPastEmp.
+   Basado en capacidad real: tequeño 24/tanda 8min; empanada/pastelito 12/tanda 10min → ~2.5× más. */
+function factorServicioUnidad(cod){
+  var p=prod(cod); if(!p)return 2.5;
+  var L=local();
+  if(p.cat==='TEQUEÑOS')return (L.factorTeq!=null?L.factorTeq:1.0);
+  return (L.factorPastEmp!=null?L.factorPastEmp:2.5);
+}
+/* puntos totales (unidades de freidora ponderadas) del mes seleccionado */
+function puntosServicioMes(){
+  var vl=ventasLocalSel();
+  var tot=0;
+  Object.keys(vl).forEach(function(cod){
+    tot+=(vl[cod]||0)*factorServicioUnidad(cod);  // vl en unidades físicas
+  });
+  return tot;
+}
+/* costo fijo del local por PUNTO de freidora */
+function localCostoPunto(){
+  var pts=puntosServicioMes();
+  if(pts>0)return localFijoTotal()/pts;
+  return localCostoUnid();  // sin ventas: cae al plano por unidad
+}
+
+/* precio publico por producto y subcanal: guardado en to_costos_preciospub */
+function preciosPub(){return ld('preciospub',{});}
+function precioPubDe(cod,sub){var P=preciosPub()[cod];return (P&&P[sub])||0;}
+
+/* costo puesto en el local para un producto en un subcanal */
+function esTequeno(cod){var p=prod(cod);return p&&p.cat==='TEQUEÑOS';}
+/* ¿el PRECIO público se carga por pack? Solo tequeños. Pastelitos y empanadas se cargan por unidad. */
+function precioPorPack(cod){return esTequeno(cod);}
+/* ¿el COSTO de fábrica viene por pack? Tequeños y pastelitos. Empanadas por unidad. */
+function vienePorPack(cod){var p=prod(cod);return p&&(p.cat==='TEQUEÑOS'||p.cat==='PASTELITOS');}
+function costoLocal(cod,sub){
+  var r=recetas().find(x=>x.cod===cod);
+  if(!r)return {costoFab:0,costoLoc:0,empaque:0,comision:0,total:0,precio:0,margen:0,margenPct:0};
+  var p=prod(cod);
+  var pu=p.porUnid||1;
+  var esTeq=esTequeno(cod);
+  // COSTO de fábrica: tequeños y pastelitos vienen por pack -> dividir por pu para tener por unidad
+  var divCosto=vienePorPack(cod)?pu:1;
+  var cf=costear(r).total/divCosto;
+  var L=local();
+  var cl=localCostoPunto()*factorServicioUnidad(cod);   // costo fijo local por unidad
+  // PRECIO público: solo tequeños se cargan por pack -> dividir. Pastelitos/empanadas ya son por unidad.
+  var divPrecio=precioPorPack(cod)?pu:1;
+  // EMPAQUE por unidad (solo delivery/apps):
+  //  - tequeños: un empaque por PACK -> $500 ÷ pu por unidad
+  //  - pastelitos/empanadas: van varios por caja -> $500 ÷ unidsPorCaja
+  var emp=0;
+  if(sub==='delivery'||sub==='apps'){
+    if(esTeq){ emp=(L.empaque||0)/pu; }
+    else { emp=(L.empaque||0)/(L.unidsPorCaja||6); }
+  }
+  var precioCargado=precioPubDe(cod,sub);
+  var precio=precioCargado/divPrecio;
+  var com=(sub==='apps')?precio*(L.comision||0)/100:0;
+  var total=cf+cl+emp+com;
+  return {costoFab:cf,costoLoc:cl,empaque:emp,comision:com,total:total,
+          precio:precio,margen:precio-total,margenPct:precio>0?(precio-total)/precio*100:0,
+          precioCargado:precioCargado,pu:pu,esTeq:esTeq};
+}
+
+function rLocal(){
+  var L=local();
+  // costos fijos
+  var hf='';
+  L.fijos.forEach(function(x,i){
+    hf+='<div class="item-row"><input value="'+x.n+'" oninput="upLocalFijo('+i+',\'n\',this.value)" style="flex:1;">'+
+        '<input type="number" value="'+x.m+'" oninput="upLocalFijo('+i+',\'m\',this.value)" style="width:120px;">'+
+        '<button class="del-x" onclick="delLocalFijo('+i+')">✕</button></div>';
+  });
+  hf+='<div style="text-align:right;font-family:Bebas Neue;font-size:18px;margin-top:6px;">TOTAL $'+$(localFijoTotal())+'</div>';
+  document.getElementById('localFijosLista').innerHTML=hf;
+  document.getElementById('localUnidMes').value=L.unidMes||'';
+  document.getElementById('localCostoUnid').value='$'+$2(localCostoUnid());
+  document.getElementById('localEmpaque').value=L.empaque||'';
+  document.getElementById('localUnidsPorCaja').value=L.unidsPorCaja||6;
+  document.getElementById('localFactorTeq').value=(L.factorTeq!=null?L.factorTeq:1);
+  document.getElementById('localFactorPastEmp').value=(L.factorPastEmp!=null?L.factorPastEmp:2.5);
+  document.getElementById('localSueldoUmbral').value=L.sueldoUmbral||20000;
+  document.getElementById('localSueldoExtra').value=L.sueldoExtra||0;
+  document.getElementById('localComision').value=L.comision||'';
+
+  // subcanal selector
+  var sb=document.getElementById('subcanalBtns');
+  sb.innerHTML=SUBCANALES.map(function(s){
+    var act=(s===curSub);
+    return '<button class="btn-sm '+(act?'active':'')+'" style="flex:1;min-width:80px;'+(act?'background:'+SUB_COL[s]+';border-color:'+SUB_COL[s]+';color:#fff;':'')+'" onclick="setSub(\''+s+'\')">'+SUB_LBL[s].toUpperCase()+'</button>';
+  }).join('');
+
+  // KPIs
+  var R=recetas().filter(r=>r.rinde>0&&r.items.some(i=>i.q>0));
+  var conP=R.filter(r=>costoLocal(r.cod,curSub).precio>0);
+  var margProm=conP.length?conP.reduce((s,r)=>s+costoLocal(r.cod,curSub).margenPct,0)/conP.length:0;
+  document.getElementById('localKPI').innerHTML=
+   '<div class="kpi"><div class="kpi-val">$'+$2(localCostoUnid())+'</div><div class="kpi-lbl">Costo fijo local / unidad</div><div class="kpi-sub">'+$(localFijoTotal())+' ÷ '+$(L.unidMes)+'</div></div>'+
+   '<div class="kpi"><div class="kpi-val">'+pct(margProm)+'</div><div class="kpi-lbl">Margen '+SUB_LBL[curSub]+'</div><div class="kpi-sub">'+conP.length+' con precio</div></div>';
+
+  // lista por rubro
+  var CATCOL={'TEQUEÑOS':'#FFC72C','PASTELITOS':'#FF8A4C','MINI EMPANADAS':'#3fae6e'};
+  var CATICON={'TEQUEÑOS':'🧀','PASTELITOS':'🫓','MINI EMPANADAS':'🥟'};
+  var ORDEN=['TEQUEÑOS','PASTELITOS','MINI EMPANADAS'];
+  var h='';
+  ORDEN.forEach(function(cat){
+    var items=R.filter(function(r){return prod(r.cod).cat===cat;});
+    if(!items.length)return;
+    var col=CATCOL[cat]||'#FFC72C';
+    h+='<div style="border-left:5px solid '+col+';border-radius:0 11px 11px 0;border:1px solid var(--line);margin-bottom:14px;overflow:hidden;">';
+    h+='<div style="background:'+col+';padding:7px 13px;"><span style="font-family:Bebas Neue;font-size:16px;letter-spacing:2px;color:#111;">'+(CATICON[cat]||'')+' '+cat+'</span></div>';
+    h+='<div style="padding:10px 12px;">';
+    items.slice().sort((a,b)=>costoLocal(b.cod,curSub).margenPct-costoLocal(a.cod,curSub).margenPct).forEach(function(r){
+      var p=prod(r.cod),c=costoLocal(r.cod,curSub),pu=p.porUnid||1;
+      var mb=c.precio>0?(c.margenPct>=25?'b-ok':c.margenPct>=12?'b-warn':'b-err'):'b-warn';
+      var teq=esTequeno(r.cod);
+      // unidad en que se carga el precio: tequeños por pack, resto por unidad
+      var unidPrecio=teq?('pack de '+pu):'unidad';
+      // costo/precio/ganancia por unidad (c ya viene por unidad); para tequeños mostramos también el pack
+      h+='<div style="background:#fff;border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-bottom:9px;">'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">'+
+        '<span style="font-family:Bebas Neue;font-size:15px;letter-spacing:1px;"><span class="cod">'+r.cod+'</span> '+p.nom+'</span>'+
+        '<span class="badge '+mb+'">'+(c.precio>0?pct(c.margenPct):'sin precio')+'</span></div>'+
+        '<table class="tbl"><tbody>'+
+        '<tr><td>Costo de fábrica /u</td><td class="num">$'+$2(c.costoFab)+'</td></tr>'+
+        '<tr><td>+ Costo fijo local /u</td><td class="num">$'+$2(c.costoLoc)+'</td></tr>'+
+        (c.empaque>0?'<tr><td>+ Empaque /u</td><td class="num">$'+$2(c.empaque)+'</td></tr>':'')+
+        (c.comision>0?'<tr><td>+ Comisión apps ('+local().comision+'%)</td><td class="num">$'+$2(c.comision)+'</td></tr>':'')+
+        '<tr class="tot"><td>COSTO PUESTO /u</td><td class="num" style="color:var(--ink);">$'+$2(c.total)+(teq?' <span style="font-size:11px;color:var(--muted);font-family:Fira Sans;">($'+$(c.total*pu)+'/pack)</span>':'')+'</td></tr>'+
+        '</tbody></table>'+
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);">'+
+        '<div><div style="font-size:11px;color:var(--muted);">PRECIO PÚBLICO · '+SUB_LBL[curSub]+' <b>('+unidPrecio+')</b></div>'+
+        '<input type="number" value="'+(c.precioCargado||'')+'" placeholder="0" onchange="setPrecioPub(\''+r.cod+'\',this.value)" style="width:130px;text-align:right;font-size:18px;"></div>'+
+        '<div style="text-align:right;"><div style="font-size:11px;color:var(--muted);">GANANCIA /unidad</div>'+
+        '<div style="font-family:Bebas Neue;font-size:24px;color:'+(c.margen>0?'var(--green)':'var(--red)')+';line-height:1;">$'+$2(c.margen)+'</div>'+
+        (teq?'<div style="font-size:11px;color:var(--muted);">$'+$(c.margen*pu)+' /pack</div>':'')+
+        '</div></div>'+
+        '</div>';
+    });
+    h+='</div></div>';
+  });
+  document.getElementById('localLista').innerHTML=h||'<div class="empty">Cargá recetas primero.</div>';
+}
+function setSub(s){curSub=s;rLocal();}
+function setPrecioPub(cod,v){var P=preciosPub();if(!P[cod])P[cod]={};P[cod][curSub]=parseFloat(v)||0;sv('preciospub',P);rLocal();}
+function corregirPreciosPastelitos(){
+  if(!confirm('Esto divide ÷6 los precios de TODOS los pastelitos en TODOS los sub-canales, para pasarlos de precio por pack a precio por unidad.\n\nHacelo solo si los cargaste por pack. ¿Continuar?'))return;
+  var P=preciosPub();
+  var cods=recetas().filter(function(r){return prod(r.cod).cat==='PASTELITOS';}).map(function(r){return r.cod;});
+  var n=0;
+  cods.forEach(function(cod){
+    if(P[cod]){
+      Object.keys(P[cod]).forEach(function(sub){
+        if(P[cod][sub]>0){ P[cod][sub]=Math.round(P[cod][sub]/6); n++; }
+      });
+    }
+  });
+  sv('preciospub',P);
+  alert('Listo: '+n+' precios de pastelitos divididos ÷6 (ahora son por unidad).');
+  rLocal();
+}
+function saveLocal(){
+  var L=local();
+  L.unidMes=parseFloat(document.getElementById('localUnidMes').value)||0;
+  L.empaque=parseFloat(document.getElementById('localEmpaque').value)||0;
+  L.unidsPorCaja=parseFloat(document.getElementById('localUnidsPorCaja').value)||6;
+  L.factorTeq=parseFloat(document.getElementById('localFactorTeq').value)||1;
+  L.factorPastEmp=parseFloat(document.getElementById('localFactorPastEmp').value)||2.5;
+  L.sueldoUmbral=parseFloat(document.getElementById('localSueldoUmbral').value)||20000;
+  L.sueldoExtra=parseFloat(document.getElementById('localSueldoExtra').value)||0;
+  L.comision=parseFloat(document.getElementById('localComision').value)||0;
+  sv('local',L);
+  document.getElementById('localCostoUnid').value='$'+$2(localCostoUnid());
+  rLocal();
+}
+function upLocalFijo(i,k,v){var L=local();L.fijos[i][k]=(k==='m')?(parseFloat(v)||0):v;sv('local',L);if(k==='m')rLocal();}
+function delLocalFijo(i){var L=local();L.fijos.splice(i,1);sv('local',L);rLocal();}
+function addGastoLocal(){var L=local();L.fijos.push({n:'Gasto',m:0});sv('local',L);rLocal();}
+
+/* ===== PROMOS Y COMBOS ===== */
+var BEBIDAS_DEF=[
+  {cod:'COCA',nom:'Coca-Cola 500ml',costo:0},
+  {cod:'REKO',nom:'Rekolita 500ml',costo:0},
+  {cod:'MALTA',nom:'Malta',costo:0}
+];
+/* promo: {id,nom,items:[{tipo:'fijo'|'surtido'|'bebida', cod, qty, familia, sel:{cod:qty}}], precioNormal, precioRappi} */
+var PROMOS_DEF=[];
+var curPromoCanal='salon';
+
+function bebidas(){return ld('bebidas',BEBIDAS_DEF);}
+function promos(){return ld('promos',PROMOS_DEF);}
+function beb(c){return bebidas().find(x=>x.cod===c)||{cod:c,nom:c,costo:0};}
+
+/* familias para promos surtidas */
+function familiaProds(fam){
+  if(fam==='pastelitos')return PRODS.filter(p=>p.cat==='PASTELITOS');
+  if(fam==='empanadas')return PRODS.filter(p=>p.cat==='MINI EMPANADAS');
+  if(fam==='tequeños')return PRODS.filter(p=>p.cat==='TEQUEÑOS');
+  return [];
+}
+/* costo de fábrica por UNIDAD de un producto (no por pack) */
+function costoUnidProd(cod){
+  var r=recetas().find(x=>x.cod===cod); if(!r)return 0;
+  var p=prod(cod); var pu=p.porUnid||1;
+  return costear(r).total/pu;
+}
+/* costo de un item de promo */
+function costoItemPromo(it){
+  if(it.tipo==='bebida')return (beb(it.cod).costo||0)*(it.qty||1);
+  if(it.tipo==='fijo')return costoUnidProd(it.cod)*(it.qty||1);
+  if(it.tipo==='surtido'){
+    // sel es {cod:qty}; suma costo unitario x cantidad de cada relleno elegido
+    var sel=it.sel||{}; var t=0;
+    Object.keys(sel).forEach(function(c){ t+=costoUnidProd(c)*(sel[c]||0); });
+    return t;
+  }
+  return 0;
+}
+/* cuántas unidades "de local" tiene la promo (para prorrateo fijo) */
+function unidadesPromo(pr){
+  var n=0;
+  (pr.items||[]).forEach(function(it){
+    if(it.tipo==='bebida')return; // la bebida no usa cocina de fábrica pero sí ocupa local; la contamos aparte abajo
+    if(it.tipo==='surtido'){var sel=it.sel||{};Object.keys(sel).forEach(function(c){n+=sel[c]||0;});}
+    else n+=it.qty||0;
+  });
+  return n;
+}
+function costearPromo(pr,canal){
+  var ca=canal||curPromoCanal;
+  var L=local();
+  var costoProd=0, costoBeb=0, unidComida=0, unidBebida=0;
+  (pr.items||[]).forEach(function(it){
+    if(it.tipo==='bebida'){ costoBeb+=costoItemPromo(it); unidBebida+=it.qty||0; }
+    else { costoProd+=costoItemPromo(it);
+      if(it.tipo==='surtido'){var sel=it.sel||{};Object.keys(sel).forEach(function(c){unidComida+=sel[c]||0;});}
+      else unidComida+=it.qty||0;
+    }
+  });
+  var unidTotal=unidComida+unidBebida;
+  var costoLoc=localCostoUnid()*unidTotal;         // prorrateo fijo por cada unidad de la promo
+  var emp=(ca==='delivery'||ca==='apps')?(L.empaque||0):0; // un empaque por promo
+  var precio=(ca==='apps')?(pr.precioRappi||0):(pr.precioNormal||0);
+  var com=(ca==='apps')?precio*(L.comision||0)/100:0;
+  var total=costoProd+costoBeb+costoLoc+emp+com;
+  return {costoProd:costoProd,costoBeb:costoBeb,costoLoc:costoLoc,empaque:emp,comision:com,
+          total:total,precio:precio,margen:precio-total,margenPct:precio>0?(precio-total)/precio*100:0,
+          unidComida:unidComida,unidBebida:unidBebida};
+}
+
+function rPromos(){
+  // bebidas
+  var hb='';
+  bebidas().forEach(function(b,i){
+    hb+='<div class="item-row"><input value="'+b.nom+'" oninput="upBebida('+i+',\'nom\',this.value)" style="flex:1;">'+
+        '<span class="cod">'+b.cod+'</span>'+
+        '<input type="number" value="'+b.costo+'" oninput="upBebida('+i+',\'costo\',this.value)" style="width:90px;" placeholder="costo">'+
+        '<button class="del-x" onclick="delBebida('+i+')">✕</button></div>';
+  });
+  document.getElementById('bebidasLista').innerHTML=hb||'<div class="empty">Sin bebidas cargadas.</div>';
+
+  // canal selector
+  var cb=document.getElementById('promoCanalBtns');
+  cb.innerHTML=SUBCANALES.map(function(s){
+    var act=(s===curPromoCanal);
+    return '<button class="btn-sm '+(act?'active':'')+'" style="flex:1;min-width:80px;'+(act?'background:'+SUB_COL[s]+';border-color:'+SUB_COL[s]+';color:#fff;':'')+'" onclick="setPromoCanal(\''+s+'\')">'+SUB_LBL[s].toUpperCase()+'</button>';
+  }).join('');
+
+  // promos
+  var P=promos();
+  if(!P.length){document.getElementById('promosLista').innerHTML='<div class="empty">Todavía no cargaste promos. Tocá "+ Promo".</div>';return;}
+  var h='';
+  P.forEach(function(pr,idx){
+    var c=costearPromo(pr,curPromoCanal);
+    var mb=c.precio>0?(c.margenPct>=25?'b-ok':c.margenPct>=12?'b-warn':'b-err'):'b-warn';
+    h+='<div class="panel" style="padding:12px 14px;">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">'+
+      '<span style="font-family:Bebas Neue;font-size:17px;letter-spacing:1px;">'+pr.nom+'</span>'+
+      '<span class="badge '+mb+'">'+(c.precio>0?pct(c.margenPct):'sin precio')+'</span></div>';
+    // composición
+    h+='<div style="font-size:12px;color:#555;margin-bottom:8px;">';
+    (pr.items||[]).forEach(function(it){
+      if(it.tipo==='bebida')h+='<span class="pill">'+it.qty+'× '+beb(it.cod).nom+'</span>';
+      else if(it.tipo==='fijo')h+='<span class="pill">'+it.qty+'× '+prod(it.cod).nom+'</span>';
+      else if(it.tipo==='surtido'){
+        var sel=it.sel||{};var tot=Object.values(sel).reduce((a,b)=>a+b,0);
+        h+='<span class="pill" style="background:#fff3d6;">'+tot+'× '+it.familia+' surtido</span>';
+      }
+    });
+    h+='</div>';
+    // cadena de costo
+    h+='<table class="tbl"><tbody>'+
+      '<tr><td>Costo productos (fábrica)</td><td class="num">$'+$2(c.costoProd)+'</td></tr>'+
+      (c.costoBeb>0?'<tr><td>+ Bebidas</td><td class="num">$'+$2(c.costoBeb)+'</td></tr>':'')+
+      '<tr><td>+ Costo local ('+(c.unidComida+c.unidBebida)+' u)</td><td class="num">$'+$2(c.costoLoc)+'</td></tr>'+
+      (c.empaque>0?'<tr><td>+ Empaque</td><td class="num">$'+$2(c.empaque)+'</td></tr>':'')+
+      (c.comision>0?'<tr><td>+ Comisión apps ('+local().comision+'%)</td><td class="num">$'+$2(c.comision)+'</td></tr>':'')+
+      '<tr class="tot"><td>COSTO TOTAL</td><td class="num">$'+$2(c.total)+'</td></tr>'+
+      '</tbody></table>';
+    h+='<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);">'+
+      '<div><div style="font-size:11px;color:var(--muted);">PRECIO '+(curPromoCanal==='apps'?'RAPPI':'NORMAL')+'</div>'+
+      '<div style="font-family:Bebas Neue;font-size:22px;">$'+$(c.precio)+'</div></div>'+
+      '<div style="text-align:right;"><div style="font-size:11px;color:var(--muted);">GANANCIA</div>'+
+      '<div style="font-family:Bebas Neue;font-size:24px;color:'+(c.margen>0?'var(--green)':'var(--red)')+';">$'+$2(c.margen)+'</div></div></div>';
+    h+='<div style="display:flex;gap:6px;margin-top:9px;">'+
+      '<button class="btn-s" style="flex:1;" onclick="editPromo('+idx+')">✎ EDITAR</button>'+
+      '<button class="btn-sm" style="color:var(--red);border-color:#e8b0b0;" onclick="delPromo('+idx+')">Eliminar</button></div>';
+    h+='</div>';
+  });
+  document.getElementById('promosLista').innerHTML=h;
+}
+function setPromoCanal(s){curPromoCanal=s;rPromos();}
+function upBebida(i,k,v){var B=bebidas();B[i][k]=(k==='costo')?(parseFloat(v)||0):v;sv('bebidas',B);if(k==='costo')rPromos();}
+function delBebida(i){var B=bebidas();B.splice(i,1);sv('bebidas',B);rPromos();}
+function nuevaBebida(){var B=bebidas();B.push({cod:'BEB'+(B.length+1),nom:'Nueva bebida',costo:0});sv('bebidas',B);rPromos();}
+function delPromo(i){if(!confirm('¿Eliminar promo?'))return;var P=promos();P.splice(i,1);sv('promos',P);rPromos();}
+function nuevaPromo(){
+  var P=promos();
+  P.push({id:'p'+Date.now(),nom:'Nueva promo',items:[],precioNormal:0,precioRappi:0});
+  sv('promos',P);editPromo(P.length-1);
+}
+function editPromo(idx){
+  var P=promos(),pr=P[idx];
+  var h='<div class="fg"><label>Nombre de la promo</label><input id="prNom" value="'+pr.nom+'"></div>';
+  h+='<div class="r2"><div class="fg"><label>Precio normal (salón/take/deliv)</label><input type="number" id="prPN" value="'+(pr.precioNormal||'')+'"></div>'+
+     '<div class="fg"><label>Precio Rappi</label><input type="number" id="prPR" value="'+(pr.precioRappi||'')+'"></div></div>';
+  h+='<div class="fg"><label>Componentes</label></div><div id="prItems">';
+  (pr.items||[]).forEach(function(it,k){ h+=filaItemPromo(it,k); });
+  h+='</div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">'+
+     '<button class="add-btn" style="flex:1;margin:0;" onclick="addItemPromo(\'fijo\')">+ Producto fijo</button>'+
+     '<button class="add-btn" style="flex:1;margin:0;" onclick="addItemPromo(\'surtido\')">+ Surtido</button>'+
+     '<button class="add-btn" style="flex:1;margin:0;" onclick="addItemPromo(\'bebida\')">+ Bebida</button></div>';
+  h+='<button class="btn-p" onclick="savePromo('+idx+')">GUARDAR PROMO</button>';
+  abrirModal('Editar promo',h);
+  window._editPromoIdx=idx;
+  restaurarSelects(pr);
+}
+function filaItemPromo(it,k){
+  var h='<div class="promo-item" data-k="'+k+'" data-tipo="'+it.tipo+'" style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:7px;">';
+  if(it.tipo==='fijo'){
+    var opts=PRODS.filter(p=>recetas().some(r=>r.cod===p.cod&&r.rinde>0)).map(p=>'<option value="'+p.cod+'">'+p.cod+' — '+p.nom+'</option>').join('');
+    h+='<div style="display:flex;gap:6px;align-items:center;"><b style="font-size:11px;color:var(--muted);width:44px;">FIJO</b>'+
+       '<input type="number" class="pi-qty" value="'+(it.qty||1)+'" style="width:60px;" placeholder="cant">'+
+       '<select class="pi-cod" style="flex:1;">'+opts+'</select>'+
+       '<button class="del-x" onclick="this.closest(\'.promo-item\').remove()">✕</button></div>';
+  } else if(it.tipo==='bebida'){
+    var opts=bebidas().map(b=>'<option value="'+b.cod+'">'+b.nom+'</option>').join('');
+    h+='<div style="display:flex;gap:6px;align-items:center;"><b style="font-size:11px;color:var(--muted);width:44px;">BEBIDA</b>'+
+       '<input type="number" class="pi-qty" value="'+(it.qty||1)+'" style="width:60px;">'+
+       '<select class="pi-cod" style="flex:1;">'+opts+'</select>'+
+       '<button class="del-x" onclick="this.closest(\'.promo-item\').remove()">✕</button></div>';
+  } else if(it.tipo==='surtido'){
+    h+='<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;"><b style="font-size:11px;color:var(--muted);width:44px;">SURTIDO</b>'+
+       '<select class="pi-fam" style="flex:1;" onchange="cambiarFamilia(this)">'+
+       ['pastelitos','empanadas','tequeños'].map(f=>'<option value="'+f+'">'+f+'</option>').join('')+'</select>'+
+       '<button class="del-x" onclick="this.closest(\'.promo-item\').remove()">✕</button></div>'+
+       '<div class="pi-sel" style="padding-left:44px;font-size:12px;color:#666;">Elegí la familia y luego las cantidades.</div>';
+  }
+  h+='</div>';
+  return h;
+}
+function cambiarFamilia(selEl){
+  var fam=selEl.value;
+  var cont=selEl.closest('.promo-item').querySelector('.pi-sel');
+  var prods=familiaProds(fam).filter(p=>recetas().some(r=>r.cod===p.cod&&r.rinde>0));
+  cont.innerHTML=prods.map(p=>'<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 0;">'+
+    '<span style="font-size:12px;"><span class="cod">'+p.cod+'</span> '+p.nom+'</span>'+
+    '<input type="number" class="pi-rel" data-cod="'+p.cod+'" value="0" min="0" style="width:56px;text-align:center;"></div>').join('');
+}
+function addItemPromo(tipo){
+  var cont=document.getElementById('prItems');
+  var k=cont.children.length;
+  cont.insertAdjacentHTML('beforeend',filaItemPromo({tipo:tipo,qty:1},k));
+  if(tipo==='surtido'){ var fs=cont.querySelectorAll('.pi-fam'); cambiarFamilia(fs[fs.length-1]); }
+}
+function restaurarSelects(pr){
+  var cont=document.getElementById('prItems');
+  (pr.items||[]).forEach(function(it,k){
+    var row=cont.querySelector('.promo-item[data-k="'+k+'"]'); if(!row)return;
+    if(it.tipo==='fijo'||it.tipo==='bebida'){ var s=row.querySelector('.pi-cod'); if(s)s.value=it.cod; }
+    if(it.tipo==='surtido'){
+      var fam=row.querySelector('.pi-fam'); if(fam){fam.value=it.familia||'pastelitos';cambiarFamilia(fam);}
+      var sel=it.sel||{};
+      row.querySelectorAll('.pi-rel').forEach(function(inp){ if(sel[inp.dataset.cod])inp.value=sel[inp.dataset.cod]; });
+    }
+  });
+}
+function savePromo(idx){
+  var P=promos(),pr=P[idx];
+  pr.nom=document.getElementById('prNom').value.trim()||'Promo';
+  pr.precioNormal=parseFloat(document.getElementById('prPN').value)||0;
+  pr.precioRappi=parseFloat(document.getElementById('prPR').value)||0;
+  pr.items=[];
+  document.querySelectorAll('#prItems .promo-item').forEach(function(row){
+    var tipo=row.dataset.tipo;
+    if(tipo==='fijo'||tipo==='bebida'){
+      pr.items.push({tipo:tipo,cod:row.querySelector('.pi-cod').value,qty:parseFloat(row.querySelector('.pi-qty').value)||1});
+    } else if(tipo==='surtido'){
+      var fam=row.querySelector('.pi-fam').value, sel={};
+      row.querySelectorAll('.pi-rel').forEach(function(inp){var q=parseFloat(inp.value)||0;if(q>0)sel[inp.dataset.cod]=q;});
+      pr.items.push({tipo:'surtido',familia:fam,sel:sel});
+    }
+  });
+  sv('promos',P);cerrarModal();rPromos();
+}
+
+/* ventas mayoristas por producto (importadas del artefacto orden mayorista) */
+/* estructura: { COD: {total, escalas:{'10-19':n,'20-49':n,'50+':n}} } */
+function ventasMay(){return ld('ventasMay',{});}
+/* mapa de nombres del artefacto orden mayorista a códigos (para órdenes viejas sin cod) */
+var MAP_NOMBRE_MAY={
+  'tequeño queso':'TO','tequeno queso':'TO','tequeño original':'TO',
+  'tequeños fiesteros':'TF','tequenos fiesteros':'TF','tequeño fiestero':'TF',
+  'tequeño jamón/queso':'TJQ','tequeño jamon/queso':'TJQ','tequeño jamón y queso':'TJQ',
+  'tequeño plátano/q.':'TYO','tequeño platano/q.':'TYO','tequeño plátano y queso':'TYO',
+  'tequeño nutella':'TNU','teque pancho':'TPA','teque pancho cheddar':'TPC',
+  'past. mechada':'PME','past. molida':'PMO','past. pollo':'PPO','past. pizza':'PPZ',
+  'past. queso':'PQ','past. papa/queso':'PPA','past. jamón/queso':'PJQ','past. jamon/queso':'PJQ'
+};
+function codDeItemMay(it){
+  var c=(it.cod||'').toUpperCase().trim();
+  if(c)return c;
+  var nom=(it.name||'').toLowerCase().trim();
+  return MAP_NOMBRE_MAY[nom]||null;
+}
+function importarVentasMay(input){
+  var file=input.files&&input.files[0]; if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var data;
+    try{ data=JSON.parse(e.target.result); }catch(err){ alert('Archivo inválido.'); input.value=''; return; }
+    var ordenes=Array.isArray(data)?data:(data.orders||data.ordenes||data.toOrders||[]);
+    if(!ordenes.length){ alert('El archivo no tiene órdenes mayoristas.'); input.value=''; return; }
+    var v={}, porMes={}, sinReconocer=0;
+    function acum(dest,cod,q,sub,esc){
+      if(!dest[cod])dest[cod]={total:0,money:0,escalas:{'10-19':0,'20-49':0,'50+':0}};
+      dest[cod].total+=q; dest[cod].money+=sub;
+      if(dest[cod].escalas[esc]!==undefined)dest[cod].escalas[esc]+=q; else dest[cod].escalas[esc]=q;
+    }
+    ordenes.forEach(function(o){
+      var esc=o.scale||o.escala||'50+';
+      var fecha=o.fecha||o.createdAt||'';
+      var mes=(fecha.length>=7)?fecha.slice(0,7):'sin-fecha';
+      (o.items||[]).forEach(function(it){
+        var cod=codDeItemMay(it);
+        if(!cod){ sinReconocer+=(it.qty||0); return; }
+        var q=it.qty||0, sub=it.subtotal||0;
+        acum(v,cod,q,sub,esc);
+        if(!porMes[mes])porMes[mes]={};
+        acum(porMes[mes],cod,q,sub,esc);
+      });
+    });
+    sv('ventasMay',v);
+    sv('ventasMayMes',porMes);
+    var n=Object.keys(v).length;
+    var totU=Object.values(v).reduce((a,b)=>a+b.total,0);
+    var meses=Object.keys(porMes).filter(m=>m!=='sin-fecha').sort();
+    var msg='Importado: '+n+' productos, '+totU.toLocaleString('es-AR')+' packs.';
+    if(meses.length)msg+='\n\nMeses detectados: '+meses.join(', ');
+    if(sinReconocer>0)msg+='\n\n⚠ '+sinReconocer+' packs sin producto reconocible (se omitieron).';
+    alert(msg);
+    input.value=''; rTabla();
+  };
+  reader.readAsText(file);
+}
+function ventasMayMes(){return ld('ventasMayMes',{});}
+var MESES_NOM=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function nombreMes(ym){
+  var p=(ym||'').split('-'); if(p.length<2)return ym;
+  var m=parseInt(p[1],10)-1;
+  return (MESES_NOM[m]||p[1])+' '+p[0];
+}
+/* devuelve el dataset de ventas del mes seleccionado (o total si 'todos') */
+function ventasMaySel(){
+  var mes=(document.getElementById('tablaMes')||{}).value||'todos';
+  if(mes==='todos')return ventasMay();
+  return ventasMayMes()[mes]||{};
+}
+/* unidades vendidas de un producto en la escala pedida (o total si 'todas'), del mes seleccionado */
+function ventaMayDe(cod,esc){
+  var V=ventasMaySel()[cod]; if(!V)return 0;
+  if(esc==='todas')return V.total||0;
+  return (V.escalas&&V.escalas[esc])||0;
+}
+/* monto facturado de un producto (todas las escalas), del mes seleccionado */
+function ventaMayMoney(cod){var V=ventasMaySel()[cod];return V?(V.money||0):0;}
+function ventaMayMoneyTotal(){return Object.values(ventasMaySel()).reduce(function(a,b){return a+(b.money||0);},0);}
+
+/* ===== TABLA DINÁMICA (resumen tipo Excel) ===== */
+var tablaSort={col:'ganMes',dir:-1};
+var tablaVista='fabrica';
+
+/* ventas del local por producto (importadas del ingreso Palermo) */
+function ventasLocal(){return ld('ventasLocal',{});}
+
+/* mapear ids del ingreso Palermo a códigos de costos */
+var MAP_INGRESO={to:'TO',tf:'TF',tjq:'TJQ',tyo:'TYO',tnu:'TNU',
+  pme:'PME',pmo:'PMO',ppo:'PPO',ppz:'PPZ',pq:'PQ',ppa:'PPA',pjq:'PJQ',
+  eme:'EME',emo:'EMO',epo:'EPO',ejq:'EJQ',eq:'EQ',edm:'EDM',epa:'EPA'};
+var PU_INGRESO={to:12,tf:25,tjq:12,tyo:5,pme:6,pmo:6,ppo:6,ppz:6,pq:6,ppa:6,pjq:6};
+
+function importarVentasLocal(input){
+  var file=input.files&&input.files[0]; if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var data;
+    try{ data=JSON.parse(e.target.result); }catch(err){ alert('Archivo inválido.'); input.value=''; return; }
+    var ordenes=Array.isArray(data)?data:(data.ordenes||[]);
+    if(!ordenes.length){ alert('El archivo no tiene órdenes de ingreso.'); input.value=''; return; }
+    var v={}, porMes={};
+    ordenes.forEach(function(o){
+      // mes desde ts (timestamp) o fecha
+      var mes='sin-fecha';
+      if(o.ts){ mes=new Date(o.ts).toISOString().slice(0,7); }
+      else if(o.fecha&&o.fecha.length>=7){ mes=o.fecha.slice(0,7); }
+      (o.items||[]).forEach(function(it){
+        var cod=MAP_INGRESO[it.id]||it.id.toUpperCase();
+        // Normalizar SIEMPRE a unidades físicas reales (regla única):
+        //  - si tiene ur (versión nueva) -> esa es la verdad
+        //  - viejo sin ur: tequeños (to/tf/tjq) se cargaban por PACK -> qty × pu
+        //    pastelitos/tyo viejos por UNIDAD -> qty; empanadas -> qty
+        var uf;
+        if(it.ur!==undefined&&it.ur!==null){ uf=it.ur; }
+        else if(it.id==='to'||it.id==='tf'||it.id==='tjq'){ uf=(it.qty||0)*(PU_INGRESO[it.id]||1); }
+        else { uf=it.qty||0; }
+        v[cod]=(v[cod]||0)+uf;
+        if(!porMes[mes])porMes[mes]={};
+        porMes[mes][cod]=(porMes[mes][cod]||0)+uf;
+      });
+    });
+    sv('ventasLocal',v);
+    sv('ventasLocalMes',porMes);
+    var n=Object.keys(v).length;
+    var totU=Object.values(v).reduce((a,b)=>a+b,0);
+    var meses=Object.keys(porMes).filter(m=>m!=='sin-fecha').sort();
+    var msg='Importado: '+n+' productos, '+totU.toLocaleString('es-AR')+' unidades vendidas.';
+    if(meses.length)msg+='\n\nMeses detectados: '+meses.map(nombreMes).join(', ');
+    alert(msg);
+    input.value=''; rTabla();
+  };
+  reader.readAsText(file);
+}
+function ventasLocalMes(){return ld('ventasLocalMes',{});}
+/* dataset de ventas local del mes seleccionado (o total) */
+function ventasLocalSel(){
+  var mes=(document.getElementById('tablaMesLocal')||{}).value||'todos';
+  if(mes==='todos')return ventasLocal();
+  return ventasLocalMes()[mes]||{};
+}
+function cambiarVistaTabla(){
+  tablaVista=document.getElementById('tablaVista').value;
+  var esLocal=(tablaVista==='local');
+  document.getElementById('tablaCanalWrap').style.display=esLocal?'none':'block';
+  document.getElementById('tablaSubWrap').style.display=esLocal?'block':'none';
+  document.getElementById('tablaEscWrap').style.display=esLocal?'none':'block';
+  document.getElementById('ventasLocalWrap').style.display=esLocal?'block':'none';
+  document.getElementById('ventasMayWrap').style.display=esLocal?'none':'block';
+  tablaSort={col:'ganMes',dir:-1};
+  rTabla();
+}
+function rTabla(){
+  if(tablaVista==='local'){ rTablaLocal(); return; }
+  var canal=document.getElementById('tablaCanal').value;
+  var rubro=document.getElementById('tablaRubro').value;
+  var esc=document.getElementById('tablaEsc').value;
+  document.getElementById('tablaEscWrap').style.display=(canal==='externo')?'block':'none';
+  document.getElementById('ventasMayWrap').style.display=(canal==='externo')?'block':'none';
+  // en canal transferencia (local), mostrar el importador de ingreso Palermo y poblar su selector de mes
+  var vlWrap=document.getElementById('ventasLocalWrap');
+  if(vlWrap)vlWrap.style.display=(canal==='local')?'block':'none';
+  if(canal==='local'){
+    var mesesLoc=Object.keys(ventasLocalMes()).filter(function(m){return m!=='sin-fecha';}).sort();
+    var selMesLoc=document.getElementById('tablaMesLocal');
+    if(selMesLoc){
+      var actLoc=selMesLoc.value;
+      var optsLoc='<option value="todos">Todos los meses</option>';
+      mesesLoc.forEach(function(m){optsLoc+='<option value="'+m+'">'+nombreMes(m)+'</option>';});
+      selMesLoc.innerHTML=optsLoc;
+      if(actLoc&&(actLoc==='todos'||mesesLoc.indexOf(actLoc)>=0))selMesLoc.value=actLoc;
+      selMesLoc.style.display=mesesLoc.length?'inline-block':'none';
+    }
+    // actualizar info de ventas del local
+    var vlInfo=document.getElementById('ventasLocalInfo');
+    if(vlInfo){
+      var vlSel=ventasLocalSel();
+      var totVlSel=Object.values(vlSel).reduce((a,b)=>a+b,0);
+      var mesLocSel=(selMesLoc&&selMesLoc.value)||'todos';
+      vlInfo.textContent=totVlSel>0?(Object.keys(vlSel).length+' productos · '+totVlSel.toLocaleString('es-AR')+' u · '+(mesLocSel==='todos'?'acumulado':nombreMes(mesLocSel))):'sin datos (importá el backup)';
+    }
+  }
+
+  var pm=prodMes().datos||{};
+  // poblar selector de meses (una vez por render)
+  var mesesDisp=Object.keys(ventasMayMes()).filter(function(m){return m!=='sin-fecha';}).sort();
+  var selMes=document.getElementById('tablaMes');
+  if(selMes){
+    var actual=selMes.value;
+    var opts='<option value="todos">Todos los meses</option>';
+    mesesDisp.forEach(function(m){opts+='<option value="'+m+'">'+nombreMes(m)+'</option>';});
+    selMes.innerHTML=opts;
+    if(actual&&(actual==='todos'||mesesDisp.indexOf(actual)>=0))selMes.value=actual;
+    selMes.style.display=mesesDisp.length?'inline-block':'none';
+  }
+  var vm=ventasMaySel();
+  var hayVentasMay=Object.keys(vm).length>0;
+  // transferencias fábrica->local (mismas ventas del local, para el canal 'local')
+  var vlocal=ventasLocalSel();
+  var hayVentasLocalMay=Object.keys(vlocal).length>0;
+  var totVM=Object.values(vm).reduce((a,b)=>a+(b.total||0),0);
+  var mesSel=(selMes&&selMes.value)||'todos';
+  var etqMes=(mesSel==='todos')?'acumulado':nombreMes(mesSel);
+  document.getElementById('ventasMayInfo').textContent = hayVentasMay ? (Object.keys(vm).length+' productos · '+totVM.toLocaleString('es-AR')+' packs · '+etqMes) : 'sin datos (usa producción de FIJOS)';
+
+  var R=recetas().filter(r=>r.rinde>0&&r.items.some(i=>i.q>0));
+  if(rubro)R=R.filter(r=>prod(r.cod).cat===rubro);
+
+  // para escala del cálculo de precio de referencia: si es 'todas', usar 50+
+  var escCalc=(esc==='todas')?'50+':esc;
+  var esTodas=(esc==='todas'&&canal==='externo'&&hayVentasMay);
+
+  var filas=R.map(function(r){
+    var p=prod(r.cod);
+    var c=costear(r, canal==='externo'?escCalc:null, canal);
+    var pu=p.porUnid||1;
+    var vol, ganMes;
+    if(canal==='externo'&&hayVentasMay){
+      if(esTodas){
+        // sumar la ganancia de CADA tramo con SU propio precio, luego total
+        vol=ventaMayDe(r.cod,'todas');
+        ganMes=0;
+        ESCALAS.forEach(function(e){
+          var ce=costear(r,e,'externo');
+          ganMes+=ce.margen*ventaMayDe(r.cod,e);
+        });
+      } else {
+        vol=ventaMayDe(r.cod,esc);
+        ganMes=c.margen*vol;
+      }
+    } else if(canal==='local'&&hayVentasLocalMay){
+      // TRANSFERENCIA fábrica->local: volumen = lo que se transfirió (ventas del local).
+      // Las transferencias son en packs para tequeños/pastelitos; empanadas en unidad.
+      var ufLoc=vlocal[r.cod]||0;
+      var vienePack=(p.cat==='TEQUEÑOS'||p.cat==='PASTELITOS');
+      vol=vienePack?(ufLoc/pu):ufLoc;   // costear() da costo/precio por pack -> volumen en packs
+      ganMes=c.margen*vol;
+    } else {
+      vol=pm[r.cod]||0;
+      ganMes=c.margen*vol;
+    }
+    // margen/u que se muestra: si es 'todas', el promedio ponderado real
+    var margenUShow=(esTodas&&vol>0)?(ganMes/vol/pu):c.margen/pu;
+    // para la dona: todo en unidades físicas. Tequeños/pastelitos: vol está en packs -> ×pu
+    var vienePack=(p.cat==='TEQUEÑOS'||p.cat==='PASTELITOS');
+    var unidFisicas=vienePack?(vol*pu):vol;
+    var packsVol=vienePack?vol:null;
+    return {cod:r.cod,nom:p.nom,cat:p.cat,unidad:p.unidad,pu:pu,
+            costo:c.total,costoU:c.total/pu,precio:c.precio,precioU:c.precio/pu,
+            margen:c.margen,margenU:margenUShow,margenPct:c.margenPct,
+            prodMes:vol,unidFisicas:unidFisicas,packsVol:packsVol,ganMes:ganMes};
+  });
+
+  // orden
+  var s=tablaSort;
+  filas.sort(function(a,b){
+    var va=a[s.col],vb=b[s.col];
+    if(typeof va==='string')return s.dir*va.localeCompare(vb);
+    return s.dir*((va||0)-(vb||0));
+  });
+
+  // KPIs resumen
+  var totGanMes=filas.reduce((x,f)=>x+f.ganMes,0);
+  var conP=filas.filter(f=>f.precio>0);
+  var margProm=conP.length?conP.reduce((x,f)=>x+f.margenPct,0)/conP.length:0;
+  var estrella=filas.slice().sort((a,b)=>b.ganMes-a.ganMes)[0];
+  // ventas facturadas ($) por producto y % del total
+  var totVentaMoney=(canal==='externo'&&hayVentasMay)?ventaMayMoneyTotal():0;
+  filas.forEach(function(f){
+    f.ventaMoney=(canal==='externo'&&hayVentasMay)?ventaMayMoney(f.cod):0;
+    f.ventaPct=(totVentaMoney>0)?(f.ventaMoney/totVentaMoney*100):0;
+  });
+  var estrellaVenta=filas.slice().sort((a,b)=>b.ventaMoney-a.ventaMoney)[0];
+  document.getElementById('tablaKPI').innerHTML=
+    '<div class="kpi"><div class="kpi-val">$'+$(totGanMes)+'</div><div class="kpi-lbl">Ganancia total</div><div class="kpi-sub">'+CANAL_LBL[canal]+(totVentaMoney>0?' · vendido $'+$(totVentaMoney):'')+'</div></div>'+
+    (totVentaMoney>0
+      ? '<div class="kpi"><div class="kpi-val">'+(estrellaVenta?estrellaVenta.cod:'—')+'</div><div class="kpi-lbl">Más vendido ($)</div><div class="kpi-sub">'+(estrellaVenta?'$'+$(estrellaVenta.ventaMoney)+' · '+pct(estrellaVenta.ventaPct):'')+'</div></div>'
+      : '<div class="kpi"><div class="kpi-val">'+(estrella?estrella.cod:'—')+'</div><div class="kpi-lbl">Más aporta a ganancia</div><div class="kpi-sub">'+(estrella?'$'+$(estrella.ganMes)+' / mes':'')+'</div></div>');
+
+  // columnas (ventas $ y % solo si hay datos importados)
+  var cols=[
+    {k:'cod',t:'Cód',al:'left'},
+    {k:'nom',t:'Producto',al:'left'},
+    {k:'prodMes',t:'Packs vend.',al:'right'}
+  ];
+  if(totVentaMoney>0){
+    cols.push({k:'ventaMoney',t:'$ Vendido',al:'right'});
+    cols.push({k:'ventaPct',t:'% ventas',al:'right'});
+  }
+  cols.push({k:'costoU',t:'Costo/u',al:'right',money:1});
+  cols.push({k:'precioU',t:'Precio/u',al:'right',money:1});
+  cols.push({k:'margenU',t:'Gan/u',al:'right',money:1});
+  cols.push({k:'margenPct',t:'Margen %',al:'right'});
+  cols.push({k:'ganMes',t:'Gan. MES',al:'right',money:1,bar:1});
+  var maxGan=Math.max.apply(null,filas.map(f=>Math.abs(f.ganMes)).concat([1]));
+  var maxVenta=Math.max.apply(null,filas.map(f=>f.ventaMoney).concat([1]));
+
+  var h='<thead><tr>';
+  cols.forEach(function(col){
+    var ar=(s.col===col.k)?(s.dir<0?' ▼':' ▲'):'';
+    h+='<th class="'+(s.col===col.k?'sorted':'')+'" style="text-align:'+col.al+'" onclick="ordenarTabla(\''+col.k+'\')">'+col.t+ar+'</th>';
+  });
+  h+='</tr></thead><tbody>';
+
+  var colspan=cols.length-1;
+  filas.forEach(function(f){
+    var col=f.margenPct>=25?'#1a8a1a':f.margenPct>=12?'#a87b00':'#c0392b';
+    h+='<tr>'+
+      '<td><span class="cod">'+f.cod+'</span></td>'+
+      '<td>'+f.nom+'</td>'+
+      '<td class="num" style="text-align:right">'+(f.prodMes||'—')+'</td>'+
+      (totVentaMoney>0?
+        '<td class="num" style="text-align:right">'+(f.ventaMoney>0?'$'+$(f.ventaMoney):'—')+
+          (f.ventaMoney>0?'<br><span class="mini-bar" style="width:'+Math.max(2,f.ventaMoney/maxVenta*55)+'px;"></span>':'')+'</td>'+
+        '<td class="num" style="text-align:right;font-weight:700;color:var(--ink)">'+(f.ventaPct>0?pct(f.ventaPct):'—')+'</td>'
+        :'')+
+      '<td class="num" style="text-align:right">$'+$2(f.costoU)+'</td>'+
+      '<td class="num" style="text-align:right">'+(f.precio>0?'$'+$2(f.precioU):'—')+'</td>'+
+      '<td class="num" style="text-align:right;color:'+(f.margen>0?'#1a8a1a':'#c0392b')+'">'+(f.precio>0?'$'+$2(f.margenU):'—')+'</td>'+
+      '<td style="text-align:right;font-weight:700;color:'+col+'">'+(f.precio>0?pct(f.margenPct):'—')+'</td>'+
+      '<td style="text-align:right">'+(f.ganMes!==0
+          ? '<span class="num" style="color:'+(f.ganMes>0?'#1a8a1a':'#c0392b')+'">$'+$(f.ganMes)+'</span>'+
+            '<br><span class="mini-bar" style="width:'+Math.max(2,Math.abs(f.ganMes)/maxGan*70)+'px;background:'+(f.ganMes>0?'var(--gold)':'var(--red)')+'"></span>'
+          : '—')+'</td>'+
+      '</tr>';
+  });
+  // total: el colspan cubre todas las columnas menos la última (Gan.MES)
+  var nCols=cols.length;
+  if(totVentaMoney>0){
+    // con columnas de venta: TOTALES cubre cod+nom+packs (3), luego $ vendido y %, luego resto vacío
+    h+='<tr class="tot"><td colspan="3" style="text-align:right">TOTALES</td>'+
+       '<td style="text-align:right" class="num">$'+$(totVentaMoney)+'</td>'+
+       '<td style="text-align:right" class="num">100%</td>'+
+       '<td colspan="'+(nCols-6)+'"></td>'+
+       '<td style="text-align:right" class="num">$'+$(totGanMes)+'</td></tr>';
+  } else {
+    h+='<tr class="tot"><td colspan="'+(nCols-1)+'" style="text-align:right">GANANCIA TOTAL</td>'+
+       '<td style="text-align:right" class="num">$'+$(totGanMes)+'</td></tr>';
+  }
+  h+='</tbody>';
+  document.getElementById('tablaResumen').innerHTML=h;
+  // gráficos también en Fábrica (dona por categoría + barras por producto)
+  var conVol=filas.filter(f=>f.prodMes>0);
+  if(conVol.length){
+    dibujarDonaCategoria(conVol,'unidFisicas');
+    dibujarGraficoLocal(conVol.slice().filter(f=>f.ganMes!==0).sort((a,b)=>b.ganMes-a.ganMes));
+  } else {
+    var dc=document.getElementById('donaCategoria'); if(dc)dc.innerHTML='';
+    var gl=document.getElementById('graficoLocal'); if(gl)gl.innerHTML='';
+  }
+}
+function ordenarTabla(col){
+  if(tablaSort.col===col)tablaSort.dir*=-1;
+  else{tablaSort.col=col;tablaSort.dir=(col==='cod'||col==='nom')?1:-1;}
+  rTabla();
+}
+
+function rTablaLocal(){
+  var sub=document.getElementById('tablaSub').value;
+  var rubro=document.getElementById('tablaRubro').value;
+  // poblar selector de meses del local
+  var mesesDisp=Object.keys(ventasLocalMes()).filter(function(m){return m!=='sin-fecha';}).sort();
+  var selMes=document.getElementById('tablaMesLocal');
+  if(selMes){
+    var actual=selMes.value;
+    var opts='<option value="todos">Todos los meses</option>';
+    mesesDisp.forEach(function(m){opts+='<option value="'+m+'">'+nombreMes(m)+'</option>';});
+    selMes.innerHTML=opts;
+    if(actual&&(actual==='todos'||mesesDisp.indexOf(actual)>=0))selMes.value=actual;
+    selMes.style.display=mesesDisp.length?'inline-block':'none';
+  }
+  var vl=ventasLocalSel();
+  var totV=Object.values(vl).reduce((a,b)=>a+b,0);
+  var mesSel=(selMes&&selMes.value)||'todos';
+  var etqMes=(mesSel==='todos')?'acumulado':nombreMes(mesSel);
+  document.getElementById('ventasLocalInfo').textContent = totV>0 ? (Object.keys(vl).length+' productos · '+totV.toLocaleString('es-AR')+' u · '+etqMes) : 'sin datos (importá el backup)';
+
+  var R=recetas().filter(r=>r.rinde>0&&r.items.some(i=>i.q>0));
+  if(rubro)R=R.filter(r=>prod(r.cod).cat===rubro);
+
+  var puntosMes=puntosServicioMes();
+  var filas=R.map(function(r){
+    var p=prod(r.cod);
+    var c=costoLocal(r.cod,sub);      // todo por unidad individual
+    var pu=p.porUnid||1;
+    var uf=vl[r.cod]||0;              // unidades FÍSICAS vendidas
+    var ganMes=c.margen*uf;          // ganancia/unidad × unidades vendidas
+    // packs vendidos (mirada fábrica): tequeños y pastelitos vienen por pack; empanadas no
+    var vienePack=(p.cat==='TEQUEÑOS'||p.cat==='PASTELITOS');
+    var packs=vienePack?(uf/pu):null;
+    // costo por pack (solo donde aplica): costo/unidad × unidades del pack
+    var costoPack=vienePack?(c.total*pu):null;
+    var precioPack=vienePack?(c.precio*pu):null;
+    return {cod:r.cod,nom:p.nom,cat:p.cat,unidad:p.unidad,pu:pu,esTeq:c.esTeq,
+            costoU:c.total,precioU:c.precio,margenU:c.margen,margenPct:c.margenPct,
+            costoPack:costoPack,precioPack:precioPack,
+            vendidasU:uf,packs:packs,ganMes:ganMes};
+  });
+
+  var s=tablaSort;
+  filas.sort(function(a,b){
+    var va=a[s.col],vb=b[s.col];
+    if(typeof va==='string')return s.dir*va.localeCompare(vb);
+    return s.dir*((va||0)-(vb||0));
+  });
+
+  var totGanMes=filas.reduce((x,f)=>x+f.ganMes,0);
+  var conVenta=filas.filter(f=>f.vendidasU>0);
+  var estrella=conVenta.slice().sort((a,b)=>b.ganMes-a.ganMes)[0];
+  var peor=conVenta.slice().sort((a,b)=>a.margenPct-b.margenPct)[0];
+  document.getElementById('tablaKPI').innerHTML=
+    '<div class="kpi"><div class="kpi-val">$'+$(totGanMes)+'</div><div class="kpi-lbl">Ganancia local del mes</div><div class="kpi-sub">'+SUB_LBL[sub]+' · por unidad</div></div>'+
+    '<div class="kpi"><div class="kpi-val">'+(estrella?estrella.cod:'—')+'</div><div class="kpi-lbl">Más aporta al local</div><div class="kpi-sub">'+(estrella?'$'+$(estrella.ganMes)+' / mes':'importá ventas')+'</div></div>'+
+    (peor&&peor.margenPct<15?'<div class="kpi" style="border:1px solid #e8b0b0;"><div class="kpi-val" style="color:var(--red)">'+peor.cod+'</div><div class="kpi-lbl">⚠ Menos rentable</div><div class="kpi-sub">'+pct(peor.margenPct)+' de margen</div></div>':'');
+
+  var cols=[
+    {k:'cod',t:'Cód',al:'left'},
+    {k:'nom',t:'Producto',al:'left'},
+    {k:'packs',t:'Packs vend.',al:'right'},
+    {k:'vendidasU',t:'Unid. vend.',al:'right'},
+    {k:'costoPack',t:'Costo/pack',al:'right'},
+    {k:'costoU',t:'Costo/u',al:'right'},
+    {k:'precioU',t:'Precio/u',al:'right'},
+    {k:'margenU',t:'Ganancia/u',al:'right'},
+    {k:'margenPct',t:'Margen %',al:'right'},
+    {k:'ganMes',t:'Gan. MES',al:'right'}
+  ];
+  var maxGan=Math.max.apply(null,filas.map(f=>Math.abs(f.ganMes)).concat([1]));
+  var h='<thead><tr>';
+  cols.forEach(function(col){
+    var ar=(s.col===col.k)?(s.dir<0?' ▼':' ▲'):'';
+    h+='<th class="'+(s.col===col.k?'sorted':'')+'" style="text-align:'+col.al+'" onclick="ordenarTabla(\''+col.k+'\')">'+col.t+ar+'</th>';
+  });
+  h+='</tr></thead><tbody>';
+  filas.forEach(function(f){
+    var col=f.margenPct>=25?'#1a8a1a':f.margenPct>=12?'#a87b00':'#c0392b';
+    var badgeTeq=f.esTeq?' <span style="font-size:9px;color:var(--muted)">(pack '+f.pu+'u)</span>':'';
+    var packsTxt=(f.packs!==null&&f.packs>0)?(f.packs%1===0?f.packs.toLocaleString('es-AR'):f.packs.toFixed(1)):'—';
+    h+='<tr>'+
+      '<td><span class="cod">'+f.cod+'</span></td>'+
+      '<td>'+f.nom+badgeTeq+'</td>'+
+      '<td class="num" style="text-align:right;color:'+(f.packs!==null?'var(--ink)':'var(--muted)')+'">'+packsTxt+'</td>'+
+      '<td class="num" style="text-align:right">'+(f.vendidasU?f.vendidasU.toLocaleString('es-AR'):'—')+'</td>'+
+      '<td class="num" style="text-align:right;color:'+(f.costoPack!==null?'var(--ink)':'var(--muted)')+'">'+(f.costoPack!==null?'$'+$(f.costoPack):'—')+'</td>'+
+      '<td class="num" style="text-align:right">$'+$2(f.costoU)+'</td>'+
+      '<td class="num" style="text-align:right">'+(f.precioU>0?'$'+$2(f.precioU):'—')+'</td>'+
+      '<td class="num" style="text-align:right;color:'+(f.margenU>0?'#1a8a1a':'#c0392b')+'">'+(f.precioU>0?'$'+$2(f.margenU):'—')+'</td>'+
+      '<td style="text-align:right;font-weight:700;color:'+col+'">'+(f.precioU>0?pct(f.margenPct):'—')+'</td>'+
+      '<td style="text-align:right">'+(f.ganMes!==0
+          ? '<span class="num" style="color:'+(f.ganMes>0?'#1a8a1a':'#c0392b')+'">$'+$(f.ganMes)+'</span>'+
+            '<br><span class="mini-bar" style="width:'+Math.max(2,Math.abs(f.ganMes)/maxGan*70)+'px;background:'+(f.ganMes>0?'var(--gold)':'var(--red)')+'"></span>'
+          : '—')+'</td>'+
+      '</tr>';
+  });
+  h+='<tr class="tot"><td colspan="9" style="text-align:right">GANANCIA LOCAL DEL MES</td><td style="text-align:right" class="num">$'+$(totGanMes)+'</td></tr>';
+  h+='</tbody>';
+  document.getElementById('tablaResumen').innerHTML=h;
+  document.getElementById('tablaResumen').parentNode.nextElementSibling.innerHTML='Todo <b>por unidad individual</b> (tequeños: precio del pack ÷ unidades). <b>Ganancia del mes</b> = ganancia/u × unidades vendidas. Tocá un encabezado para ordenar.';
+
+  // gráfico de barras: ganancia del mes por producto
+  dibujarGraficoLocal(filas.slice().filter(f=>f.ganMes!==0).sort((a,b)=>b.ganMes-a.ganMes));
+  dibujarDonaCategoria(filas,'vendidasU');
+}
+
+/* Dona de proporción de ventas por categoría, con desglose al tocar.
+   filas: array con {cod,nom,cat,ganMes, y el campo de volumen}.
+   campoVol: nombre del campo de volumen ('vendidasU' en local, 'prodMes' en fábrica). */
+var _donaMetrica='ganancia';  // 'ganancia' | 'unidades'
+var _donaCatSel=null;
+var _donaFilas=[];
+var _donaCampoVol='vendidasU';
+function dibujarDonaCategoria(filas,campoVol){
+  _donaFilas=filas;
+  _donaCampoVol=campoVol||'vendidasU';
+  var cont=document.getElementById('donaCategoria');
+  if(!cont)return;
+  var cv=_donaCampoVol;
+  var conDatos=filas.filter(f=>(f[cv]||0)>0);
+  if(!conDatos.length){cont.innerHTML='';return;}
+  var CATCOL={'TEQUEÑOS':'#FFC72C','PASTELITOS':'#FF8A4C','MINI EMPANADAS':'#3fae6e'};
+  var CATICON={'TEQUEÑOS':'🧀','PASTELITOS':'🫓','MINI EMPANADAS':'🥟'};
+  var cats={};
+  conDatos.forEach(function(f){
+    if(!cats[f.cat])cats[f.cat]={cat:f.cat,ganancia:0,unidades:0,prods:[]};
+    cats[f.cat].ganancia+=f.ganMes;
+    cats[f.cat].unidades+=(f[cv]||0);
+    cats[f.cat].prods.push(f);
+  });
+  var arr=Object.values(cats).sort((a,b)=>b[_donaMetrica]-a[_donaMetrica]);
+  var tot=arr.reduce((a,c)=>a+Math.max(0,c[_donaMetrica]),0)||1;
+  var acum=0, segs=[];
+  arr.forEach(function(c){
+    var val=Math.max(0,c[_donaMetrica]);
+    var frac=val/tot*100;
+    var col=CATCOL[c.cat]||'#999';
+    segs.push(col+' '+acum.toFixed(2)+'% '+(acum+frac).toFixed(2)+'%');
+    acum+=frac;
+  });
+  var grad='conic-gradient('+segs.join(',')+')';
+  var totLbl=(_donaMetrica==='ganancia')?'$'+$(tot):tot.toLocaleString('es-AR');
+  var unidLbl=(_donaMetrica==='ganancia')?'':' u';
+
+  var h='<div class="panel" style="padding:14px;margin-bottom:12px;">';
+  h+='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">';
+  h+='<h2 class="st" style="margin:0;">PROPORCIÓN POR CATEGORÍA</h2>';
+  h+='<div style="display:flex;gap:4px;">'+
+     '<button class="btn-sm" style="'+(_donaMetrica==='ganancia'?'background:var(--gold);color:#111;':'')+'" onclick="setDonaMetrica(\'ganancia\')">💰 Ganancia</button>'+
+     '<button class="btn-sm" style="'+(_donaMetrica==='unidades'?'background:var(--gold);color:#111;':'')+'" onclick="setDonaMetrica(\'unidades\')">📦 Volumen</button>'+
+     '</div></div>';
+  h+='<div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap;">';
+  h+='<div style="position:relative;width:170px;height:170px;flex-shrink:0;">'+
+     '<div style="width:170px;height:170px;border-radius:50%;background:'+grad+';"></div>'+
+     '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:95px;height:95px;background:#fff;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;">'+
+       '<div style="font-size:10px;color:var(--muted);">TOTAL</div>'+
+       '<div style="font-family:Bebas Neue;font-size:17px;color:#111;line-height:1;text-align:center;">'+totLbl+unidLbl+'</div>'+
+     '</div></div>';
+  h+='<div style="flex:1;min-width:200px;">';
+  arr.forEach(function(c){
+    var val=Math.max(0,c[_donaMetrica]);
+    var pctv=Math.round(val/tot*100);
+    var col=CATCOL[c.cat]||'#999';
+    var valLbl=(_donaMetrica==='ganancia')?'$'+$(c.ganancia):c.unidades.toLocaleString('es-AR')+' u';
+    var sel=(_donaCatSel===c.cat);
+    h+='<div onclick="toggleDonaCat(\''+c.cat+'\')" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:7px;margin-bottom:4px;background:'+(sel?'#fff8e6':'transparent')+';border:1px solid '+(sel?'var(--gold)':'transparent')+';">'+
+      '<span style="width:13px;height:13px;border-radius:3px;background:'+col+';flex-shrink:0;"></span>'+
+      '<span style="flex:1;font-weight:700;font-size:13px;">'+(CATICON[c.cat]||'')+' '+c.cat+'</span>'+
+      '<span style="font-family:Bebas Neue;font-size:15px;">'+pctv+'%</span>'+
+      '<span style="font-size:12px;color:var(--muted);width:90px;text-align:right;">'+valLbl+'</span>'+
+      '</div>';
+    if(sel){
+      var campoOrden=(_donaMetrica==='ganancia')?'ganMes':cv;
+      var prods=c.prods.slice().sort((a,b)=>(b[campoOrden]||0)-(a[campoOrden]||0));
+      h+='<div style="padding:4px 9px 8px 30px;">';
+      prods.forEach(function(f){
+        var v=(_donaMetrica==='ganancia')?f.ganMes:(f[cv]||0);
+        var vl2;
+        if(_donaMetrica==='ganancia'){
+          vl2='$'+$(f.ganMes);
+        } else {
+          // volumen en unidades; si es tequeño/pastelito, mostrar packs entre paréntesis
+          var uu=(f[cv]||0);
+          var vienePack=(f.cat==='TEQUEÑOS'||f.cat==='PASTELITOS');
+          var packs=vienePack?Math.round(uu/(f.pu||1)):null;
+          vl2=uu.toLocaleString('es-AR')+' u'+(packs!==null?' <span style="color:var(--muted);font-size:.85em;">('+packs.toLocaleString('es-AR')+' pk)</span>':'');
+        }
+        var subpct=Math.round(Math.max(0,v)/Math.max(1,c[_donaMetrica])*100);
+        h+='<div style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:3px;">'+
+          '<span class="cod" style="width:38px;">'+f.cod+'</span>'+
+          '<span style="flex:1;color:#444;">'+f.nom+'</span>'+
+          '<span style="color:var(--muted);">'+subpct+'%</span>'+
+          '<span style="width:120px;text-align:right;font-family:Bebas Neue;color:'+(v>=0?'#1a8a1a':'var(--red)')+';">'+vl2+'</span>'+
+          '</div>';
+      });
+      h+='</div>';
+    }
+  });
+  h+='</div></div></div>';
+  cont.innerHTML=h;
+}
+function setDonaMetrica(m){_donaMetrica=m;dibujarDonaCategoria(_donaFilas,_donaCampoVol);}
+function toggleDonaCat(cat){_donaCatSel=(_donaCatSel===cat)?null:cat;dibujarDonaCategoria(_donaFilas,_donaCampoVol);}
+
+function dibujarGraficoLocal(filas){
+  var cont=document.getElementById('graficoLocal');
+  if(!cont)return;
+  if(!filas.length){cont.innerHTML='';return;}
+  var CATCOL={'TEQUEÑOS':'#FFC72C','PASTELITOS':'#FF8A4C','MINI EMPANADAS':'#3fae6e'};
+  var maxAbs=Math.max.apply(null,filas.map(f=>Math.abs(f.ganMes)));
+  var h='<h2 class="st">GANANCIA DEL MES POR PRODUCTO</h2>';
+  h+='<div class="panel" style="padding:14px;">';
+  filas.forEach(function(f){
+    var w=Math.abs(f.ganMes)/maxAbs*100;
+    var neg=f.ganMes<0;
+    var barCol=neg?'var(--red)':(CATCOL[f.cat]||'#FFC72C');
+    h+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;">'+
+      '<div style="width:44px;font-size:11px;text-align:right;"><span class="cod">'+f.cod+'</span></div>'+
+      '<div style="flex:1;background:#f0eee6;border-radius:4px;height:22px;position:relative;overflow:hidden;">'+
+        '<div style="width:'+w+'%;height:100%;background:'+barCol+';border-radius:4px;"></div>'+
+        '<span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:#111;">'+f.nom+'</span>'+
+      '</div>'+
+      '<div style="width:100px;text-align:right;font-family:Bebas Neue;font-size:14px;color:'+(neg?'var(--red)':'#1a8a1a')+';">$'+$(f.ganMes)+'</div>'+
+      '<div style="width:44px;text-align:right;font-size:11px;color:var(--muted);">'+pct(f.margenPct)+'</div>'+
+      '</div>';
+  });
+  h+='</div>';
+  cont.innerHTML=h;
+}
+
+/* ===== SIMULADOR DE VOLUMEN (local) — usa datos reales ===== */
+function simVolumenInit(){
+  // volumen de partida: ventas reales del local (mes seleccionado en la tabla), o 15000 por defecto
+  var vl=ventasLocalSel();
+  var totReal=Object.values(vl).reduce(function(a,b){return a+b;},0);
+  var slider=document.getElementById('volSlider');
+  if(slider&&totReal>0){
+    slider.value=Math.min(40000,Math.max(4000,Math.round(totReal/500)*500));
+  }
+  simVolumen();
+}
+function simVolumen(){
+  var slider=document.getElementById('volSlider');
+  if(!slider)return;
+  var vol=parseFloat(slider.value)||15000;
+  document.getElementById('volOut').textContent=vol.toLocaleString('es-AR');
+
+  var L=local();
+  var fTeq=(L.factorTeq!=null?L.factorTeq:1);
+  var fEmp=(L.factorPastEmp!=null?L.factorPastEmp:2.5);
+  var sep=localCostosSeparados();
+
+  // mix real de ventas del local
+  var vl=ventasLocalSel();
+  var totVl=Object.values(vl).reduce(function(a,b){return a+b;},0);
+  var uTeq=0,uOtros=0;
+  if(totVl>0){
+    Object.keys(vl).forEach(function(cod){
+      var p=prod(cod); if(!p)return;
+      if(p.cat==='TEQUEÑOS')uTeq+=vl[cod]; else uOtros+=vl[cod];
+    });
+  } else { uTeq=vol*0.7; uOtros=vol*0.3; }
+  var fracTeq=(uTeq+uOtros>0)?uTeq/(uTeq+uOtros):0.7;
+
+  // FIJOS + SUELDOS (escalonados) se reparten por puntos de freidora
+  var fijoAVol=localFijoAVolumen(vol);
+  var teqU=vol*fracTeq, otrosU=vol*(1-fracTeq);
+  var puntos=teqU*fTeq+otrosU*fEmp;
+  var costoPunto=(puntos>0)?fijoAVol/puntos:0;
+  // VARIABLE por unidad (aceite, servicios) — constante por unidad, sube en total con el volumen
+  var varU=sep.varPorUnid;
+  var sueldosVol=localSueldos(vol);
+  var hayEscalon=(sueldosVol>sep.sueldosBase);
+
+  document.getElementById('volKPI').innerHTML=
+    '<div class="kpi"><div class="kpi-val">$'+$(costoPunto)+'</div><div class="kpi-lbl">Fijo por punto</div><div class="kpi-sub">a '+vol.toLocaleString('es-AR')+' u/mes</div></div>'+
+    '<div class="kpi"><div class="kpi-val">$'+$(varU)+'</div><div class="kpi-lbl">Variable / unidad</div><div class="kpi-sub">aceite + servicios + papel</div></div>'+
+    '<div class="kpi"'+(hayEscalon?' style="border:1px solid var(--gold);"':'')+'><div class="kpi-val"'+(hayEscalon?' style="color:var(--gold);"':'')+'>$'+$(sueldosVol)+'</div><div class="kpi-lbl">Sueldos'+(hayEscalon?' ⬆ +1 empleado':'')+'</div><div class="kpi-sub">umbral '+(L.sueldoUmbral||20000).toLocaleString('es-AR')+' u</div></div>';
+
+  var R=recetas().filter(function(r){return r.rinde>0&&r.items.some(function(i){return i.q>0;});});
+  var filas=R.map(function(r){
+    var p=prod(r.cod);
+    var pu=p.porUnid||1;
+    var esTeq=(p.cat==='TEQUEÑOS');
+    var vienePack=(p.cat==='TEQUEÑOS'||p.cat==='PASTELITOS');
+    var cf=costear(r).total/(vienePack?pu:1);
+    var precioCargado=precioPubDe(r.cod,'salon');
+    var precio=precioCargado/(esTeq?pu:1);
+    if(precio<=0)return null;
+    var fijoU=costoPunto*(esTeq?fTeq:fEmp);   // fijo prorrateado por freidora
+    var margen=precio-cf-fijoU-varU;           // resta también el variable por unidad
+    var margenPct=precio>0?margen/precio*100:0;
+    return {cod:r.cod,nom:p.nom,cat:p.cat,margenPct:margenPct};
+  }).filter(function(x){return x;});
+  filas.sort(function(a,b){return b.margenPct-a.margenPct;});
+
+  function colMargen(m){return m>=40?'#199e70':m>=25?'#c98500':m>=12?'#d95926':'#d03b3b';}
+  var h='';
+  filas.forEach(function(f){
+    var w=Math.max(0,Math.min(100,f.margenPct));
+    var c=colMargen(f.margenPct);
+    h+='<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">'+
+      '<span style="width:44px;font-size:12px;"><span class="cod">'+f.cod+'</span></span>'+
+      '<div style="flex:1;background:#f0eee6;border-radius:4px;height:20px;position:relative;overflow:hidden;">'+
+        '<div style="width:'+w+'%;height:100%;background:'+c+';border-radius:4px;"></div>'+
+        '<span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:11px;color:#111;">'+f.nom+'</span>'+
+      '</div>'+
+      '<span style="width:44px;text-align:right;font-size:13px;font-weight:700;color:'+c+';">'+Math.round(f.margenPct)+'%</span>'+
+      '</div>';
+  });
+  document.getElementById('volBarras').innerHTML=h||'<div style="color:var(--muted);font-size:13px;">Cargá precios públicos en la pestaña LOCAL para ver los márgenes.</div>';
+}
+
+/* ===== ANALISIS ===== */
+function rAnalisis(){
+  simVolumenInit();
+  var sel=document.getElementById('simIns');
+  var cur=sel.value;
+  sel.innerHTML=insumos().map(i=>'<option value="'+i.cod+'">'+i.cod+' — '+i.nom+'</option>').join('');
+  if(cur)sel.value=cur;
+  simular();
+  // peso de insumos
+  var R=recetas().filter(r=>r.rinde>0&&r.items.some(i=>i.q>0));
+  var tot={},gran=0;
+  R.forEach(function(r){desglose(r).forEach(function(d){var v=d.sub/r.rinde;tot[d.cod]=(tot[d.cod]||0)+v;gran+=v;});});
+  var arr=Object.keys(tot).map(k=>({c:k,v:tot[k]})).sort((a,b)=>b.v-a.v);
+  var mx=arr.length?arr[0].v:1;
+  var h='';
+  arr.forEach(function(x){
+    h+='<div class="imp-row"><div class="imp-lbl"><span class="cod">'+x.c+'</span> '+ins(x.c).nom+'</div>'+
+       '<div class="imp-wrap"><div class="imp-fill" style="width:'+Math.max(3,x.v/mx*100)+'%"></div></div>'+
+       '<div class="imp-val">'+pct(gran>0?x.v/gran*100:0)+'</div></div>';
+  });
+  document.getElementById('pesoInsumos').innerHTML=h||'<div class="empty">Sin recetas cargadas.</div>';
+  rSnaps();
+}
+function simular(){
+  var cod=document.getElementById('simIns').value;
+  var p=parseFloat(document.getElementById('simPct').value)||0;
+  var R=recetas().filter(r=>r.rinde>0&&r.items.some(i=>i.q>0));
+  var afectados=[];
+  R.forEach(function(r){
+    var it=r.items.find(x=>x.i===cod);
+    if(!it||!it.q)return;
+    var c=costear(r);
+    var delta=(it.q*cu(cod)*p/100)/r.rinde;
+    afectados.push({cod:r.cod,nom:prod(r.cod).nom,antes:c.total,desp:c.total+delta,pct:c.total>0?delta/c.total*100:0});
+  });
+  if(!afectados.length){document.getElementById('simOut').innerHTML='<div class="empty" style="padding:16px;">Ese insumo no se usa en ninguna receta cargada.</div>';return;}
+  afectados.sort((a,b)=>b.pct-a.pct);
+  var h='<div class="sim-out"><div style="font-size:12px;color:#999;margin-bottom:6px;">Si <b style="color:#FFC72C">'+ins(cod).nom+'</b> varía <b style="color:#FFC72C">'+p+'%</b>:</div>';
+  afectados.forEach(function(a){
+    h+='<div class="sim-line"><span>'+a.cod+' · '+a.nom+'</span><span>$'+$2(a.antes)+' → <b>$'+$2(a.desp)+'</b> ('+(a.pct>=0?'+':'')+pct(a.pct)+')</span></div>';
+  });
+  h+='</div>';
+  document.getElementById('simOut').innerHTML=h;
+}
+function guardarSnapshot(){
+  var nom=prompt('Nombre del snapshot (ej: Junio 2026):');
+  if(!nom)return;
+  var R=recetas().filter(r=>r.rinde>0&&r.items.some(i=>i.q>0));
+  var datos={};
+  R.forEach(function(r){var c=costear(r);datos[r.cod]={mp:c.mp,mo:c.mo,op:c.op,total:c.total};});
+  var ip={};insumos().forEach(function(i){ip[i.cod]=cu(i.cod);});
+  var S=snaps();S.unshift({nom:nom,fecha:new Date().toISOString().slice(0,10),datos:datos,insumos:ip});
+  sv('snaps',S);rSnaps();
+}
+function rSnaps(){
+  var S=snaps();
+  if(!S.length){document.getElementById('snapLista').innerHTML='<div class="empty">Todavía no hay snapshots.</div>';return;}
+  var h='';
+  S.forEach(function(s,i){
+    h+='<div class="panel" style="padding:12px 14px;"><div style="display:flex;justify-content:space-between;align-items:center;">'+
+       '<span style="font-family:Bebas Neue;font-size:17px;letter-spacing:2px;">'+s.nom+'</span>'+
+       '<span style="font-size:11px;color:var(--muted);">'+s.fecha+' <button class="del-x" onclick="delSnap('+i+')">✕</button></span></div>';
+    if(i<S.length-1){
+      var prev=S[i+1];
+      h+='<table class="tbl" style="margin-top:8px;"><thead><tr><th>Producto</th><th>'+prev.nom+'</th><th>'+s.nom+'</th><th>Var.</th></tr></thead><tbody>';
+      Object.keys(s.datos).forEach(function(c){
+        if(!prev.datos[c])return;
+        var a=prev.datos[c].total,b=s.datos[c].total,v=a>0?(b-a)/a*100:0;
+        h+='<tr><td><span class="cod">'+c+'</span></td><td>'+$2(a)+'</td><td class="num">'+$2(b)+'</td>'+
+           '<td style="color:'+(v>0?'var(--red)':'var(--green)')+';font-weight:600;">'+(v>0?'+':'')+pct(v)+'</td></tr>';
+      });
+      h+='</tbody></table>';
+      var subs=[];
+      Object.keys(s.insumos).forEach(function(c){
+        var a=prev.insumos[c],b=s.insumos[c];
+        if(a>0&&Math.abs(b-a)/a>0.001)subs.push({c:c,v:(b-a)/a*100});
+      });
+      if(subs.length){
+        subs.sort((x,y)=>Math.abs(y.v)-Math.abs(x.v));
+        h+='<div style="margin-top:8px;font-size:12px;color:var(--muted);">Insumos que cambiaron: ';
+        subs.slice(0,8).forEach(function(x){h+='<span class="pill" style="color:'+(x.v>0?'#c0392b':'#1a8a1a')+'">'+x.c+' '+(x.v>0?'+':'')+pct(x.v)+'</span>';});
+        h+='</div>';
+      }
+    }
+    h+='</div>';
+  });
+  document.getElementById('snapLista').innerHTML=h;
+}
+function delSnap(i){if(!confirm('¿Eliminar snapshot?'))return;var S=snaps();S.splice(i,1);sv('snaps',S);rSnaps();}
+
+/* ===== MODAL / BACKUP ===== */
+function abrirModal(t,b){document.getElementById('mTit').textContent=t;document.getElementById('mBody').innerHTML=b;document.getElementById('modal').classList.add('open');}
+function cerrarModal(){document.getElementById('modal').classList.remove('open');}
+document.getElementById('modal').addEventListener('click',function(e){if(e.target===this)cerrarModal();});
+function exportar(){
+  var d={insumos:insumos(),recetas:recetas(),fijos:fijos(),precios:precios(),snaps:snaps(),compras:compras(),prodMes:prodMes(),local:local(),preciospub:preciosPub(),bebidas:bebidas(),promos:promos(),ventasLocal:ventasLocal(),ventasMay:ventasMay(),ventasMayMes:ventasMayMes(),ventasLocalMes:ventasLocalMes(),lista:ld('lista',null)||undefined,margenes:margenes()};
+  var b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+  var u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download='TequeOnda_costos_'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+function importar(input){
+  var file=input.files&&input.files[0]; if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var d;
+    try{ d=JSON.parse(e.target.result); }catch(err){ alert('Archivo inválido: no se pudo leer el JSON.'); input.value=''; return; }
+    var claves=['insumos','recetas','fijos','precios','snaps','compras','prodMes','local','preciospub','bebidas','promos','ventasLocal','ventasMay','ventasMayMes','ventasLocalMes','lista','margenes'];
+    var restauradas=[];
+    claves.forEach(function(k){
+      if(d[k]!==undefined && d[k]!==null){ sv(k,d[k]); restauradas.push(k); }
+    });
+    if(!restauradas.length){ alert('El archivo no contiene datos reconocibles.'); input.value=''; return; }
+    alert('Restaurado correctamente:\n'+restauradas.join(', ')+'\n\nLo que el backup no incluía se mantiene como estaba.');
+    input.value='';
+    go(0);
+  };
+  reader.readAsText(file);
+}
+
+/* ================= LISTA DE PRECIOS PARA ENVIAR ================= */
+var LS_TIT={externo:'LISTA DE PRECIOS MAYORISTA',franquicia:'LISTA DE PRECIOS FRANQUICIAS',local:'PRECIOS DE TRANSFERENCIA · LOCAL PROPIO'};
+var LS_DET={
+ TO:'12 unidades · 9 cm · extra queso',
+ TF:'25 unidades · 6 cm · formato finger food',
+ TJQ:'12 unidades · 9 cm',
+ TYO:'5 unidades · plátano y queso',
+ TNU:'12 unidades · postre',
+ TPA:'12 unidades · con salchicha',
+ TPC:'12 unidades · salchicha y cheddar',
+ PME:'Pack × 6 · carne mechada', PMO:'Pack × 6 · carne molida', PPO:'Pack × 6 · pollo',
+ PPZ:'Pack × 6 · pizza', PQ:'Pack × 6 · queso', PPA:'Pack × 6 · papa y queso', PJQ:'Pack × 6 · jamón y queso',
+ EME:'Mini · carne mechada', EMO:'Mini · carne molida', EPO:'Mini · pollo', EJQ:'Mini · jamón y queso',
+ EQ:'Mini · queso', EDM:'Mini · dominó (queso y porotos)', EPA:'Mini · pabellón'
+};
+var LS_CATCOL={'TEQUEÑOS':'#FFC72C','PASTELITOS':'#FF8A4C','MINI EMPANADAS':'#3fae6e'};
+var LS_CATLBL={'TEQUEÑOS':'TEQUEÑOS','PASTELITOS':'PASTELITOS','MINI EMPANADAS':'MINI EMPANADAS'};
+var LS_EMO={'TEQUEÑOS':'🧀','PASTELITOS':'🥟','MINI EMPANADAS':'🌽'};
+var LS_PIE_DEF={
+ externo:'Precios sin IVA · Producto congelado, listo para freír u hornear.\nEnvío sin cargo en CABA desde 20 packs · Entrega en 24/48 h.\nPedido mínimo 10 packs · Transferencia o efectivo.',
+ franquicia:'Precio estándar de abastecimiento a franquicias, sin IVA.\nEntrega semanal programada · Producto congelado.\nLos precios se revisan trimestralmente.',
+ local:'Precio de transferencia de fábrica al local propio.\nDocumento interno · no distribuir.'
+};
+var LS_CON_DEF={
+ externo:'Pedidos por WhatsApp: +54 9 11 5152 2312\ntequeonda.com.ar/mayorista',
+ franquicia:'Abastecimiento a franquicias · WhatsApp: +54 9 11 5152 2312\ntequeonda.com.ar',
+ local:'Teque Onda · documento interno de dirección'
+};
+var LISTA_DEF={
+ canal:'externo', esc:'todas', titulo:'', vigencia:'', porUnidad:true, mostrarCod:false,
+ excluir:{}, detalles:{}, pie:{}, contacto:{}
+};
+function listaCfg(){
+  var c=ld('lista',null); if(!c)c=JSON.parse(JSON.stringify(LISTA_DEF));
+  Object.keys(LISTA_DEF).forEach(function(k){if(c[k]===undefined)c[k]=JSON.parse(JSON.stringify(LISTA_DEF[k]));});
+  if(!c.excluir)c.excluir={}; if(!c.detalles)c.detalles={};
+  // migración: pie/contacto pasaron de texto único a texto por canal
+  if(typeof c.pie==='string'){var v=c.pie;c.pie={externo:v};}
+  if(typeof c.contacto==='string'){var w=c.contacto;c.contacto={externo:w};}
+  return c;
+}
+function lsPieDe(c){return (c.pie[c.canal]!==undefined?c.pie[c.canal]:LS_PIE_DEF[c.canal]);}
+function lsConDe(c){return (c.contacto[c.canal]!==undefined?c.contacto[c.canal]:LS_CON_DEF[c.canal]);}
+function lsSet(k,v){var c=listaCfg();c[k]=v;sv('lista',c);rLista();}
+function lsSetCanal(k,v){var c=listaCfg();c[k][c.canal]=v;sv('lista',c);rLista();}
+function lsToggleProd(cod){var c=listaCfg();c.excluir[cod]=!c.excluir[cod];sv('lista',c);rLista();}
+function lsDetalle(cod,v){var c=listaCfg();c.detalles[cod]=v;sv('lista',c);lsDibujar();}
+function lsDetDe(cod){var c=listaCfg();return (c.detalles[cod]!==undefined?c.detalles[cod]:(LS_DET[cod]||''));}
+function lsMesActual(){var M=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];var d=new Date();return M[d.getMonth()]+' '+d.getFullYear();}
+
+/* arma los datos de la lista según el canal elegido */
+function lsDatos(){
+  var c=listaCfg();
+  var escs = (c.canal==='externo') ? (c.esc==='todas'?ESCALAS.slice():[c.esc]) : [null];
+  var grupos=[];
+  ['TEQUEÑOS','PASTELITOS','MINI EMPANADAS'].forEach(function(cat){
+    var items=[];
+    PRODS.filter(function(p){return p.cat===cat;}).forEach(function(p){
+      var ps = escs.map(function(e){return precioDe(p.cod, e||'50+', c.canal);});
+      if(!ps.some(function(v){return v>0;}))return;             // sin precio: no entra
+      // único si el canal no tiene escala, o si las escalas dan todas el mismo número
+      var uni = (c.canal!=='externo') || modoExterno(p.cod)!=='escala' ||
+                ps.every(function(v){return v===ps[0];});
+      if(c.excluir[p.cod])return;
+      items.push({p:p, ps:ps, unico:uni});
+    });
+    if(items.length)grupos.push({cat:cat,items:items});
+  });
+  return {cfg:c, escs:escs, grupos:grupos,
+          titulo:(c.titulo||LS_TIT[c.canal]),
+          vigencia:(c.vigencia||lsMesActual())};
+}
+
+/* ---------- render de la pantalla de configuración ---------- */
+function rLista(){
+  var c=listaCfg();
+  document.getElementById('lsCanal').value=c.canal;
+  document.getElementById('lsEsc').value=c.esc;
+  document.getElementById('wLsEsc').style.display=(c.canal==='externo'?'':'none');
+  document.getElementById('lsTit').value=c.titulo; document.getElementById('lsTit').placeholder=LS_TIT[c.canal];
+  document.getElementById('lsVig').value=c.vigencia; document.getElementById('lsVig').placeholder=lsMesActual();
+  document.getElementById('lsPorU').checked=!!c.porUnidad;
+  document.getElementById('lsCod').checked=!!c.mostrarCod;
+  document.getElementById('lsPie').value=lsPieDe(c);
+  document.getElementById('lsCon').value=lsConDe(c);
+  document.getElementById('lsAviso').innerHTML = c.canal==='local'
+    ? '<div class="note" style="background:#fdecec;border:1px solid #e8b0b0;color:#8a2020;font-size:12px;margin:0 0 10px;"><b>⚠ Uso interno.</b> Son precios de transferencia al local propio. No los mandes a un cliente mayorista.</div>'
+    : (c.canal==='franquicia'
+      ? '<div class="note" style="background:#f1f0fb;border:1px solid #c9c4ee;font-size:12px;margin:0 0 10px;">Lista para <b>franquiciados</b>. Precio estándar, sin escala por volumen.</div>' : '');
+
+  // lista de productos
+  var h='', dentro=0, sinPrecio=[];
+  ['TEQUEÑOS','PASTELITOS','MINI EMPANADAS'].forEach(function(cat){
+    var filas='';
+    PRODS.filter(function(p){return p.cat===cat;}).forEach(function(p){
+      var escs=(c.canal==='externo')?(c.esc==='todas'?ESCALAS:[c.esc]):[null];
+      var ps=escs.map(function(e){return precioDe(p.cod,e||'50+',c.canal);});
+      var tiene=ps.some(function(v){return v>0;});
+      if(!tiene){sinPrecio.push(p.cod);return;}
+      var on=!c.excluir[p.cod]; if(on)dentro++;
+      var pr=ps.filter(function(v){return v>0;});
+      var rango = pr.length>1 && Math.min.apply(null,pr)!==Math.max.apply(null,pr)
+        ? '$'+$(Math.min.apply(null,pr))+'–$'+$(Math.max.apply(null,pr)) : '$'+$(pr[0]);
+      filas+='<div style="display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border-bottom:1px solid #eceae1;'+(on?'':'opacity:.42;')+'">'+
+        '<input type="checkbox" style="width:auto;margin-top:3px;" '+(on?'checked':'')+' onchange="lsToggleProd(\''+p.cod+'\')">'+
+        '<div style="flex:1;min-width:0;">'+
+          '<div style="font-size:13px;font-weight:600;">'+p.nom+' <span style="color:var(--muted);font-weight:400;font-size:11px;">'+p.cod+'</span></div>'+
+          '<input value="'+String(lsDetDe(p.cod)).replace(/"/g,'&quot;')+'" onchange="lsDetalle(\''+p.cod+'\',this.value)" style="font-size:11px;padding:4px 6px;margin-top:4px;color:var(--muted);height:auto;">'+
+        '</div>'+
+        '<div style="font-family:Bebas Neue;font-size:17px;white-space:nowrap;color:var(--green);">'+rango+'</div>'+
+      '</div>';
+    });
+    if(filas)h+='<h2 class="st" style="font-size:13px;margin-top:12px;border-bottom-color:'+LS_CATCOL[cat]+';">'+cat+'</h2><div class="panel" style="padding:0;">'+filas+'</div>';
+  });
+  document.getElementById('lsProds').innerHTML=h||'<div class="empty">Ningún producto tiene precio cargado en este canal. Cargalos en COSTOS → ✎ Editar precios.</div>';
+  document.getElementById('lsCuenta').textContent=dentro+' en la lista'+(sinPrecio.length?' · '+sinPrecio.length+' sin precio':'');
+  lsDibujar();
+}
+
+/* ---------- dibujo del PNG ---------- */
+function lsWrap(ctx,txt,max){
+  var out=[],ln='';
+  String(txt||'').split(' ').forEach(function(w){
+    var t=ln?ln+' '+w:w;
+    if(ctx.measureText(t).width>max&&ln){out.push(ln);ln=w;}else ln=t;
+  });
+  if(ln)out.push(ln); return out;
+}
+function lsRoundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);
+  ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+var LS_FONTSOK=false;
+function lsFuentes(){
+  if(LS_FONTSOK||!document.fonts)return Promise.resolve();
+  return Promise.all([
+    document.fonts.load('700 60px "Bebas Neue"'),
+    document.fonts.load('600 30px "Fira Sans"'),
+    document.fonts.load('400 22px "Fira Sans"'),
+    document.fonts.load('600 22px "Oswald"')
+  ]).then(function(){LS_FONTSOK=true;}).catch(function(){});
+}
+function lsDibujar(){
+  var cv=document.getElementById('lsCanvas'); if(!cv)return;
+  lsFuentes().then(function(){lsPintar(cv);});
+}
+function lsPintar(cv){
+  var D=lsDatos(), c=D.cfg;
+  var W=1080, M=46;
+  var nEsc=D.escs.length;
+  var colW = nEsc>1 ? 152 : 210;
+  var precioBlockW = colW*nEsc;
+  var xPrecio0 = W-M-precioBlockW;
+  var HEAD=196, FRANJA=9, CATH=54, ROW=(c.porUnidad?84:70), ESCH=(nEsc>1?44:0);
+
+  // medir pie
+  var tmp=document.createElement('canvas').getContext('2d');
+  tmp.font='400 21px "Fira Sans", sans-serif';
+  var pieLn=[],conLn=[];
+  String(lsPieDe(c)||'').split('\n').forEach(function(l){pieLn=pieLn.concat(lsWrap(tmp,l,W-M*2));});
+  String(lsConDe(c)||'').split('\n').forEach(function(l){conLn=conLn.concat(lsWrap(tmp,l,W-M*2));});
+  var PIEH = 26 + pieLn.length*30 + 22;
+  var CONH = 26 + conLn.length*32 + 30;
+
+  var H=HEAD+FRANJA+ESCH+18;
+  D.grupos.forEach(function(g){H+=CATH+g.items.length*ROW+14;});
+  H+=PIEH+CONH;
+
+  var dpr=2;
+  cv.width=W*dpr; cv.height=H*dpr; cv.style.width='100%';
+  var ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
+  ctx.textBaseline='alphabetic';
+
+  // fondo
+  ctx.fillStyle='#f4f3ee'; ctx.fillRect(0,0,W,H);
+
+  // header negro
+  ctx.fillStyle='#111'; ctx.fillRect(0,0,W,HEAD);
+  ctx.fillStyle='#FFC72C'; ctx.font='60px "Bebas Neue", sans-serif';
+  ctx.letterSpacing='5px';
+  ctx.fillText('TEQUE ONDA',M,84);
+  ctx.letterSpacing='0px';
+  ctx.fillStyle='#199e70'; ctx.font='27px "Bebas Neue", sans-serif'; ctx.letterSpacing='2px';
+  ctx.fillText(D.titulo.toUpperCase(),M,120);
+  ctx.letterSpacing='0px';
+  ctx.fillStyle='#8d8d8d'; ctx.font='400 20px "Fira Sans", sans-serif';
+  ctx.fillText('Vigencia: '+D.vigencia,M,152);
+  ctx.fillStyle='#666'; ctx.font='400 18px "Fira Sans", sans-serif';
+  ctx.fillText('Comida venezolana artesanal · producción propia en Buenos Aires',M,178);
+  if(c.canal==='local'){
+    ctx.fillStyle='#c0392b'; ctx.font='24px "Bebas Neue", sans-serif'; ctx.textAlign='right';
+    ctx.fillText('USO INTERNO',W-M,84); ctx.textAlign='left';
+  }
+  ctx.fillStyle='#FFC72C'; ctx.fillRect(0,HEAD,W,FRANJA);
+
+  var y=HEAD+FRANJA+18;
+
+  // encabezado de escalas
+  if(nEsc>1){
+    ctx.fillStyle='#8d8d8d'; ctx.font='400 15px "Fira Sans", sans-serif';
+    ctx.fillText('Precio por volumen (packs por pedido)',M,y+26);
+    ctx.textAlign='center'; ctx.font='19px "Bebas Neue", sans-serif'; ctx.fillStyle='#111';
+    D.escs.forEach(function(e,i){ ctx.fillText(ESC_LBL[e].toUpperCase(),xPrecio0+colW*i+colW/2,y+28); });
+    ctx.textAlign='left'; y+=ESCH;
+  }
+
+  D.grupos.forEach(function(g){
+    // barra de categoría
+    ctx.fillStyle=LS_CATCOL[g.cat]; lsRoundRect(ctx,M,y,W-M*2,CATH-10,8); ctx.fill();
+    ctx.fillStyle='#111'; ctx.font='30px "Bebas Neue", sans-serif'; ctx.letterSpacing='3px';
+    ctx.fillText(LS_CATLBL[g.cat],M+18,y+32); ctx.letterSpacing='0px';
+    y+=CATH;
+
+    // bloque blanco continuo detrás de los productos de la categoría
+    ctx.fillStyle='#ffffff'; lsRoundRect(ctx,M,y-10,W-M*2,g.items.length*ROW+6,8); ctx.fill();
+
+    g.items.forEach(function(it,idx){
+      if(idx>0){ ctx.fillStyle='#eceae1'; ctx.fillRect(M+18,y-10,W-M*2-36,1); }
+      var tx=M+18;
+      if(c.mostrarCod){
+        ctx.fillStyle='#9b9b9b'; ctx.font='600 17px "Oswald", sans-serif';
+        ctx.fillText(it.p.cod,tx,y+18); tx+=ctx.measureText(it.p.cod).width+12;
+      }
+      ctx.fillStyle='#111'; ctx.font='600 27px "Fira Sans", sans-serif';
+      ctx.fillText(it.p.nom,tx,y+20);
+      var det=lsDetDe(it.p.cod);
+      if(det){ ctx.fillStyle='#8d8d8d'; ctx.font='400 19px "Fira Sans", sans-serif'; ctx.fillText(det,M+18,y+46); }
+
+      ctx.textAlign='center';
+      if(it.unico){
+        var cx=xPrecio0+precioBlockW/2;
+        ctx.fillStyle='#0a8f28'; ctx.font='34px "Bebas Neue", sans-serif';
+        ctx.fillText('$'+$(it.ps[0]),cx,y+22);
+        if(c.porUnidad&&it.p.porUnid>1){
+          ctx.fillStyle='#8d8d8d'; ctx.font='400 17px "Fira Sans", sans-serif';
+          ctx.fillText('$'+$(it.ps[0]/it.p.porUnid)+' c/u',cx,y+46);
+        }else if(c.porUnidad){
+          ctx.fillStyle='#8d8d8d'; ctx.font='400 17px "Fira Sans", sans-serif';
+          ctx.fillText('por unidad',cx,y+46);
+        }
+      }else{
+        it.ps.forEach(function(v,i){
+          var cx=xPrecio0+colW*i+colW/2;
+          ctx.fillStyle=(i===it.ps.length-1?'#0a8f28':'#111'); ctx.font='31px "Bebas Neue", sans-serif';
+          ctx.fillText(v>0?'$'+$(v):'—',cx,y+22);
+          if(c.porUnidad&&v>0&&it.p.porUnid>1){
+            ctx.fillStyle='#8d8d8d'; ctx.font='400 16px "Fira Sans", sans-serif';
+            ctx.fillText('$'+$(v/it.p.porUnid)+' c/u',cx,y+44);
+          }
+        });
+      }
+      ctx.textAlign='left';
+      y+=ROW;
+    });
+    y+=14;
+  });
+
+  // pie de condiciones
+  ctx.fillStyle='#efeade'; lsRoundRect(ctx,M,y,W-M*2,PIEH-14,10); ctx.fill();
+  ctx.fillStyle='#5a5a5a'; ctx.font='400 21px "Fira Sans", sans-serif';
+  var py=y+38; pieLn.forEach(function(l){ctx.fillText(l,M+20,py);py+=30;});
+  y+=PIEH;
+
+  // banda de contacto
+  ctx.fillStyle='#111'; ctx.fillRect(0,y,W,H-y);
+  ctx.fillStyle='#FFC72C'; ctx.fillRect(0,y,W,5);
+  ctx.fillStyle='#fff'; ctx.font='400 21px "Fira Sans", sans-serif';
+  var cy=y+48; conLn.forEach(function(l){ctx.fillText(l,M,cy);cy+=32;});
+  return cv;
+}
+
+/* ---------- salidas ---------- */
+function lsNombreArchivo(ext){
+  var c=listaCfg(), n={externo:'Mayorista',franquicia:'Franquicias',local:'Interno'}[c.canal];
+  return 'TequeOnda_Precios_'+n+'_'+new Date().toISOString().slice(0,10)+'.'+ext;
+}
+function lsBlob(){
+  return new Promise(function(res){
+    lsFuentes().then(function(){
+      var cv=document.getElementById('lsCanvas'); lsPintar(cv);
+      cv.toBlob(function(b){res(b);},'image/png');
+    });
+  });
+}
+function lsDescargarPNG(){
+  lsBlob().then(function(b){
+    var u=URL.createObjectURL(b),a=document.createElement('a');
+    a.href=u;a.download=lsNombreArchivo('png');document.body.appendChild(a);a.click();
+    document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u);},1000);
+  });
+}
+function lsCompartir(){
+  lsBlob().then(function(b){
+    var f=new File([b],lsNombreArchivo('png'),{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      navigator.share({files:[f],title:'Teque Onda · Lista de precios'}).catch(function(){});
+    }else{
+      alert('Tu navegador no permite compartir directo. Descargo el PNG y lo adjuntás al chat.');
+      lsDescargarPNG();
+    }
+  });
+}
+function lsPDF(){
+  lsFuentes().then(function(){
+    var cv=document.getElementById('lsCanvas'); lsPintar(cv);
+    var img=cv.toDataURL('image/png');
+    var w=window.open('','_blank');
+    if(!w){alert('El navegador bloqueó la ventana. Permití las ventanas emergentes y probá de nuevo.');return;}
+    w.document.write('<html><head><title>'+lsNombreArchivo('pdf')+'</title>'+
+      '<style>@page{size:A4;margin:8mm;}body{margin:0;}img{width:100%;display:block;}</style></head>'+
+      '<body><img src="'+img+'"></body></html>');
+    w.document.close();
+    setTimeout(function(){w.focus();w.print();},600);
+  });
+}
+function lsCopiarTexto(){
+  var D=lsDatos(), c=D.cfg, t='';
+  t+='*TEQUE ONDA · '+D.titulo.toUpperCase()+'*\n';
+  t+='_Vigencia: '+D.vigencia+'_\n';
+  D.grupos.forEach(function(g){
+    t+='\n'+LS_EMO[g.cat]+' *'+LS_CATLBL[g.cat]+'*\n';
+    g.items.forEach(function(it){
+      var det=lsDetDe(it.p.cod);
+      t+='• '+it.p.nom+(det?' ('+det+')':'')+' — ';
+      if(it.unico){
+        t+='$'+$(it.ps[0]);
+        if(c.porUnidad&&it.p.porUnid>1)t+=' ($'+$(it.ps[0]/it.p.porUnid)+' c/u)';
+      }else{
+        t+=it.ps.map(function(v,i){return ESC_LBL[D.escs[i]]+': $'+$(v);}).join(' · ');
+      }
+      t+='\n';
+    });
+  });
+  var _p=lsPieDe(c),_c=lsConDe(c);
+  if(_p)t+='\n'+_p+'\n';
+  if(_c)t+='\n'+_c+'\n';
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(function(){alert('Lista copiada. Pegala en WhatsApp.');},
+      function(){abrirModal('Lista en texto','<textarea rows="18" style="font-size:12px;">'+t+'</textarea>');});
+  }else{
+    abrirModal('Lista en texto','<textarea rows="18" style="font-size:12px;">'+t+'</textarea>');
+  }
+}
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ===== COSTOS EN LA BASE CENTRAL =====
+   Esta página es pública, por eso NO lleva datos adentro: insumos, recetas y sueldos se leen de la base al entrar
+   y quedan solo en memoria. Guarda sola. Cada guardado lleva número de versión: si otro equipo guardó antes, no pisa. */
+var SB_URL='https://udygwhekniczimieqxgv.supabase.co',SB_KEY='sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3';
+var sb=null;try{if(window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY);}catch(e){sb=null;}
+var cvVersion=0,cvTimer=null,cvGuardando=false,cvConflicto=false,cvUid=null;
+var MARG_DEF={'10-19':25,'20-49':20,'50+':15,u:20};
+/* sixpacks: mismo producto en otro tamaño de pack */
+var SIXPACK={T0X6:{de:'TO',u:6},TPCX6:{de:'TPC',u:6},TPA6:{de:'TPA',u:6}};
+function cvEl(i){return document.getElementById(i);}
+function cvEstado(t,cls,btn){var e=cvEl('cvBar');e.className='cv-bar '+(cls||'');cvEl('cvTxt').textContent=t;cvEl('cvBtn').innerHTML=btn||'';}
+function cvGate(on,msg){cvEl('cvGate').style.display=on?'flex':'none';cvEl('cvMsg').textContent=msg||'';}
+function margenes(){var m=ld('margenes',{}),o={};Object.keys(MARG_DEF).forEach(function(k){o[k]=m[k]===undefined?MARG_DEF[k]:m[k];});return o;}
+function setMargen(k,v){var m=margenes(),n=parseFloat(v);if(!(n>=0&&n<90))return;m[k]=n;sv('margenes',m);rCostos();}
+function sugerido(costo,k){var m=margenes()[k];return costo>0?Math.ceil(costo/(1-m/100)/50)*50:0;}
+function sugeridosTodos(){
+  var L=[],por={};
+  function add(cod,c){if(!(c>0)||!isFinite(c))return;var s={};['10-19','20-49','50+','u'].forEach(function(k){s[k]=sugerido(c,k);});L.push({codigo:cod,costo:Math.round(c*100)/100,sugeridos:s});}
+  recetas().forEach(function(r){if(r.rinde>0&&r.items.some(function(i){return i.q>0;})){var c=costear(r);por[r.cod]=c;add(r.cod,c.total);}});
+  Object.keys(SIXPACK).forEach(function(k){var x=SIXPACK[k],c=por[x.de];if(!c)return;
+    var bolsa=cu('BOL'),f=x.u/piezasPorUnidadVenta(x.de);add(k,(c.mp-bolsa)*f+bolsa+(c.mo+c.op)*f);});
+  return L;
+}
+function cvCambio(){
+  if(!CARGADO||cvConflicto)return;
+  _cambiosSinBackup=true;cvEstado('Cambios sin guardar...','warn');
+  clearTimeout(cvTimer);cvTimer=setTimeout(cvGuardar,1500);
+}
+function cvDatos(){var d={};Object.keys(MEM).forEach(function(k){d[k]=JSON.parse(MEM[k]);});return d;}
+function cvGuardar(){
+  if(!CARGADO||cvConflicto)return Promise.resolve();
+  if(cvGuardando){clearTimeout(cvTimer);cvTimer=setTimeout(cvGuardar,800);return Promise.resolve();}
+  var d=cvDatos();
+  if(!Array.isArray(d.insumos)||!d.insumos.length||!Array.isArray(d.recetas)||!d.recetas.length){cvEstado('La base todavía no tiene costos: tocá Restaurar y elegí tu backup','warn');return Promise.resolve();}
+  cvGuardando=true;var foto=JSON.stringify(MEM);cvEstado('Guardando...','warn');
+  return sb.rpc('guardar_costos',{p_datos:d,p_sugeridos:sugeridosTodos(),p_version:cvVersion}).then(function(r){
+    cvGuardando=false;
+    if(r.error){
+      if(/más nuevos/.test(r.error.message||'')){cvConflicto=true;cvEstado('Otro equipo guardó costos más nuevos. Bajá un Backup si querés conservar lo tuyo.','err','<button onclick="cvTraerOtra()">Traer los de la base</button>');return;}
+      cvEstado('No se pudo guardar: '+(r.error.message||'sin conexión')+'. No cierres la página.','err','<button onclick="cvGuardar()">Reintentar</button>');return;
+    }
+    cvVersion=r.data;
+    if(JSON.stringify(MEM)===foto){_cambiosSinBackup=false;cvOk();}else cvTimer=setTimeout(cvGuardar,300);
+  },function(){cvGuardando=false;cvEstado('Sin conexión: no se guardó. No cierres la página.','err','<button onclick="cvGuardar()">Reintentar</button>');});
+}
+function cvOk(){var d=new Date();cvEstado('Guardado en la base '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),'ok','<button onclick="cvSalir()">Salir</button>');}
+function cvTraerOtra(){if(confirm('Se reemplaza lo que ves por lo que está en la base. ¿Seguir?')){cvConflicto=false;_cambiosSinBackup=false;cvTraer();}}
+function cvTraer(){
+  clearTimeout(cvTimer);cvEstado('Leyendo la base...','warn');
+  return Promise.all([sb.from('costos_estado').select('datos,version').eq('id',1).maybeSingle(),sb.from('may_precios').select('codigo,escala,valor')]).then(function(rs){
+    if(rs[0].error||rs[1].error){CARGADO=false;cvGate(true,'No se pudo leer la base. Recargá la página para probar de nuevo.');return;}
+    MEM={};PRECIO_MAY={};
+    (rs[1].data||[]).forEach(function(x){var p=PRECIO_MAY[x.codigo]=PRECIO_MAY[x.codigo]||{modo:x.escala?'escala':'unico',p:{}};p.p[x.escala||'u']=Number(x.valor);});
+    var e=rs[0].data;cvVersion=e?e.version:0;
+    if(e)Object.keys(e.datos).forEach(function(k){MEM[k]=JSON.stringify(e.datos[k]);});
+    CARGADO=true;cvGate(false);
+    if(e)cvOk();else cvEstado('La base todavía no tiene costos: tocá Restaurar y elegí tu backup','warn','<button onclick="cvSalir()">Salir</button>');
+    go(e?4:0);
+  },function(){CARGADO=false;cvGate(true,'Sin conexión. Recargá la página cuando tengas internet.');});
+}
+function cvSesion(s){
+  var u=s&&s.user;
+  if(!u){cvUid=null;MEM={};CARGADO=false;cvGate(true);return;}
+  if(cvUid===u.id&&CARGADO)return;
+  sb.from('equipo').select('rol,activo').eq('user_id',u.id).maybeSingle().then(function(r){
+    if(r.error){cvGate(true,'No se pudo comprobar tu usuario. Recargá la página.');return;}
+    if(!r.data||r.data.rol!=='admin'||r.data.activo===false){cvGate(true,'Este usuario no tiene acceso a Costos.');return;}
+    cvUid=u.id;cvTraer();
+  });
+}
+function cvEntrar(){
+  var m=cvEl('cvMail').value.trim(),p=cvEl('cvPass').value;
+  if(!m||!p){cvEl('cvMsg').textContent='Completá email y contraseña.';return;}
+  cvEl('cvMsg').textContent='Entrando...';
+  sb.auth.signInWithPassword({email:m,password:p}).then(function(r){
+    if(r.error){cvEl('cvMsg').textContent='No se pudo entrar: revisá email y contraseña.';return;}
+    cvEl('cvPass').value='';cvSesion(r.data.session);
+  });
+}
+function cvSalir(){if(_cambiosSinBackup&&!confirm('Hay cambios sin guardar. ¿Salir igual?'))return;_cambiosSinBackup=false;sb.auth.signOut().then(function(){location.reload();});}
+cvEl('cvPass').addEventListener('keydown',function(e){if(e.key==='Enter')cvEntrar();});
+if(!sb)cvGate(true,'No se pudo conectar con la base. Revisá internet y recargá.');
+else sb.auth.getSession().then(function(r){cvSesion(r.data&&r.data.session);});
+</script>
+
+</body>
+</html>
