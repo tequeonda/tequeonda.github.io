@@ -4,11 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Mayoristas · PRUEBA · Teque Onda</title>
+<link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#111111">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Mayoristas prueba">
+<meta name="apple-mobile-web-app-title" content="Mayoristas">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
@@ -246,6 +247,30 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
 .dtitle{font-family:Bebas Neue,sans-serif;font-size:20px;letter-spacing:2px;color:var(--ink);margin-bottom:3px;}
 .dsub{font-size:11px;color:var(--muted);margin-bottom:14px;}
 </style>
+<style id="lpCss">
+.lp{width:820px;background:#f4f3ee;color:#1a1a1a;font-family:'Fira Sans',sans-serif}
+.lp-h{background:#111;color:#fff;border-bottom:8px solid #FFC72C;padding:22px 30px;display:flex;align-items:center;gap:22px}
+.lp-h img{width:106px;height:106px;background:#fff;border-radius:50%}
+.lp-t{font-family:'Bebas Neue',sans-serif;font-size:40px;line-height:1.1;letter-spacing:2px;color:#FFC72C}
+.lp-s{font-size:15px;color:#ddd;margin-top:4px}
+.lp-b{padding:22px 30px 28px}
+.lp-r{display:grid;gap:8px;align-items:start;padding:12px 14px}
+.lp-g .lp-r+.lp-r{border-top:1px solid #e6e4db}
+.lp-e{padding:0 14px 8px;font-size:14px;color:#5f5f5f}
+.lp-e b{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:17px;color:#111;text-align:center}
+.lp-c{background:#FFC72C;color:#111;font-family:'Bebas Neue',sans-serif;font-size:27px;letter-spacing:3px;padding:7px 16px 5px;border-radius:8px 8px 0 0}
+.lp-g{background:#fff;border-radius:0 0 8px 8px;margin-bottom:18px}
+.lp-n{font-size:22px;font-weight:600;line-height:1.2}.lp-n i{font-family:'Oswald',sans-serif;font-style:normal;font-size:14px;font-weight:600;color:#767676;margin-right:9px}
+.lp-d{font-size:15px;color:#5f5f5f;margin-top:3px}
+.lp-p{font-family:'Bebas Neue',sans-serif;font-size:28px;line-height:1.05;text-align:center}.lp-p.v{color:#0a8f28}
+.lp-p small{display:block;font-family:'Fira Sans',sans-serif;font-size:13px;color:#5f5f5f;margin-top:3px}
+.lp-f{background:#ebe8db;border-radius:8px;padding:16px 20px;font-size:15px;line-height:1.5;color:#444}.lp-f b{display:block;margin-top:6px;color:#111}
+</style>
+<style>
+.sug{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;color:var(--muted);padding:2px 2px 0}.sug b{color:var(--green)}.sug b.neg{color:var(--red)}
+.ls-ck{display:flex;align-items:center;gap:8px;font-size:14px;padding:5px 0}.ls-ck input,.ls-row label input{width:18px;height:18px;padding:0;-webkit-appearance:auto;appearance:auto}
+.ls-row{padding:9px 0;border-bottom:1px solid var(--border)}.ls-row label{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:6px}
+</style>
 </head>
 <body>
 
@@ -367,6 +392,7 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
   </div>
   <button class="btn-p" id="btnDL">⬇ DESCARGAR PNG — WHATSAPP</button>
   <button class="btn-s" id="btnPrint">🖨 IMPRIMIR TICKET</button>
+  <button class="btn-s" id="btnRemito">📄 IMPRIMIR REMITO A4</button>
   <button class="btn-g" id="btnBack">← NUEVA ORDEN</button>
   <div id="ticket">
     <div class="tc tl">TEQUE ONDA</div>
@@ -541,7 +567,10 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
 <!-- PRECIOS -->
 <div class="page" id="pg5">
   <h2 class="st">CONFIGURACIÓN DE PRECIOS</h2>
-  <p style="font-size:12px;color:var(--muted);margin-bottom:16px;">Los cambios se guardan automáticamente y aplican a todas las órdenes nuevas.</p>
+  <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Los cambios se guardan automáticamente y aplican a todas las órdenes nuevas.</p>
+  <div id="precBase" class="prec-base warn">💲 Precios: entrá a la base central para guardarlos ahí</div>
+  <button class="btn-p" style="margin-bottom:12px" onclick="abrirLista()">📄 ARMAR LISTA PARA CLIENTES</button>
+  <p id="sugAviso" style="font-size:12px;color:var(--muted);margin-bottom:14px"></p>
 
   <h2 class="st">TEQUEÑOS CON ESCALA</h2>
   <div class="panel" id="preciosEscala"></div>
@@ -578,6 +607,33 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
 
   <button class="btn-p" id="btnSavePrecios">✓ GUARDAR TODOS LOS PRECIOS</button>
   <div id="saveMsg" style="display:none;text-align:center;color:var(--gold);font-size:13px;font-weight:600;margin-top:12px;">✓ Precios guardados correctamente</div>
+</div>
+
+<!-- LISTA DE PRECIOS -->
+<div class="page" id="pg8">
+  <button class="btn-g" style="margin:0 0 12px" onclick="showPage(5)">← VOLVER A PRECIOS</button>
+  <h2 class="st">LISTA PARA CLIENTES</h2>
+  <div class="panel">
+    <div class="fg" style="margin-bottom:10px"><label for="ls_titulo">Título</label><input type="text" id="ls_titulo"></div>
+    <div class="fg" style="margin-bottom:10px"><label for="ls_vigencia">Vigencia</label><input type="text" id="ls_vigencia"></div>
+    <div class="fg" style="margin-bottom:10px"><label for="ls_escalas">Escalas</label><select id="ls_escalas"><option value="todas">Las 3 escalas</option><option value="10-19">Solo 10 a 19 packs</option><option value="20-49">Solo 20 a 49 packs</option><option value="50+">Solo 50+ packs</option></select></div>
+    <label class="ls-ck"><input type="checkbox" id="ls_unidad"> Mostrar precio por unidad</label>
+    <label class="ls-ck"><input type="checkbox" id="ls_codigo"> Mostrar código</label>
+  </div>
+  <h2 class="st">PRODUCTOS</h2>
+  <div class="panel" id="ls_prods"></div>
+  <h2 class="st">PIE DE LA LISTA</h2>
+  <div class="panel">
+    <div class="fg" style="margin-bottom:10px"><label for="ls_cond">Condiciones</label><textarea id="ls_cond" rows="3"></textarea></div>
+    <div class="fg"><label for="ls_cont">Contacto</label><textarea id="ls_cont" rows="2"></textarea></div>
+  </div>
+  <h2 class="st">ASÍ QUEDA</h2>
+  <div id="ls_vista" style="overflow:hidden;margin-bottom:14px"></div>
+  <button class="btn-p" onclick="listaPNG(true)">📲 COMPARTIR POR WHATSAPP</button>
+  <button class="btn-s" onclick="listaPNG(false)">⬇ DESCARGAR PNG</button>
+  <button class="btn-s" onclick="listaPDF()">📄 GUARDAR COMO PDF</button>
+  <button class="btn-s" onclick="listaTexto()">📋 COPIAR COMO TEXTO</button>
+  <div id="ls_msg" aria-live="polite" style="text-align:center;font-size:13px;font-weight:600;color:var(--gold-d);margin-top:10px;min-height:18px"></div>
 </div>
 
 <!-- FORECAST -->
@@ -661,6 +717,37 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
   </div>
 </div>
 
+<!-- MODAL DATOS REMITO -->
+<div class="moverlay" id="mRem">
+  <div class="mbox">
+    <div class="mtitle">DATOS PARA EL REMITO</div>
+    <div class="msub" id="mrSub"></div>
+    <input type="hidden" id="mrNum">
+    <div style="font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 6px">PEDIDO EMPACADO</div>
+    <div class="mgrid">
+      <div class="fg"><label>📦 Cantidad de bultos *</label><input type="number" id="mrBultos" min="1" style="border:2px solid var(--gold);font-size:18px;font-weight:700" inputmode="numeric"></div>
+      <div class="fg"><label>⚖️ Peso aprox. (kg)</label><input type="number" id="mrPeso" min="0" step="0.1" inputmode="decimal"></div>
+    </div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);margin:14px 0 6px">CLIENTE <span style="font-weight:400">(queda en su ficha)</span></div>
+    <div class="mgrid">
+      <div class="fg"><label>Domicilio</label><input type="text" id="mrDir"></div>
+      <div class="fg"><label>Localidad</label><input type="text" id="mrLoc"></div>
+    </div>
+    <div class="mgrid">
+      <div class="fg"><label>Cód. Postal</label><input type="text" id="mrCp"></div>
+      <div class="fg"><label>Teléfono</label><input type="text" id="mrTel"></div>
+    </div>
+    <div class="mgrid">
+      <div class="fg"><label>DNI / CUIT</label><input type="text" id="mrCuit"></div>
+      <div class="fg"><label>Condición fiscal</label><select id="mrCond"><option value="">—</option><option>Responsable Inscripto</option><option>Monotributo</option><option>Exento</option><option>Consumidor Final</option></select></div>
+    </div>
+    <div class="mbtns">
+      <button class="btn-s" style="margin-top:0" id="mrCancel">Cancelar</button>
+      <button class="btn-p" style="padding:11px" id="mrSave">✓ VER REMITO</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL CLIENTE -->
 <div class="moverlay" id="mCli">
   <div class="mbox">
@@ -670,13 +757,20 @@ input.qi{width:52px;text-align:center;font-family:Bebas Neue,sans-serif;font-siz
     <div class="fg" style="margin-bottom:10px"><label>Nombre *</label><input type="text" id="mcNombre" placeholder="Bar El Panas"></div>
     <div class="mgrid">
       <div class="fg"><label>Dirección</label><input type="text" id="mcDir" placeholder="Av. Corrientes 1234"></div>
-      <div class="fg"><label>Barrio</label><input type="text" id="mcBarrio" placeholder="Palermo"></div>
+      <div class="fg"><label>Barrio / Localidad</label><input type="text" id="mcBarrio" placeholder="Palermo"></div>
     </div>
     <div class="mgrid">
       <div class="fg"><label>Provincia</label>
         <select id="mcProv"><option value="CABA">CABA</option><option value="Buenos Aires">Buenos Aires</option><option value="Córdoba">Córdoba</option><option value="Santa Fe">Santa Fe</option><option value="Mendoza">Mendoza</option><option value="Otro">Otro</option></select>
       </div>
       <div class="fg"><label>Teléfono</label><input type="text" id="mcTel" placeholder="11-XXXX-XXXX"></div>
+    </div>
+    <div class="mgrid">
+      <div class="fg"><label>Cód. Postal</label><input type="text" id="mcCp" placeholder="1414"></div>
+      <div class="fg"><label>DNI / CUIT</label><input type="text" id="mcCuit" placeholder="20-12345678-9"></div>
+    </div>
+    <div class="fg" style="margin-top:10px"><label>Condición fiscal</label>
+      <select id="mcCond"><option value="">—</option><option>Responsable Inscripto</option><option>Monotributo</option><option>Exento</option><option>Consumidor Final</option></select>
     </div>
     <div class="mgrid">
       <div class="fg"><label>Tipo</label>
@@ -837,15 +931,15 @@ var gp=function(row){
   var stored=localStorage.getItem(row.fixedKey);
   return stored?parseFloat(stored):0;
 };
-var saveFixedPrice=function(key,val){localStorage.setItem(key,val);};
+var saveFixedPrice=function(key,val){localStorage.setItem(key,val);if(typeof precCambio==="function")precCambio();};
 var updOrderNum=()=>{document.getElementById("nextNum").textContent=padNum(getCounter()+1)};
 
 // ── TABS ──
-var pages=["pg0","pg1","pg2","pg3","pg4","pg5","pg6","pg7"];
+var pages=["pg0","pg1","pg2","pg3","pg4","pg5","pg6","pg7","pg8"];
 function showPage(idx){
   pages.forEach((id,i)=>{
     document.getElementById(id).classList.toggle("active",i===idx);
-    document.getElementById("tab"+i).classList.toggle("active",i===idx);
+    var tb=document.getElementById("tab"+i);if(tb)tb.classList.toggle("active",i===idx||(i===5&&idx===8));
   });
   if(idx===2)renderCobros();
   if(idx===3)renderClientes();
@@ -1047,6 +1141,7 @@ document.getElementById("btnPrint").addEventListener("click",function(){
   document.getElementById("ticket").style.display="block";
   setTimeout(()=>window.print(),300);
 });
+document.getElementById("btnRemito").addEventListener("click",function(){if(curOrderNum)imprimirRemito(curOrderNum);});
 document.getElementById("btnBack").addEventListener("click",()=>showPage(0));
 
 // ── RELOAD ──
@@ -1068,6 +1163,166 @@ function reloadAndPrint(num){
   var o=getOrders().find(x=>x.num===num);if(!o)return;
   fillCard(o);showPage(1);
   setTimeout(()=>{document.getElementById("ticket").style.display="block";setTimeout(()=>window.print(),300);},200);
+}
+
+// ── ETIQUETAS 1/4 A4 ──
+var ETQ_CSS='.etqs{display:none}body.etq .hoja{display:none}body.etq .etqs{display:block}'
++'.pg{position:relative;width:210mm;height:297mm;margin:16px auto;background:#fff;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.15);page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}'
++'.lab{position:absolute;width:105mm;height:148.5mm;padding:7mm;outline:.3pt dashed #bbb;outline-offset:-.15pt;display:flex;flex-direction:column;font-family:Helvetica,Arial,sans-serif;color:#1d1d1b}'
++'.lab .hd{display:flex;gap:4mm;align-items:center;padding-bottom:3.5mm;border-bottom:1.2mm solid #FFD200}.lab .hd img{width:22mm;height:22mm;object-fit:contain}'
++'.lab .rem{font-size:8pt;line-height:1.35}.lab .rem b{font-size:11pt;display:block;margin:.6mm 0}'
++'.lab .k{font-size:6.5pt;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.2pt}'
++'.lab .dst{flex:1;padding-top:4mm}.lab .nm{font-size:20pt;font-weight:700;line-height:1.1;margin:1.5mm 0 2.5mm}'
++'.lab .ln{font-size:12.5pt;line-height:1.45}.lab .ln.b{font-weight:700}'
++'.lab table.ft{width:100%;border-collapse:separate;border-spacing:0}.lab .ft td{vertical-align:middle}.lab .bul{background:#1d1d1b;color:#fff;border-radius:2mm;padding:3mm 4mm;width:46%;text-align:center}.lab td.gap{width:3mm}'
++'.lab .bul .k{color:#FFD200}.lab .bul .n{font-size:36pt;font-weight:700;line-height:1.05;color:#FFD200;white-space:nowrap}.lab .bul .n small{font-size:15pt;color:#fff}'
++'.lab .meta{background:#f4f4f2;border-radius:2mm;padding:3mm 4mm}.lab .meta b{font-size:12pt;display:block;margin-bottom:2mm}.lab .meta b:last-child{margin-bottom:0}'
++'.lab .frio{margin-top:3mm;background:#FFD200;text-align:center;font-weight:700;font-size:10pt;letter-spacing:1pt;padding:1.8mm 0;border-radius:1.5mm}'
++'@media print{body.etq .pg{margin:0;box-shadow:none}.lab{outline-color:#ccc}}';
+function etqHTML(d,n,logo){
+  function E(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  var pos=[[0,0],[105,0],[0,148.5],[105,148.5]],h='';
+  var loc=[d.loc,d.prov].filter(Boolean).join(', ');
+  for(var i=0;i<n;i++){
+    if(i%4===0)h+=(i?'</div>':'')+'<div class="pg">';
+    var p=pos[i%4];
+    h+='<div class="lab" style="left:'+p[0]+'mm;top:'+p[1]+'mm">'
+      +'<div class="hd"><img src="'+E(logo)+'" alt="Teque Onda"><div class="rem"><span class="k">Remitente</span><b>ONDA FOODS SRL</b>Bonpland 1708, CABA<br>Tel. 11-5152 2312</div></div>'
+      +'<div class="dst"><span class="k">Destinatario</span><div class="nm">'+E(d.nombre)+'</div>'
+      +(d.dir?'<div class="ln">'+E(d.dir)+'</div>':'')+(loc?'<div class="ln b">'+E(loc)+(d.cp?' ('+E(d.cp)+')':'')+'</div>':'')
+      +(d.tel?'<div class="ln">Tel. '+E(d.tel)+'</div>':'')+'</div>'
+      +'<table class="ft"><tr><td class="bul"><span class="k">Bulto</span><div class="n">'+(i+1)+'<small> / '+n+'</small></div></td><td class="gap"></td>'
+      +'<td class="meta"><span class="k">Remito N°</span><b>'+E(d.num)+'</b><span class="k">Fecha</span><b>'+E(d.fecha)+'</b></td></tr></table>'
+      +'<div class="frio">MANTENER CONGELADO</div></div>';
+  }
+  return h+(n?'</div>':'');
+}
+
+// ── REMITO A4 ──
+function _remEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function _remExtras(){try{return JSON.parse(localStorage.getItem('toRemitoCli')||'{}')}catch(e){return{}}}
+function _remBultos(n){
+  var u=["","UNO","DOS","TRES","CUATRO","CINCO","SEIS","SIETE","OCHO","NUEVE","DIEZ","ONCE","DOCE","TRECE","CATORCE","QUINCE","DIECISÉIS","DIECISIETE","DIECIOCHO","DIECINUEVE","VEINTE","VEINTIUNO","VEINTIDÓS","VEINTITRÉS","VEINTICUATRO","VEINTICINCO","VEINTISÉIS","VEINTISIETE","VEINTIOCHO","VEINTINUEVE"];
+  var d=["","","","TREINTA","CUARENTA","CINCUENTA","SESENTA","SETENTA","OCHENTA","NOVENTA"];
+  n=parseInt(n,10);if(!n)return "";
+  var w=n<30?u[n]:(n<100?d[Math.floor(n/10)]+(n%10?" Y "+u[n%10]:""):"");
+  return n+(w?" ("+w+")":"");
+}
+function imprimirRemito(num){
+  var o=getOrders().find(function(x){return x.num===num;});
+  if(!o){alert('No encontré la orden '+num);return;}
+  var c=getClientes().find(function(x){return x.id===o.clienteId;})||{};
+  var ex=_remExtras()[o.clienteId||'']||{};
+  function sv(id,v){document.getElementById(id).value=v==null?"":v;}
+  sv("mrNum",num);sv("mrDir",c.direccion||ex.dir);sv("mrLoc",c.barrio||ex.loc);sv("mrCp",c.cp||ex.cp);
+  sv("mrTel",c.telefono||ex.tel);sv("mrCuit",c.cuit||ex.cuit);sv("mrCond",c.condFiscal||ex.cond||"");
+  sv("mrBultos",o.bultos||"");sv("mrPeso",o.peso||"");
+  document.getElementById("mrSub").textContent=num+" · "+(c.nombre||o.cliente||"")+". Poné los bultos y revisá los datos del cliente.";
+  document.getElementById("mRem").classList.add("open");
+  setTimeout(function(){var b=document.getElementById("mrBultos");b.focus();b.select&&b.select();},150);
+}
+document.getElementById("mrCancel").addEventListener("click",function(){document.getElementById("mRem").classList.remove("open");});
+document.getElementById("mRem").addEventListener("click",function(e){if(e.target===this)this.classList.remove("open");});
+document.getElementById("mrSave").addEventListener("click",function(){
+  function gv(id){return document.getElementById(id).value.trim();}
+  var num=gv("mrNum"),b=parseInt(gv("mrBultos"),10);
+  if(!b||b<1){alert("Poné la cantidad de bultos");document.getElementById("mrBultos").focus();return;}
+  var ords=getOrders(),oi=ords.findIndex(function(x){return x.num===num;});if(oi<0)return;
+  ords[oi]=Object.assign({},ords[oi],{bultos:b,peso:parseFloat(gv("mrPeso"))||null});
+  var cid=ords[oi].clienteId,cls=getClientes(),ci=cls.findIndex(function(x){return x.id===cid;});
+  if(ci>=0){cls[ci]=Object.assign({},cls[ci],{direccion:gv("mrDir"),barrio:gv("mrLoc"),cp:gv("mrCp"),telefono:gv("mrTel"),cuit:gv("mrCuit"),condFiscal:document.getElementById("mrCond").value});saveClientes(cls);}
+  saveOrders(ords);
+  document.getElementById("mRem").classList.remove("open");
+  _remitoAbrir(num);
+});
+function _remitoAbrir(num){
+  var o=getOrders().find(function(x){return x.num===num;});
+  if(!o){alert('No encontré la orden '+num);return;}
+  var c=getClientes().find(function(x){return x.id===o.clienteId;})||{};
+  var ex=_remExtras()[o.clienteId||'']||{};
+  var hoy=new Date().toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric'});
+  var f=o.fechaEntrega?o.fechaEntrega.split('-').reverse().join('/'):hoy;
+  var money=(Number(o.money)||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  var E=_remEsc;
+  function ed(k,v,cls){return '<span class="ed'+(cls?' '+cls:'')+'" contenteditable="true" data-k="'+k+'">'+E(v)+'</span>';}
+  var filas='';
+  (o.items||[]).forEach(function(it){
+    var d='Packs de '+(it.name||it.cod||'')+(it.desc?' · '+it.desc:'');
+    filas+='<tr><td class="c">'+E(it.cod||'')+'</td><td>'+E(d)+'</td><td class="c b">'+E(it.qty)+'</td></tr>';
+  });
+  for(var i=(o.items||[]).length;i<Math.max(6,(o.items||[]).length+2);i++)filas+='<tr><td>&nbsp;</td><td></td><td></td></tr>';
+  var logo=location.origin+'/img/logo-remito.png';
+  var html='<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+  +'<title>Remito '+E(o.num)+' - '+E(o.cliente||'')+'</title><style>'
+  +'@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;background:#e9e8e3;font-family:Helvetica,Arial,sans-serif;color:#1d1d1b;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+  +'.bar{position:sticky;top:0;z-index:5;background:#111;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}'
+  +'.bar button{background:#FFD200;color:#111;border:0;border-radius:7px;padding:10px 16px;font-weight:700;font-size:14px;cursor:pointer}'
+  +'.hoja{width:210mm;height:297mm;margin:16px auto;background:#fff;position:relative;padding:15mm;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.15)}'
+  +'.ytop{position:absolute;left:0;top:0;width:100%;height:6mm;background:#FFD200}.ybot{position:absolute;left:0;bottom:0;width:100%;height:3mm;background:#FFD200}'
+  +'.head{display:flex;align-items:flex-start;gap:6mm;margin-top:3mm}.head img{width:34mm;height:34mm;object-fit:contain}'
+  +'.emi{flex:1;padding-top:4mm}.emi h1{font-size:15pt;margin:0 0 3mm}.emi table td{font-size:9pt;padding:.6mm 0}.emi td.k{color:#6b6b6b;width:22mm}'
+  +'.box{width:62mm;border:1px solid #1d1d1b}.box .t{background:#1d1d1b;color:#fff;text-align:center;font-weight:700;font-size:20pt;padding:2.6mm 0;border-bottom:1.2mm solid #FFD200}'
+  +'.box .r{display:flex;justify-content:space-between;align-items:center;padding:4mm 5mm}.box .r+.r{border-top:.3mm solid #ddd;margin:0 5mm;padding:4mm 0}'
+  +'.lb{font-size:6.5pt;font-weight:700;color:#6b6b6b;text-transform:uppercase;letter-spacing:.2pt}.box .v{font-weight:700;font-size:13pt}'
+  +'.sec{font-size:9pt;font-weight:700;margin:6.5mm 0 4mm;position:relative}.sec:after{content:"";position:absolute;left:0;bottom:-2mm;width:22mm;height:.9mm;background:#FFD200}'
+  +''
+  +'.dest{background:#f4f4f2;border-radius:2mm;padding:3mm 6mm}.dest table{width:100%;border-collapse:collapse}.dest td{padding:1.3mm 0;vertical-align:bottom}.dest td.lb{width:36mm;white-space:nowrap}.dest td.val{font-weight:700;font-size:9.5pt;padding-right:8mm}.dest .ed{display:block;width:100%}'
+  +'table.det{width:100%;border-collapse:collapse;margin-top:6mm;border:.8pt solid #1d1d1b}'
+  +'table.det th{background:#1d1d1b;color:#FFD200;font-size:8.5pt;text-align:left;padding:2.6mm 5mm}table.det th.c{text-align:center}'
+  +'table.det td{font-size:9.5pt;padding:0 5mm;height:7.4mm;border-top:.4pt solid #c9c9c9}table.det td+td{border-left:.4pt solid #c9c9c9}'
+  +'table.det tr:nth-child(even) td{background:#f4f4f2}.c{text-align:center}.b{font-weight:700;font-size:10.5pt}'
+  +'.res{display:flex;gap:4mm;margin-top:4mm}.res>div{flex:1;background:#f4f4f2;border-radius:2mm;padding:4mm 5mm;min-height:17mm}.res .y{background:#FFF6C2;border-left:1.6mm solid #FFD200}'
+  +'.res .big{font-weight:700;font-size:14pt;margin-top:2mm;display:block}'
+  +'.bottom{display:flex;gap:8mm}.bottom>div{flex:1}.firma{margin-top:22mm;border-top:.7pt solid #1d1d1b;margin-left:4mm;margin-right:4mm;text-align:center;padding-top:2mm}'
+  +'table.tr{width:100%;border-collapse:collapse}table.tr td{padding:1.2mm 0;vertical-align:bottom}table.tr td.lb{width:30mm}table.tr .ed{display:block;width:100%}'
+  +'.obs{border:.6pt solid #c9c9c9;border-radius:2mm;min-height:20mm;padding:3mm 4mm;font-size:9.5pt}'
+  +'.pie{position:absolute;left:0;right:0;bottom:6mm;text-align:center;font-size:7pt;color:#6b6b6b}'
+  +'.ed{display:inline-block;min-width:20mm;min-height:4.6mm;outline:none;border-bottom:.3mm dashed #c9a800}.ed:focus{background:#FFF6C2}'
+  +'.ed.free{border:0;display:block;min-height:16mm}'
+  +ETQ_CSS+'@media print{body{background:#fff}.bar{display:none}.hoja{margin:0;box-shadow:none}.ed{border-bottom:0}.ed:empty{border-bottom:.4pt solid #c9c9c9}.ed.free:empty{border:0}}'
+  +'</style></head><body>'
+  +'<div class="bar"><button id="bPrint">🖨 Imprimir remito</button><button id="bEtq">🏷 Imprimir etiquetas</button><span>Los datos salen de la ficha del cliente y de la orden. Si algo cambia solo para este envío, tocalo en la hoja antes de imprimir.</span></div>'
+  +'<div class="hoja"><div class="ytop"></div>'
+  +'<div class="head"><img id="logo" src="'+logo+'" alt="Teque Onda"><div class="emi"><h1>ONDA FOODS SRL</h1><table>'
+  +'<tr><td class="k">CUIT</td><td>30-71846304-8</td></tr><tr><td class="k">Teléfono</td><td>11-5152 2312</td></tr>'
+  +'<tr><td class="k">Dirección</td><td>Bonpland 1708</td></tr><tr><td class="k">Cód. Postal</td><td>1414</td></tr><tr><td class="k">Localidad</td><td>CABA</td></tr></table></div>'
+  +'<div class="box"><div class="t">REMITO</div><div class="r"><span class="lb">Remito N°</span><span class="v">'+E(o.num)+'</span></div>'
+  +'<div class="r"><span class="lb">Fecha</span><span class="v">'+ed('fecha',f)+'</span></div></div></div>'
+  +'<div class="sec">DESTINATARIO</div><div class="dest"><table>'
+  +'<tr><td class="lb">Nombre / Razón social</td><td class="val">'+E(c.nombre||o.cliente||'')+'</td><td class="lb">Teléfono</td><td class="val">'+ed('tel',c.telefono||ex.tel||'')+'</td></tr>'
+  +'<tr><td class="lb">Domicilio</td><td class="val">'+ed('dir',c.direccion||ex.dir||'')+'</td><td class="lb">Provincia</td><td class="val">'+ed('prov',c.provincia||ex.prov||'')+'</td></tr>'
+  +'<tr><td class="lb">Localidad</td><td class="val">'+ed('loc',c.barrio||ex.loc||'')+'</td><td class="lb">Cód. Postal</td><td class="val">'+ed('cp',c.cp||ex.cp||'')+'</td></tr>'
+  +'<tr><td class="lb">DNI / CUIT</td><td class="val">'+ed('cuit',c.cuit||ex.cuit||'')+'</td><td class="lb">Condición fiscal</td><td class="val">'+ed('cond',c.condFiscal||ex.cond||'')+'</td></tr>'
+  +'</table></div>'
+  +'<table class="det"><thead><tr><th class="c" style="width:30mm">CÓDIGO</th><th>DESCRIPCIÓN</th><th class="c" style="width:30mm">CANTIDAD</th></tr></thead><tbody>'+filas+'</tbody></table>'
+  +'<div class="res"><div class="y"><span class="lb">Valor declarado mercadería</span><span class="big">$ '+money+'</span></div>'
+  +'<div><span class="lb">Peso aproximado</span><span class="big">'+ed('peso',o.peso?String(o.peso).replace('.',',')+' kg':'')+'</span></div>'
+  +'<div><span class="lb">Cantidad de bultos</span><span class="big">'+ed('bultos',_remBultos(o.bultos))+'</span></div></div>'
+  +'<div class="bottom"><div><div class="sec">RECIBÍ CONFORME</div><div class="firma lb">Firma y sello</div></div>'
+  +'<div><div class="sec">DATOS DEL TRANSPORTISTA</div>'
+  +'<table class="tr"><tr><td class="lb">Nombre</td><td colspan="3">'+ed('t1','')+'</td></tr><tr><td class="lb">Datos del vehículo</td><td colspan="3">'+ed('t2','')+'</td></tr>'
+  +'<tr><td class="lb">Chofer</td><td colspan="3">'+ed('t3','')+'</td></tr><tr><td class="lb">Lugar de entrega</td><td colspan="3">'+ed('t4','')+'</td></tr>'
+  +'<tr><td class="lb">Fecha</td><td>'+ed('t5','')+'</td><td class="lb" style="width:12mm;padding-left:3mm">Hora</td><td>'+ed('t6','')+'</td></tr></table></div></div>'
+  +'<div class="sec">OBSERVACIONES</div><div class="obs">'+ed('obs',o.nota||'','free')+'</div>'
+  +'<div class="pie">ONDA FOODS SRL · CUIT 30-71846304-8 · Bonpland 1708, CABA</div><div class="ybot"></div></div><div class="etqs" id="etqs"></div>'
+  +'<script>'+etqHTML.toString()+'(function(){var CID='+JSON.stringify(o.clienteId||'')+',NOM='+JSON.stringify(c.nombre||o.cliente||'')+',NUM='+JSON.stringify(o.num)+',LOGO='+JSON.stringify(logo)+';'
+  +'function fit(){var w=document.documentElement.clientWidth,h=document.querySelector(".hoja"),px=210*96/25.4+32;document.body.style.zoom=w<px?(w/px):"";}'
+  +'fit();window.addEventListener("resize",fit);'
+  +'document.getElementById("bPrint").onclick=function(){'
+  +''
+  +'document.body.classList.remove("etq");document.body.style.zoom="";var l=document.getElementById("logo");if(l.complete)window.print();else{l.onload=l.onerror=function(){window.print();};}'
+  +'};'
+  +'function val(k){var el=document.querySelector("[data-k="+k+"]");return el?el.textContent.trim():"";}'
+  +'document.getElementById("bEtq").onclick=function(){var b=val("bultos"),n=parseInt((b.match(/\\d+/)||[])[0],10);'
+  +'if(!n){var r=prompt("¿Cuántos bultos son?","");n=parseInt(r,10);if(!n||n<1)return;if(n>200){alert("Máximo 200 bultos");return;}var el=document.querySelector("[data-k=bultos]");if(el)el.textContent=String(n);}'
+  +'var d={nombre:NOM,dir:val("dir"),loc:val("loc"),prov:val("prov"),cp:val("cp"),tel:val("tel"),num:NUM,fecha:val("fecha")};'
+  +'var box=document.getElementById("etqs");box.innerHTML=etqHTML(d,n,LOGO);document.body.style.zoom="";document.body.classList.add("etq");'
+  +'var imgs=[].slice.call(box.querySelectorAll("img")),left=imgs.length;function go(){setTimeout(function(){window.print();},150);}'
+  +'if(!left)go();else imgs.forEach(function(im){if(im.complete){if(!--left)go();}else im.onload=im.onerror=function(){if(!--left)go();};});};'
+  +'window.addEventListener("afterprint",function(){document.body.classList.remove("etq");fit();});})();<\/script></body></html>';
+  var w=window.open('','_blank');
+  if(!w){alert('El navegador bloqueó la ventana del remito. Permití ventanas emergentes para esta página.');return;}
+  w.document.open();w.document.write(html);w.document.close();
 }
 
 // ── COBROS ──
@@ -1533,10 +1788,12 @@ function abrirModalCli(id){
     document.getElementById("mcTipo").value=c.tipo||"bar";
     document.getElementById("mcFreq").value=c.frecuencia||"14";
     document.getElementById("mcNotas").value=c.notas||"";
+    var rx=_remExtras()[id]||{};document.getElementById("mcCp").value=c.cp||rx.cp||"";document.getElementById("mcCuit").value=c.cuit||rx.cuit||"";document.getElementById("mcCond").value=c.condFiscal||rx.cond||"";
   }else{
     document.getElementById("mcTitle").textContent="NUEVO CLIENTE";
     document.getElementById("mcId").value="";
-    ["mcNombre","mcDir","mcBarrio","mcTel","mcNotas"].forEach(id=>document.getElementById(id).value="");
+    ["mcNombre","mcDir","mcBarrio","mcTel","mcNotas","mcCp","mcCuit"].forEach(id=>document.getElementById(id).value="");
+    document.getElementById("mcCond").value="";
     document.getElementById("mcProv").value="CABA";
     document.getElementById("mcTipo").value="bar";
     document.getElementById("mcFreq").value="14";
@@ -1551,7 +1808,8 @@ document.getElementById("mcSave").addEventListener("click",function(){
   var clientes=getClientes();
   var data={nombre,direccion:document.getElementById("mcDir").value.trim(),barrio:document.getElementById("mcBarrio").value.trim(),
     provincia:document.getElementById("mcProv").value,telefono:document.getElementById("mcTel").value.trim(),
-    tipo:document.getElementById("mcTipo").value,frecuencia:document.getElementById("mcFreq").value,notas:document.getElementById("mcNotas").value.trim()};
+    tipo:document.getElementById("mcTipo").value,frecuencia:document.getElementById("mcFreq").value,notas:document.getElementById("mcNotas").value.trim(),
+    cp:document.getElementById("mcCp").value.trim(),cuit:document.getElementById("mcCuit").value.trim(),condFiscal:document.getElementById("mcCond").value};
   if(editId){var idx=clientes.findIndex(c=>c.id===editId);if(idx>=0)clientes[idx]={...clientes[idx],...data};}
   else{data.id=uid();data.createdAt=new Date().toISOString();clientes.push(data);}
   saveClientes(clientes);
@@ -1876,6 +2134,7 @@ function renderProduccion(){
       '<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">'+itemsTxt+'</div>'+
       '<div style="display:flex;gap:6px;">'+
         (info.btn?'<button onclick="avanzarEstado(\''+o.num+'\')" style="flex:1;background:'+info.btnCol+';color:#fff;border:none;border-radius:7px;padding:9px;font-size:11px;font-weight:700;cursor:pointer;">'+info.btn+'</button>':'')+
+        '<button onclick="imprimirRemito(\''+o.num+'\')" title="Imprimir remito A4" style="background:var(--bg);border:1px solid var(--border);color:var(--ink);border-radius:7px;padding:9px 11px;font-size:11px;font-weight:700;cursor:pointer;">📄 Remito</button>'+
         (e!=="solicitado"?'<button onclick="retrocederEstado(\''+o.num+'\')" title="Retroceder un paso" style="background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:9px 11px;font-size:11px;cursor:pointer;">↶</button>':'')+
       '</div>'+
       '</div>';
@@ -2292,6 +2551,8 @@ function renderOList(){
     a2.addEventListener("click",function(){reloadAndDL(o.num);});acts.appendChild(a2);
     var a3=document.createElement("button");a3.className="oabtn";a3.textContent="🖨 Ticket";
     a3.addEventListener("click",function(){reloadAndPrint(o.num);});acts.appendChild(a3);
+    var a4=document.createElement("button");a4.className="oabtn";a4.textContent="📄 Remito";
+    a4.addEventListener("click",function(){imprimirRemito(o.num);});acts.appendChild(a4);
     div.querySelector(".odel").addEventListener("click",function(){
       var num=this.dataset.n;
       if(confirm("¿Eliminar orden "+num+"?"))deleteOrder(num);
@@ -2341,7 +2602,7 @@ function renderPrecios(){
     var sec=document.createElement("div");
     sec.style.cssText="margin-bottom:18px;";
     var title=document.createElement("div");
-    title.style.cssText="font-family:Bebas Neue,sans-serif;font-size:14px;color:#fff;letter-spacing:1px;margin-bottom:8px;display:flex;align-items:center;gap:8px;";
+    title.style.cssText="font-family:Bebas Neue,sans-serif;font-size:14px;color:var(--ink);letter-spacing:1px;margin-bottom:8px;display:flex;align-items:center;gap:8px;";
     title.innerHTML='<span style="background:#eceae3;color:#111;font-family:Oswald,sans-serif;font-weight:600;font-size:11px;letter-spacing:1px;padding:1px 7px;border-radius:4px;">'+p.cod+'</span>'+p.name+' <span style="font-size:10px;color:var(--muted);">· '+p.desc+'</span>';
     sec.appendChild(title);
     var grid=document.createElement("div");
@@ -2416,6 +2677,7 @@ function renderCustomProds(){
       localStorage.setItem("toCustomProds",JSON.stringify(list));
       localStorage.removeItem("custom_"+p.cod.toLowerCase());
       syncCustomProds();initRows();renderRows();recalc();renderPrecios();
+      if(typeof precCambio==="function")precCambio(true);
     });
     box.appendChild(row);
   });
@@ -2435,6 +2697,7 @@ function agregarProductoCustom(){
   localStorage.setItem("toCustomProds",JSON.stringify(cp));
   localStorage.setItem("custom_"+cod.toLowerCase(),price);
   syncCustomProds();initRows();renderRows();recalc();renderPrecios();
+  if(typeof precCambio==="function")precCambio(true);
   ["npCod","npName","npDesc","npUnits","npPrice"].forEach(function(id){document.getElementById(id).value="";});
   var msg=document.getElementById("saveMsg");
   if(msg){msg.style.display="block";setTimeout(function(){msg.style.display="none";},2500);}
@@ -2454,6 +2717,7 @@ function saveAllPrecios(){
   loadAllPrices();
   initRows();
   renderRows();recalc();
+  if(typeof precCambio==="function")precCambio(true);
   var msg=document.getElementById("saveMsg");
   if(msg){msg.style.display="block";setTimeout(function(){msg.style.display="none";},2500);}
 }
@@ -2793,7 +3057,7 @@ function SBSync(cfg){
       +'.sb-tab{width:100%;border-collapse:collapse;font-size:12px}.sb-tab td,.sb-tab th{border-bottom:1px solid #eee;padding:4px;text-align:left}';
     document.head.appendChild(css);
     var top=document.createElement('div');
-    top.innerHTML='<div class="sb-test">VERSIÓN DE PRUEBA · guarda también en la base central</div><div id="sbBar" class="sb-bar"></div>';
+    top.innerHTML=(cfg.prueba?'<div class="sb-test">VERSIÓN DE PRUEBA · guarda también en la base central</div>':'')+'<div id="sbBar" class="sb-bar"></div>';
     document.body.insertBefore(top,document.body.firstChild);
     var lg=document.createElement('div');lg.id='sbLogin';lg.className='sb-ov';
     lg.innerHTML='<div class="sb-box"><h3>Entrar a la base central</h3><input id="sbEmail" type="email" placeholder="Email" autocomplete="username"><input id="sbPass" type="password" placeholder="Contraseña" autocomplete="current-password"><div id="sbLoginMsg" class="sb-note"></div><div style="text-align:right"><button onclick="SB.loginCerrar()" style="background:#eee;color:#111">Cancelar</button><button onclick="SB.entrar()">Entrar</button></div></div>';
@@ -2819,7 +3083,7 @@ function SBSync(cfg){
    Solo el administrador puede subir. Si se borra un cliente, en la base queda dado de baja (no se pierde). */
 function mayPayload(o){var c=JSON.parse(JSON.stringify(o));c.estado=estadoDe(o);return c;}
 var SB=SBSync({
-  pend:'tq_mayprueba_pend',roles:['admin'],
+  pend:'tq_mayprueba_pend',prueba:true,roles:['admin'],
   tipos:{
     cliente:{nombreLista:'clientes',
       lista:function(){return getClientes();},
@@ -2846,7 +3110,210 @@ var SB=SBSync({
   var o1=saveOrders;saveOrders=function(o){var v=getOrders();o1(o);SB.cambio('pedido',v,o);};
   var c1=saveClientes;saveClientes=function(c){var v=getClientes();c1(c);SB.cambio('cliente',v,c);};
 })();
-SB.montar();
+
+/* ===== Precios mayoristas → base central (22/12/2026) =====
+   Los precios siguen en el teléfono y además van a la base (tablas may_precios y may_productos_propios).
+   Primera vez (base vacía): suben los del teléfono. Después la base manda: al entrar se traen, y antes se guarda
+   un respaldo de lo que había en el teléfono (clave to_precios_respaldo). Sin señal o sin entrar, queda en espera. */
+var PREC_PEND='to_precios_pend',PREC_RESP='to_precios_respaldo',precTimer=null,precBusy=false;
+(function(){var c=document.createElement('style');c.textContent='.prec-base{font:600 12px/1.3 system-ui,sans-serif;padding:8px 10px;border-radius:8px;margin-bottom:14px}.prec-base.ok{background:#e8f6ec;color:#1b5e20}.prec-base.warn{background:#fff3e0;color:#8a4b00}.prec-base.err{background:#fde8e8;color:#b71c1c}';document.head.appendChild(c);})();
+function precEstado(t,cls){var el=document.getElementById('precBase');if(el){el.textContent='💲 '+t;el.className='prec-base '+(cls||'');}}
+function preciosTelefono(){
+  var precios=[];
+  PRODS.forEach(function(p){
+    if(p.escala&&PRICE_KEYS[p.cod]){
+      Object.keys(PRICE_KEYS[p.cod]).forEach(function(sc){var k=PRICE_KEYS[p.cod][sc];precios.push({clave:k,codigo:p.cod,escala:sc,valor:getStoredPrice(k,p.prices[sc])});});
+    }else if(p.fixedKey){
+      var v=localStorage.getItem(p.fixedKey);
+      if(v!==null&&v!==''&&!isNaN(parseFloat(v)))precios.push({clave:p.fixedKey,codigo:p.cod,escala:null,valor:parseFloat(v)});
+    }
+  });
+  var cp=[];try{cp=JSON.parse(localStorage.getItem('toCustomProds')||'[]');}catch(e){cp=[];}
+  return {precios:precios,productos:cp};
+}
+function subirPrecios(origen){
+  if(!SB.puede()){localStorage.setItem(PREC_PEND,'1');precEstado(SB.user?'Precios: este usuario no puede guardarlos en la base':'Precios: en espera, entrá a la base central para subirlos','warn');return Promise.resolve(false);}
+  if(precBusy){localStorage.setItem(PREC_PEND,'1');return Promise.resolve(false);}
+  precBusy=true;localStorage.setItem(PREC_PEND,'1');
+  var d=preciosTelefono();
+  return sb.rpc('guardar_precios_mayoristas',{p_precios:d.precios,p_productos:d.productos,p_origen:origen||'app'}).then(function(r){
+    precBusy=false;
+    if(r.error){precEstado('Precios: no se pudieron guardar en la base ('+(r.error.message||'sin conexión')+'). Se reintenta solo.','err');return false;}
+    localStorage.removeItem(PREC_PEND);precEstado('Precios guardados en la base '+sbHM(),'ok');return true;
+  },function(e){precBusy=false;precEstado('Precios: sin conexión, quedan en espera','err');return false;});
+}
+function precCambio(ya){
+  localStorage.setItem(PREC_PEND,'1');
+  if(precTimer)clearTimeout(precTimer);
+  precTimer=setTimeout(function(){precTimer=null;subirPrecios('app');},ya?50:1500);
+}
+function traerPrecios(){
+  if(!SB.puede())return Promise.resolve();
+  if(localStorage.getItem(PREC_PEND)){return subirPrecios('app').then(function(ok){if(ok)return traerPrecios();});}
+  return Promise.all([sb.from('may_precios').select('clave,valor'),sb.from('may_productos_propios').select('cod,nombre,cat,descripcion,unidades').eq('activo',true)]).then(function(rs){
+    if(rs[0].error||rs[1].error){precEstado('Precios: no se pudo leer la base. Uso los del teléfono.','err');return;}
+    var base=rs[0].data||[],prods=rs[1].data||[];
+    if(!base.length){if(localStorage.getItem('to_p1')===null){precEstado('Precios: este equipo no tiene precios propios, no se suben los de fábrica','warn');return;}return subirPrecios('primera');}
+    var loc=preciosTelefono(),lm={};loc.precios.forEach(function(x){lm[x.clave]=x.valor;});
+    var nuevos=prods.map(function(p){return {cod:p.cod,name:p.nombre,desc:p.descripcion||'',units:p.unidades||1,cat:p.cat||'Otros'};});
+    var difiere=base.some(function(x){return lm[x.clave]!==Number(x.valor);})||JSON.stringify(nuevos.map(function(p){return p.cod;}).sort())!==JSON.stringify(loc.productos.map(function(p){return String(p.cod).toUpperCase();}).sort());
+    if(difiere){
+      try{localStorage.setItem(PREC_RESP,JSON.stringify({fecha:new Date().toString(),datos:loc}));}catch(e){}
+      base.forEach(function(x){localStorage.setItem(x.clave,Number(x.valor));});
+      localStorage.setItem('toCustomProds',JSON.stringify(nuevos));
+      syncCustomProds();loadAllPrices();initRows();renderRows();recalc();
+      if(document.getElementById('pg5').classList.contains('active'))renderPrecios();
+    }
+    precEstado('Precios al día con la base '+sbHM(),'ok');
+  },function(){precEstado('Precios: sin conexión, uso los del teléfono','err');});
+}
+SB.cfg.alCambiarSesion=function(S){
+  if(S.puede())traerPrecios();
+  else precEstado(S.user?'Precios: este usuario no puede guardarlos en la base':'Precios: entrá a la base central para guardarlos ahí','warn');
+};
+window.addEventListener('online',function(){if(localStorage.getItem(PREC_PEND))subirPrecios('app');});
 </script>
+<script>
+/* ===== Sugeridos de Costos + lista de precios para clientes =====
+   Costos deja en la base (costos_sugeridos) el costo y el precio sugerido de cada producto. Acá solo se LEEN:
+   el precio de venta lo decide esta app. La lista para clientes usa siempre los precios guardados. */
+var SUG={},LISTA_K='to_lista_cfg';
+var LISTA_NOM={TO:['Tequeño Original','12 unidades · 9 cm · Extra queso'],TF:['Tequeño Fiestero','25 unidades · 6 cm · Formato finger food'],TJQ:['Tequeño Jamón y Queso','12 unidades · 9 cm · Jamón ahumado y queso venezolano'],TYO:['Tequeño Plátano y Queso','5 unidades'],T0X6:['Tequeño de Queso Sixpack','6 unidades'],TPCX6:['Teque Pancho Cheddar Sixpack','6 unidades']};
+var LISTA_DEF={titulo:'Lista de precios mayorista',vigencia:'',escalas:'todas',unidad:true,codigo:true,no:{},desc:{},
+  cond:'Precios sin IVA · Producto congelado, listo para freír u hornear.\nEnvío sin cargo en CABA desde 20 packs · Entrega en 24/48 h (pastelitos, 3 días hábiles).',
+  cont:'WhatsApp 11 5152-2312 · tequeonda.com.ar'};
+var ESC=['10-19','20-49','50+'];
+function hoyTxt(){var d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();}
+function margenDe(cod,precio){var s=SUG[cod];return s&&s.costo>0&&precio>0?(precio-s.costo)/precio*100:null;}
+function traerSugeridos(){
+  if(!SB.puede()){SUG={};return Promise.resolve();}
+  return sb.from('costos_sugeridos').select('codigo,costo,sugeridos').then(function(r){
+    if(r.error)return;
+    SUG={};(r.data||[]).forEach(function(x){SUG[x.codigo]={costo:Number(x.costo),sug:x.sugeridos||{}};});
+    if(document.getElementById('pg5').classList.contains('active'))pintarSugeridos();
+  },function(){});
+}
+function pintarSugeridos(){
+  var av=document.getElementById('sugAviso'),n=Object.keys(SUG).length;
+  if(av)av.textContent=n?'Sugerido y margen vienen de Costos. El precio lo decidís vos acá.':'Todavía no hay costos en la base: cuando se conecte la página de Costos, acá vas a ver el sugerido y el margen.';
+  document.querySelectorAll('.scale-price-input,.fixed-price-input').forEach(function(inp){
+    var cod=inp.dataset.cod||(PRODS.find(function(p){return p.fixedKey===inp.dataset.key;})||{}).cod,s=SUG[cod];
+    var el=inp.parentNode.querySelector('.sug');
+    if(!s){if(el)el.remove();return;}
+    if(!el){el=document.createElement('div');el.className='sug';inp.parentNode.appendChild(el);inp.addEventListener('input',function(){pintarUno(inp,cod);});}
+    pintarUno(inp,cod);
+  });
+}
+function pintarUno(inp,cod){
+  var el=inp.parentNode.querySelector('.sug'),s=SUG[cod];if(!el||!s)return;
+  var v=Number(s.sug[inp.dataset.scale||'u'])||0,m=margenDe(cod,parseFloat(inp.value)||0);
+  el.innerHTML=(v?'<span>Sugerido '+fmt(v)+'</span>':'')+(m===null?'':'<b class="'+(m<0?'neg':'')+'">Margen '+Math.round(m)+'%</b>');
+}
+var _renderPrecios=renderPrecios;
+renderPrecios=function(){_renderPrecios();pintarSugeridos();};
+var _camb=SB.cfg.alCambiarSesion;
+SB.cfg.alCambiarSesion=function(S){if(_camb)_camb(S);traerSugeridos();};
+
+/* ---------- lista ---------- */
+function listaCfg(){var c=sbLs(LISTA_K,{});var o={};Object.keys(LISTA_DEF).forEach(function(k){o[k]=c[k]===undefined?LISTA_DEF[k]:c[k];});return o;}
+function listaSet(k,v){var c=listaCfg();c[k]=v;sbLsSet(LISTA_K,c);listaVista();}
+function listaProds(){
+  return PRODS.map(function(p){
+    var pr=p.escala?ESC.map(function(s){return getStoredPrice(PRICE_KEYS[p.cod][s],p.prices[s])||0;}):[getStoredPrice(p.fixedKey,0)||0];
+    var d=LISTA_NOM[p.cod]||[p.name.replace(/^Past\. /,'Pastelito '),p.desc.replace(/^Packs? ?x ?(\d+).*$/i,'$1 unidades')];
+    return {cod:p.cod,nom:d[0],desc:d[1],cat:p.cat||'Otros',units:p.units||1,escala:!!p.escala,p:pr};
+  }).filter(function(x){return x.p.some(function(v){return v>0;});});
+}
+function abrirLista(){
+  showPage(8);
+  var c=listaCfg();
+  ['titulo','vigencia','cond','cont'].forEach(function(k){document.getElementById('ls_'+k).value=c[k]||(k==='vigencia'?'Vigente desde el '+hoyTxt():'');});
+  document.getElementById('ls_escalas').value=c.escalas;
+  document.getElementById('ls_unidad').checked=c.unidad;document.getElementById('ls_codigo').checked=c.codigo;
+  var box=document.getElementById('ls_prods');box.innerHTML='';
+  listaProds().forEach(function(x){
+    var r=document.createElement('div');r.className='ls-row';
+    r.innerHTML='<label><input type="checkbox"'+(c.no[x.cod]?'':' checked')+'> <b>'+sbEsc(x.cod.replace('T0X6','TOX6'))+'</b> '+sbEsc(x.nom)+'</label><input type="text" aria-label="Descripción de '+sbEsc(x.nom)+'" value="'+sbEsc(c.desc[x.cod]===undefined?x.desc:c.desc[x.cod])+'">';
+    var i=r.querySelectorAll('input');
+    i[0].addEventListener('change',function(){var n=listaCfg().no;if(this.checked)delete n[x.cod];else n[x.cod]=1;listaSet('no',n);});
+    i[1].addEventListener('input',function(){var d=listaCfg().desc;d[x.cod]=this.value;listaSet('desc',d);});
+    box.appendChild(r);
+  });
+  listaVista();window.scrollTo(0,0);
+}
+function listaDatos(){
+  var c=listaCfg(),ix=c.escalas==='todas'?[0,1,2]:[ESC.indexOf(c.escalas)],cats={};
+  listaProds().filter(function(x){return !c.no[x.cod];}).forEach(function(x){
+    if(c.desc[x.cod]!==undefined)x.desc=c.desc[x.cod];(cats[x.cat]=cats[x.cat]||[]).push(x);});
+  Object.keys(cats).forEach(function(k){cats[k].sort(function(a,b){return (b.escala?1:0)-(a.escala?1:0);});});
+  return {c:c,ix:ix,cats:cats,vig:document.getElementById('ls_vigencia').value};
+}
+function listaHTML(){
+  var d=listaDatos(),c=d.c,n=d.ix.length,hayEsc=false,h='';
+  Object.keys(d.cats).forEach(function(k){d.cats[k].forEach(function(x){if(x.escala)hayEsc=true;});});
+  function cel(x,v,verde,span){return '<div class="lp-p'+(verde?' v':'')+'"'+(span>1?' style="grid-column:span '+span+'"':'')+'>'+(v>0?fmt(v):'—')+(c.unidad&&v>0?'<small>'+fmt(v/x.units)+' c/u</small>':'')+(x.escala?'':'<small>precio único</small>')+'</div>';}
+  var g='style="grid-template-columns:minmax(0,1fr) repeat('+n+',118px)"';
+  h+='<div class="lp-h"><img src="/img/logo-remito.png" alt="Teque Onda"><div><div class="lp-t">'+sbEsc(c.titulo)+'</div><div class="lp-s">Comida venezolana artesanal · producción propia en Buenos Aires</div><div class="lp-s">'+sbEsc(d.vig)+'</div></div></div><div class="lp-b">';
+  if(hayEsc)h+='<div class="lp-r lp-e" '+g+'><span>Precio por volumen (packs por pedido)</span>'+d.ix.map(function(i){return '<b>'+ESC[i].replace('-','–')+' packs</b>';}).join('')+'</div>';
+  Object.keys(d.cats).forEach(function(k){
+    h+='<div class="lp-c">'+sbEsc(k)+'</div><div class="lp-g">';
+    d.cats[k].forEach(function(x){
+      h+='<div class="lp-r" '+g+'><div><div class="lp-n">'+(c.codigo?'<i>'+sbEsc(x.cod.replace('T0X6','TOX6'))+'</i>':'')+sbEsc(x.nom)+'</div><div class="lp-d">'+sbEsc(x.desc)+'</div></div>'
+        +(x.escala?d.ix.map(function(i){return cel(x,x.p[i],i===2,1);}).join(''):cel(x,x.p[0],false,n))+'</div>';});
+    h+='</div>';
+  });
+  return h+'<div class="lp-f">'+sbEsc(c.cond).replace(/\n/g,'<br>')+'<b>'+sbEsc(c.cont).replace(/\n/g,'<br>')+'</b></div></div>';
+}
+function listaVista(){
+  var v=document.getElementById('ls_vista');v.innerHTML='<div class="lp">'+listaHTML()+'</div>';
+  var e=v.firstChild,z=Math.min(1,v.clientWidth/820);e.style.zoom=z;
+}
+function listaNombre(){var d=new Date();return 'TequeOnda_lista_mayorista_'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function listaCanvas(){
+  var o=document.createElement('div');o.className='lp';o.style.cssText='position:absolute;left:-9999px;top:0';o.innerHTML=listaHTML();document.body.appendChild(o);
+  var im=o.querySelector('img'),ok=im.complete?Promise.resolve():new Promise(function(r){im.onload=im.onerror=r;});
+  return Promise.all([ok,document.fonts?document.fonts.ready:null]).then(function(){return html2canvas(o,{scale:2,backgroundColor:'#f4f3ee',useCORS:true,logging:false,width:820,windowWidth:1000});})
+    .then(function(cv){o.remove();return cv;},function(e){o.remove();throw e;});
+}
+function listaVacia(){if(Object.keys(listaDatos().cats).length)return false;listaMsg('Elegí al menos un producto.');return true;}
+function listaMsg(t){document.getElementById('ls_msg').textContent=t;}
+function listaBajar(cv){var a=document.createElement('a');a.download=listaNombre()+'.png';a.href=cv.toDataURL('image/png');a.click();}
+function listaPNG(compartir){
+  if(listaVacia())return;listaMsg('Preparando la imagen...');
+  listaCanvas().then(function(cv){
+    if(!compartir){listaBajar(cv);listaMsg('Lista descargada.');return;}
+    return new Promise(function(r){cv.toBlob(r,'image/png');}).then(function(b){
+      var f=new File([b],listaNombre()+'.png',{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f]}).then(function(){listaMsg('');},function(e){
+        if(e&&e.name==='AbortError'){listaMsg('');return;}
+        listaBajar(cv);listaMsg('No se pudo abrir el menú de compartir: te la descargué.');});
+      listaBajar(cv);listaMsg('Este equipo no permite compartir directo: te la descargué.');
+    });
+  }).catch(function(){listaMsg('No se pudo crear la imagen. Probá de nuevo.');});
+}
+function listaPDF(){
+  if(listaVacia())return;
+  var w=window.open('','_blank');if(!w){listaMsg('El navegador bloqueó la ventana. Permití ventanas emergentes para esta página.');return;}
+  w.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><base href="'+location.origin+'/"><title>'+listaNombre()+'</title>'
+    +'<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet"><style>*{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:8mm}body{font-family:Fira Sans,sans-serif}.lp{zoom:.88;margin:0 auto}.lp-r{break-inside:avoid}'
+    +document.getElementById('lpCss').textContent+'</style></head><body><div class="lp">'+listaHTML()+'</div></body></html>');
+  w.document.close();w.onload=function(){setTimeout(function(){w.focus();w.print();},500);};
+}
+function listaTexto(){
+  if(listaVacia())return;
+  var d=listaDatos(),t='*TEQUE ONDA · '+d.c.titulo+'*\n'+d.vig+'\n';
+  Object.keys(d.cats).forEach(function(k){t+='\n*'+k.toUpperCase()+'*\n';d.cats[k].forEach(function(x){
+    t+='• '+x.nom+(x.desc?' ('+x.desc+')':'')+'\n';
+    t+=x.escala?d.ix.map(function(i){return '   '+ESC[i]+' packs: '+(x.p[i]>0?fmt(x.p[i]):'—');}).join('\n')+'\n':'   '+fmt(x.p[0])+' (precio único)\n';});});
+  t+='\n'+d.c.cond+'\n'+d.c.cont;
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){listaMsg('Texto copiado: pegalo en WhatsApp.');},function(){prompt('Copiá el texto:',t);});
+}
+['titulo','cond','cont'].forEach(function(k){document.getElementById('ls_'+k).addEventListener('input',function(){listaSet(k,this.value);});});
+document.getElementById('ls_vigencia').addEventListener('input',listaVista);
+document.getElementById('ls_escalas').addEventListener('change',function(){listaSet('escalas',this.value);});
+['unidad','codigo'].forEach(function(k){document.getElementById('ls_'+k).addEventListener('change',function(){listaSet(k,this.checked);});});
+window.addEventListener('resize',function(){if(document.getElementById('pg8').classList.contains('active'))listaVista();});
+</script>
+<script>SB.montar();</script>
 </body>
 </html>
