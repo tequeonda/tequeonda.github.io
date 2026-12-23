@@ -85,6 +85,7 @@ video{width:100%;border-radius:10px;background:#000;max-height:50vh}
 .tg.si{background:#e3f5e8;color:#0b6b25;border:1px solid #9fd5ae}.tg.no{background:#fde8e8;color:#a11d1d;border:1px solid #f3b4b4}
 .chipf{border:1px solid var(--line);background:#fff;border-radius:18px;padding:8px 14px;font:600 14px 'Fira Sans';cursor:pointer}
 .chipf.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tHoy{width:100%;border-collapse:collapse;font-size:14px}.tHoy th{font-family:'Oswald';font-weight:500;font-size:12px;letter-spacing:1px;color:var(--muted);text-align:left;padding:6px;border-bottom:1px solid var(--line)}.tHoy td{padding:8px 6px;border-bottom:1px solid #eeece5;vertical-align:top}.tHoy td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}.tHoy .m{text-align:right;white-space:nowrap;font-weight:700}.tHoy .cd{font-family:'Oswald';background:var(--ink);color:var(--gold);border-radius:4px;padding:1px 5px;font-size:12px}.tHoy tr.tot td{background:var(--ink);color:var(--gold);font-weight:700;border:0}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
 .kpi b{display:block;font-family:'Bebas Neue';font-size:34px;line-height:1.1}
@@ -665,23 +666,45 @@ function pintarLocal(){
     <p style="font-size:13px;color:var(--muted)">Los horarios se cambian desde el panel de administración.</p></div>`;
   $('#lPausa').onclick=async()=>{await $('#bPausa').onclick();pintarLocal()};
 }
-/* Hoy: resumen del día */
+/* Hoy: resumen del turno, pedido por pedido con su monto, para comparar con Fudo */
+let turnoDia='';
+function rangoHoy(){
+  if(turnoDia){const a=new Date(turnoDia+'T00:00:00');a.setHours(turnoHora(),0,0,0);const b=new Date(a);b.setDate(b.getDate()+1);
+    const f=x=>x.toLocaleDateString('es-AR',{weekday:'long'})+' '+String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0'),h=x=>x.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false});
+    return [a,b,'Turno del '+f(a)+', desde las '+h(a)+' hasta las '+h(b)+' del '+f(b)]}
+  return [inicioTurno(turnoAtras),finTurno(turnoAtras),turnoTxt(turnoAtras)];
+}
+let hoyLista=[];
 async function pintarHoy(){
   $('#vHoy').innerHTML='<p>Cargando…</p>';
-  const d=inicioTurno(turnoAtras),d2=finTurno(turnoAtras);
-  const {data,error}=await sb.from('pedidos').select('codigo,estado,total,creado,metodo_pago,motivo_rechazo,clientes(nombre)').eq('sucursal_id',suc).gte('creado',d.toISOString()).lt('creado',d2.toISOString()).order('creado',{ascending:false});
+  const [d,d2,txt]=rangoHoy();
+  const {data,error}=await sb.from('pedidos').select('codigo,estado,total,creado,retirado_en,metodo_pago,motivo_rechazo,clientes(nombre),pedido_items(cantidad,producto_id,detalle)').eq('sucursal_id',suc).gte('creado',d.toISOString()).lt('creado',d2.toISOString()).order('creado',{ascending:true});
   if(error){toast(error.message,true);return}
-  const L=data||[], ent=L.filter(p=>p.estado==='retirado'), curso=L.filter(p=>['pagado','aceptado','listo'].includes(p.estado)), rech=L.filter(p=>p.estado==='rechazado');
-  const sum=a=>a.reduce((x,p)=>x+Number(p.total),0);
+  const L=data||[], ent=L.filter(p=>p.estado==='retirado'), curso=L.filter(p=>['pagado','aceptado','listo'].includes(p.estado)), fuera=L.filter(p=>['rechazado','cancelado','pendiente_pago'].includes(p.estado));
+  const sum=a=>a.reduce((x,p)=>x+Number(p.total),0), pl=n=>n+(n===1?' pedido':' pedidos');
   const mp=ent.filter(p=>p.metodo_pago!=='en_local'), loc=ent.filter(p=>p.metodo_pago==='en_local');
   const est={pagado:'Nuevo',aceptado:'En preparación',listo:'Listo',retirado:'Entregado',rechazado:'Rechazado',pendiente_pago:'Esperando pago',cancelado:'Cancelado'};
-  $('#vHoy').innerHTML=`<div class="card2" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="chipf ${turnoAtras?'':'on'}" data-turno="0">Turno de hoy</button><button class="chipf ${turnoAtras?'on':''}" data-turno="1">Turno anterior</button><span style="font-size:13px;color:var(--muted);width:100%">${esc(turnoTxt(turnoAtras))}</span></div><div class="kpis">
+  const hh=t=>t?new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
+  const llevo=p=>(p.pedido_items||[]).map(i=>i.cantidad+' '+(prods[i.producto_id]||'producto')).join(', ');
+  const cobro=p=>p.metodo_pago==='en_local'?'En el local':'Mercado Pago';
+  const fila=p=>`<tr><td>${hh(p.creado)}</td><td><span class="cd">#${esc(p.codigo||'')}</span> ${esc(p.clientes?p.clientes.nombre:'')}<small>${esc(llevo(p))}</small>${p.estado==='retirado'?`<small>Entregado ${hh(p.retirado_en)}</small>`:`<small>${esc(est[p.estado]||p.estado)}${p.motivo_rechazo?': '+esc(p.motivo_rechazo):''}</small>`}</td><td>${cobro(p)}</td><td class="m">${money(p.total)}</td></tr>`;
+  hoyLista=ent;
+  const vista=turnoDia?'dia':turnoAtras?'1':'0';
+  $('#vHoy').innerHTML=`<div class="card2" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="chipf ${vista==='0'?'on':''}" data-turno="0">Turno de hoy</button><button class="chipf ${vista==='1'?'on':''}" data-turno="1">Turno anterior</button><label class="chipf ${vista==='dia'?'on':''}" style="display:inline-flex;align-items:center;gap:6px">Elegir día <input type="date" id="hoyDia" value="${esc(turnoDia)}" style="font:600 14px 'Fira Sans';border:0;background:transparent;color:inherit"></label><span style="font-size:13px;color:var(--muted);width:100%">${esc(txt)}</span></div><div class="kpis">
     <div class="kpi"><span>Entregados</span><b>${ent.length}</b><span>${money(sum(ent))}</span></div>
-    <div class="kpi"><span>Pagados por Mercado Pago</span><b>${mp.length}</b><span>${money(sum(mp))}</span></div>
-    <div class="kpi"><span>Cobrados en el local</span><b>${loc.length}</b><span>${money(sum(loc))}</span></div>
-    <div class="kpi"><span>En curso / rechazados</span><b>${curso.length} / ${rech.length}</b><span>${turnoAtras?'turno':'hoy'}</span></div></div>
-    <div class="card2"><h2>${turnoAtras?'Pedidos del turno anterior':'Pedidos del turno'}</h2>${L.map(p=>`<div class="mrow"><span class="cd">#${esc(p.codigo||'')}</span><span class="nm">${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})} · ${esc(p.clientes?p.clientes.nombre:'')}</span><span>${est[p.estado]||esc(p.estado)}${p.estado==='rechazado'&&p.motivo_rechazo?': '+esc(p.motivo_rechazo):''}</span><b>${money(p.total)}</b></div>`).join('')||'<p class="vacio">'+(turnoAtras?'No hubo pedidos en ese turno.':'Todavía no hay pedidos en este turno.')+'</p>'}</div>`;
-  document.querySelectorAll('[data-turno]').forEach(b=>b.onclick=()=>{turnoAtras=Number(b.dataset.turno);pintarHoy()});
+    <div class="kpi"><span>Cobrados en el local</span><b>${money(sum(loc))}</b><span>${pl(loc.length)} · buscar en Fudo</span></div>
+    <div class="kpi"><span>Pagados con Mercado Pago</span><b>${money(sum(mp))}</b><span>${pl(mp.length)} · no se cobran</span></div>
+    <div class="kpi"><span>En curso / rechazados</span><b>${curso.length} / ${fuera.length}</b><span>no suman</span></div></div>
+    <div class="card2"><h2>${turnoDia?'Pedidos del día elegido':turnoAtras?'Pedidos del turno anterior':'Pedidos del turno'}</h2>
+    ${ent.length?`<div style="overflow-x:auto"><table class="tHoy"><tr><th>Hora</th><th>Pedido</th><th>Cobro</th><th class="m">Monto</th></tr>${ent.map(fila).join('')}<tr class="tot"><td colspan="2">Total entregado</td><td>${pl(ent.length)}</td><td class="m">${money(sum(ent))}</td></tr></table></div>
+    <button class="b dark" id="hoyCopiar" style="margin-top:10px">Copiar lista para comparar</button>`:'<p class="vacio">'+(turnoDia||turnoAtras?'No hubo pedidos entregados en ese turno.':'Todavía no hay pedidos entregados en este turno.')+'</p>'}
+    ${curso.length?`<h2 style="margin-top:14px">En curso</h2><table class="tHoy">${curso.map(fila).join('')}</table>`:''}
+    ${fuera.length?`<h2 style="margin-top:14px">Rechazados y cancelados (no suman)</h2><table class="tHoy">${fuera.map(fila).join('')}</table>`:''}</div>`;
+  document.querySelectorAll('[data-turno]').forEach(b=>b.onclick=()=>{turnoDia='';turnoAtras=Number(b.dataset.turno);pintarHoy()});
+  const di=$('#hoyDia');if(di)di.onchange=()=>{turnoDia=di.value||'';pintarHoy()};
+  const cp=$('#hoyCopiar');if(cp)cp.onclick=async()=>{
+    const t=[txt,...ent.map(p=>`${hh(p.creado)} #${p.codigo} ${cobro(p)} ${money(p.total)} · ${llevo(p)}`),`Total entregado: ${pl(ent.length)} · ${money(sum(ent))}`,`Cobrados en el local: ${money(sum(loc))} · Mercado Pago: ${money(sum(mp))}`].join('\n');
+    try{await navigator.clipboard.writeText(t);toast('Lista copiada')}catch(e){toast('No se pudo copiar',true)}};
 }
 
 /* ---------- PEDIDOS PROGRAMADOS ---------- */

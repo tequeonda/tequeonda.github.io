@@ -162,6 +162,12 @@ const diaHora=ts=>{if(!ts)return'';const f=new Date(ts).toLocaleDateString('en-C
 const AP_EST={pendiente_pago:['Esperando pago','n'],pagado:['Nuevo','o'],aceptado:['Preparando','b'],listo:['Listo','b'],retirado:['Retirado','g'],rechazado:['Rechazado','r'],cancelado:['Cancelado','n']};
 const apFuera=p=>['rechazado','cancelado','pendiente_pago'].includes(p.estado);
 const apHoy=d=>(d.app&&d.app.hoy)||[];
+/* totales de la app por mes (solo entregados suman) */
+const apMeses=d=>[...new Set(((d.app&&d.app.meses)||[]).map(x=>x.mes))].sort().reverse();
+function apMes(d,m){const R=((d.app&&d.app.meses)||[]).filter(x=>x.mes===m),ent=R.filter(x=>x.estado==='retirado');
+  const suc=s=>{const x=ent.filter(r=>r.sucursal_id===s);return {n:x.reduce((a,r)=>a+num(r.n),0),t:x.reduce((a,r)=>a+num(r.total),0)}};
+  const n=ent.reduce((a,r)=>a+num(r.n),0),t=ent.reduce((a,r)=>a+num(r.total),0);
+  return {n,t,prom:n?t/n:0,bon:suc('bonpland'),hp:suc('humberto-primo'),rech:R.filter(x=>x.estado==='rechazado').reduce((a,r)=>a+num(r.n),0),canc:R.filter(x=>x.estado==='cancelado').reduce((a,r)=>a+num(r.n),0)}}
 /* último día abierto (los locales no abren domingo) */
 const cerrado=s=>((CC.d&&CC.d.cerrados)||[]).some(c=>c.fecha===s);
 const abierto=s=>dow(s)!==0&&!cerrado(s);
@@ -297,6 +303,8 @@ function estado(d){
   }else
   T.push({id:'pedidos',n:rech.length?'o':'g',h:'Pedidos de la app',v:ok.reduce((a,p)=>a+num(p.n),0)+' el '+ddmm(esp)+' · '+money(ok.reduce((a,p)=>a+num(p.total),0)),
     s:rech.length?rech.reduce((a,p)=>a+num(p.n),0)+' rechazados':'ninguno rechazado',tab:'app'});
+  // app en el mes
+  {const m=(d.turno||'').slice(0,7),k=apMes(d,m);if((d.app&&d.app.meses)&&k.n)T.push({id:'appmes',n:'g',h:'App en '+MESES[+m.slice(5)-1],v:k.n+' · '+money(k.t),s:'Bonpland '+money(k.bon.t)+' · H. Primo '+money(k.hp.t),tab:'app'})}
   // google ads
   T.push(adsEstado(d));
   T.push(metaEstado(d));
@@ -638,6 +646,19 @@ ${d.mcob?'':`<div class="kp"><div class="l">A cobrar</div><div class="v" style="
   ${d.mcob!==undefined?vCobrosMay(d):''}
   <div class="pn"><h6>PEDIDOS DE LA SEMANA</h6><table><tr><th>Cliente</th><th>Pedido</th><th>Fecha</th><th>Estado</th><th>Monto</th><th>Debe</th></tr>${sem.slice().reverse().map(row).join('')||'<tr><td colspan="6" class="empty">Sin pedidos esta semana.</td></tr>'}</table></div>`;
 }
+function apMesHtml(d){
+  const L=apMeses(d);if(!L.length)return '';
+  const m=L.includes(CC.apMes)?CC.apMes:L[0],k=apMes(d,m),Mn=x=>{const s=MESES[+x.slice(5,7)-1];return s[0].toUpperCase()+s.slice(1)};
+  const hasta=m===(d.turno||'').slice(0,7)?'del 1/'+(+m.slice(5))+' a hoy':'mes completo',mx=Math.max(k.bon.t,k.hp.t,1);
+  const pc=x=>k.t?Math.round(x/k.t*100)+'% del total':'';
+  return `<div class="pn" style="margin-bottom:10px"><h6>PEDIDOS DE LA APP · ${Mn(m).toUpperCase()} <span>${hasta} · solo entregados</span></h6>
+   ${L.length>1?`<div class="chips" style="margin-bottom:8px">${L.map(x=>`<button class="chip ${x===m?'on':''}" data-apmes="${x}">${Mn(x)}</button>`).join('')}</div>`:''}
+   <div class="kpis"><div class="kp"><div class="l">Total del mes</div><div class="v">${k.n} · ${money(k.t)}</div><div class="s">ticket promedio ${money(k.prom)}</div></div>
+   <div class="kp"><div class="l">Bonpland</div><div class="v">${k.bon.n} · ${money(k.bon.t)}</div><div class="s">${pc(k.bon.t)}</div></div>
+   <div class="kp"><div class="l">H. Primo</div><div class="v">${k.hp.n} · ${money(k.hp.t)}</div><div class="s">${pc(k.hp.t)}</div></div>
+   <div class="kp"><div class="l">Rechazados / cancelados</div><div class="v">${k.rech} / ${k.canc}</div><div class="s">no suman al total</div></div></div>
+   ${[['Bonpland',k.bon.t],['H. Primo',k.hp.t]].map(([n,t])=>`<div class="lg"><span style="background:var(--gold);width:${Math.max(2,Math.round(t/mx*100))}%;height:10px;max-width:55%"></span>${n}<b>${money(t)}</b></div>`).join('')}</div>`;
+}
 function apHoyHtml(d){
   const H=apHoy(d),t=d.turno,enc=H.filter(p=>['pagado','aceptado','listo'].includes(p.estado));
   const k=s=>{const x=H.filter(p=>p.sucursal_id===s&&!apFuera(p));return x.length+' · '+money(x.reduce((a,p)=>a+num(p.total),0))};
@@ -655,7 +676,7 @@ function vApp(d){
     const re=r.filter(p=>p.estado==='rechazado').reduce((a,p)=>a+num(p.n),0);
     filas+=`<tr><td>${DIAS[dow(f)]} ${ddmm(f)}</td><td>${c('bonpland')}</td><td>${c('humberto-primo')}</td><td>${re||''}</td></tr>`}
   const ag=ap.agotados||[],cl=ap.clientes||{};
-  return apHoyHtml(d)+`<div class="kpis"><div class="kp"><div class="l">Clientes</div><div class="v">${nf(cl.total)}</div><div class="s">${nf(cl.nuevos7)} nuevos en 7 días</div></div><div class="kp"><div class="l">Conductores</div><div class="v">${nf(cl.conductores)}</div><div class="s">con promo de sellos</div></div><div class="kp"><div class="l">Agotados ahora</div><div class="v">${ag.length}</div><div class="s">${SUCS.map(s=>SUC[s]+' '+ag.filter(a=>a.sucursal_id===s).length).join(' · ')}</div></div></div>
+  return apHoyHtml(d)+apMesHtml(d)+`<div class="kpis"><div class="kp"><div class="l">Clientes</div><div class="v">${nf(cl.total)}</div><div class="s">${nf(cl.nuevos7)} nuevos en 7 días</div></div><div class="kp"><div class="l">Conductores</div><div class="v">${nf(cl.conductores)}</div><div class="s">con promo de sellos</div></div><div class="kp"><div class="l">Agotados ahora</div><div class="v">${ag.length}</div><div class="s">${SUCS.map(s=>SUC[s]+' '+ag.filter(a=>a.sucursal_id===s).length).join(' · ')}</div></div></div>
   <div class="two"><div class="pn"><h6>PEDIDOS POR TURNO <span>retirados · rechazados</span></h6><table><tr><th>Turno</th><th>Bonpland</th><th>H. Primo</th><th>Rech.</th></tr>${filas||'<tr><td colspan="4" class="empty">Sin pedidos.</td></tr>'}</table></div>
   <div class="pn"><h6>AGOTADOS EN LA APP</h6>${SUCS.map(s=>{const a=ag.filter(x=>x.sucursal_id===s);return `<div class="sec" style="margin:6px 0 2px">${SUC[s].toUpperCase()} · ${a.length}</div>`+(a.map(x=>`<div class="tl"><span>agotado</span>${esc(x.nombre)}</div>`).join('')||'<div class="empty">Nada agotado.</div>')}).join('')}<div class="muted" style="margin-top:8px">Se prenden y apagan desde el receptor o el panel.</div></div></div>`;
 }
@@ -987,7 +1008,8 @@ async function cargar(){
 document.addEventListener('click',async e=>{
   if(e.target.id==='ddv'||e.target.id==='ddX')return cerrarDia();
   const dd=e.target.closest('[data-dia]');if(dd&&CC.d)return abrirDia(dd.dataset.dia);
-  const b=e.target.closest('[data-vl],[data-vmon],[data-vfbaja],[data-vcup],[data-vcver],#vfOk,[data-vcok],[data-vcno],[data-vcdel],#vcOk,[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar,[data-adsf],[data-pm]');if(!b)return;
+  const b=e.target.closest('[data-apmes],[data-vl],[data-vmon],[data-vfbaja],[data-vcup],[data-vcver],#vfOk,[data-vcok],[data-vcno],[data-vcdel],#vcOk,[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar,[data-adsf],[data-pm]');if(!b)return;
+  if(b.dataset.apmes){CC.apMes=b.dataset.apmes;return dibujar()}
   if(b.dataset.pm){CC.pm=b.dataset.pm;return dibujar()}
   if(b.dataset.adsf){CC.adsVer=b.dataset.adsf;return dibujar()}
   if(b.id==='recargar')return cargar();

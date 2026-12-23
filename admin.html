@@ -707,7 +707,29 @@ async function vPedidos(){
   const ok=ps.filter(p=>!['pendiente_pago','cancelado','rechazado'].includes(p.estado));
   const kp=mySucs().map(s=>{const l=ok.filter(p=>p.sucursal_id===s.id);return `<div class="card kpi"><span class="muted">${esc(s.nombre)}</span><b>${l.length} pedidos</b>${money(l.reduce((a,p)=>a+Number(p.total),0))}</div>`}).join('');
   $('#view').innerHTML=`<div class="kpis">${kp}</div><div class="card"><table><tr><th>Hora</th><th>Código</th><th>Local</th><th>Estado</th><th>Total</th></tr>
-   ${ps.map(p=>`<tr><td>${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(p.codigo||p.id)}</td><td>${esc(p.sucursal_id)}</td><td>${esc(p.estado)}</td><td>${money(p.total)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Todavía no hay pedidos hoy.</td></tr>'}</table></div>`;
+   ${ps.map(p=>`<tr><td>${new Date(p.creado).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(p.codigo||p.id)}</td><td>${esc(p.sucursal_id)}</td><td>${esc(p.estado)}</td><td>${money(p.total)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Todavía no hay pedidos hoy.</td></tr>'}</table></div>`;  if(me.rol==='admin')pedidosMes();
+}
+/* ---------- PEDIDOS DE LA APP DEL MES (solo admin) ---------- */
+// El mes va por turno: del día 1 a las 6 de la mañana al día 1 del mes siguiente a las 6 (hora de Buenos Aires).
+let pmMes=null;
+async function pedidosMes(){
+  const hoyBA=new Date(Date.now()-6*36e5).toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'}).slice(0,7);
+  const L=[0,1,2].map(i=>{const [y,m]=hoyBA.split('-').map(Number);const d=new Date(Date.UTC(y,m-1-i,1));return d.toISOString().slice(0,7)});
+  const mes=L.includes(pmMes)?pmMes:L[0];
+  const sig=(()=>{const [y,m]=mes.split('-').map(Number);return new Date(Date.UTC(y,m,1)).toISOString().slice(0,7)})();
+  const box=document.createElement('div');box.id='pmBox';box.className='card';box.innerHTML='<p class="muted">Cargando el mes…</p>';
+  const v=$('#view');const old=$('#pmBox');if(old)old.remove();v.prepend(box);
+  const r=await sb.from('pedidos').select('sucursal_id,estado,total').gte('creado',mes+'-01T09:00:00Z').lt('creado',sig+'-01T09:00:00Z');
+  if(r.error){box.innerHTML=`<p class="muted">No pude leer los pedidos del mes: ${esc(r.error.message)}</p>`;return}
+  const P=r.data||[],ent=P.filter(p=>p.estado==='retirado'),sum=a=>a.reduce((x,p)=>x+Number(p.total),0);
+  const MN=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'],mn=x=>MN[+x.slice(5,7)-1];
+  const suc=id=>{const x=ent.filter(p=>p.sucursal_id===id);return `<div class="card kpi"><span class="muted">${id==='bonpland'?'Bonpland':'Humberto Primo'}</span><b>${x.length}</b>${money(sum(x))}</div>`};
+  box.innerHTML=`<h2 style="margin:0 0 8px">Pedidos de la app del mes</h2>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${L.map(x=>`<span class="chip" data-pm="${x}" style="${x===mes?'background:#111;color:#FFC72C;border-color:#111':''}">${mn(x)}</span>`).join('')}</div>
+   <div class="kpis"><div class="card kpi"><span class="muted">Entregados</span><b>${ent.length}</b>${money(sum(ent))}</div>${suc('bonpland')}${suc('humberto-primo')}
+   <div class="card kpi"><span class="muted">Ticket promedio</span><b>${money(ent.length?sum(ent)/ent.length:0)}</b>${P.filter(p=>p.estado==='rechazado').length} rechazados · ${P.filter(p=>p.estado==='cancelado').length} cancelados</div></div>
+   <p class="muted" style="margin:4px 0 0">Solo suman los pedidos entregados. ${mes===hoyBA?'Del 1 a hoy.':'Mes completo.'}</p>`;
+  box.querySelectorAll('[data-pm]').forEach(c=>c.onclick=()=>{pmMes=c.dataset.pm;pedidosMes()});
 }
 
 /* ---------- ENVÍO POR BARRIO y PAGO EN EL LOCAL (solo admin) ---------- */
