@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Teque Onda · Pantalla</title>
+<meta name="claude:search" content="Pantalla de promociones para televisores de un local de comida venezolana. Pasa sola videos, combos con foto y precio, promos de la app y placas de precios por categoría a pantalla completa. Parecido a la cartelería digital o un menuboard.">
 <link rel="icon" href="/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -17,6 +18,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
 #go b{background:#ffc72c;color:#111;font:800 34px/1 Poppins,sans-serif;padding:26px 46px;border-radius:16px}
 #go span{font:600 20px/1.3 Poppins,sans-serif;opacity:.8}
 #go.off{display:none}
+#pv{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:70;display:flex;gap:8px;align-items:center;background:#000c;padding:8px 10px;border-radius:12px;font:600 15px Poppins,sans-serif;color:#fff}#pv button{min-height:40px;min-width:44px;border-radius:8px;border:1px solid #555;background:#222;color:#fff;font:700 16px Poppins,sans-serif;cursor:pointer}#pv button.on{background:#ffc72c;color:#111}#pv span{padding:0 6px;white-space:nowrap}
 #dbg{position:fixed;left:8px;bottom:8px;z-index:60;font:14px monospace;background:#000c;color:#0f0;padding:6px 10px;border-radius:6px;display:none}
 /* ---- slides, 1920x1080 units ---- */
 .s{position:absolute;inset:0;opacity:0;transition:opacity .9s ease}
@@ -48,6 +50,17 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
 .app{background:radial-gradient(circle at 75% 40%,#2a2208 0%,var(--k) 60%);display:grid;grid-template-columns:1fr 560px;align-items:center;gap:80px;padding:0 130px}
 .app h3,.x2 h3,.loc h3{font-size:150px;line-height:.9;margin:0}
 .app h3 em,.x2 h3 em,.loc h3 em{font-style:normal;color:var(--y)}
+.loc h3 em{color:var(--r)}
+.loc .steps b{background:var(--k);color:var(--y)}
+.loc .mini{box-shadow:0 10px 30px #0003}
+.loc .x2t{background:var(--k)!important;border-color:var(--k)!important;color:#fff}
+.combo.port .bg{left:auto;right:0;width:47%}
+.combo.port{background:radial-gradient(circle at 70% 50%,#3a2c06 0%,var(--k) 60%)}
+.combo.port .shade{background:linear-gradient(90deg,var(--k) 50%,#11111100 62%)}
+.vp .l h3{font-size:120px;margin:10px 0 0}
+.vp .l p{font:600 40px/1.25 Poppins,sans-serif;color:#eee}
+.x2.vp video{width:608px;height:1080px;border-radius:0}
+.x2.vp{grid-template-columns:1fr 608px 1fr}
 .app .lead2{font:600 44px/1.25 Poppins,sans-serif;color:#eee;margin:26px 0 34px}
 .app .lead2 b{color:var(--y)}
 .rew{list-style:none;margin:0;padding:0;display:grid;gap:14px}
@@ -62,7 +75,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
 .x2 .l{font:600 42px/1.25 Poppins,sans-serif}
 .x2 .l b{color:var(--y)}
 .x2 .l img{width:190px;margin-bottom:24px}
-.loc{display:grid;grid-template-columns:760px 1fr;background:var(--k)}
+.loc{display:grid;grid-template-columns:760px 1fr;background:var(--y);color:var(--k)}
 .loc .ph{background-size:cover;background-position:center}
 .loc .tx{padding:90px 110px 0 90px;display:flex;flex-direction:column;justify-content:center;gap:34px}
 .steps{display:grid;gap:18px;font:600 44px/1.2 Poppins,sans-serif}
@@ -75,7 +88,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
 /* placas de precios */
 .placa{background:#14110e;display:flex;flex-direction:column}
 .ban{position:relative;height:430px;flex:none;background-size:cover;background-position:center}
-.ban::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,#14110e 100%),linear-gradient(90deg,#14110edd 0%,transparent 45%)}
+.ban::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 78%,#14110e 100%),linear-gradient(90deg,#14110e99 0%,transparent 30%)}
 .ban h3{position:absolute;left:90px;bottom:30px;z-index:2;margin:0;font-size:190px;line-height:.85;color:#fff;text-shadow:0 6px 30px #000a}
 .ban .sub{position:absolute;left:96px;top:60px;z-index:2;background:var(--r);color:#fff;font:800 36px/1 Poppins,sans-serif;padding:14px 24px;border-radius:10px}
 .ban .lg{position:absolute;right:70px;top:40px;width:190px;z-index:2;filter:drop-shadow(0 8px 20px #0008)}
@@ -96,10 +109,10 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
 .th .n{font:700 30px/1.15 Poppins,sans-serif;margin-top:10px}
 .th .p{font:800 42px/1.1 Poppins,sans-serif;color:var(--y)}
 .cards{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:24px 70px 16px}
-.cd{background:#ffffff0f;border-left:8px solid var(--y);border-radius:14px;padding:16px 24px;display:flex;flex-direction:column;justify-content:space-between}
-.cd .n{font:800 37px/1.05 Poppins,sans-serif}
-.cd .i{font:500 25px/1.25 Poppins,sans-serif;color:#d9cfbb;margin-top:6px}
-.cd .p{font:800 48px/1 Poppins,sans-serif;color:var(--y);margin-top:8px}
+.cd{background:#ffffff0f;border-left:8px solid var(--y);border-radius:14px;padding:12px 18px 12px 12px;display:flex;gap:18px;align-items:stretch}.cd .ci{flex:none;width:190px;height:100%;max-height:176px;object-fit:cover;border-radius:10px}.cd .ct{flex:1;display:flex;flex-direction:column;justify-content:space-between}
+.cd .n{font:800 33px/1.05 Poppins,sans-serif}
+.cd .i{font:500 23px/1.2 Poppins,sans-serif;color:#d9cfbb;margin-top:4px}
+.cd .p{font:800 46px/1 Poppins,sans-serif;color:var(--y);margin-top:6px}
 .pf{flex:none;height:96px;background:var(--y);color:var(--k);display:flex;align-items:center;gap:26px;padding:0 70px;font:800 36px/1 Poppins,sans-serif}
 .pf img.l{height:76px}
 .pf span{flex:1}
@@ -149,45 +162,60 @@ const placas={
    {h:'Salsas extra',rows:[R('SAE','Salsa de ajo'),R('22','Salsa picante')]}]}
 };
 const combos={
- CENA2:{img:'cena2',name:"Combo Cena pa' 2",kick:'La cena resuelta',inc:'6 tequeños de queso + 4 empanadas surtidas + 2 bebidas, con 2 salsas',pts:'<b>+199 TequePuntos</b> si lo pedís en la app'},
- MIX3:{img:'turbo',name:'Mix 3 Turbo',kick:'El antojo rápido',inc:'1 tequeño + 1 pastelito + 1 empanada + gaseosa de 500 ml',pts:'<b>+85 TequePuntos</b> si lo pedís en la app'},
- MIXPLP:{img:'pista',name:"Mix Pa' la Pista",kick:'Para los que viven en la calle',red:1,inc:'2 tequeños + 1 pastelito + 1 empanada + energizante',pts:'<b>Conductores:</b> juntá 6 sellos en la app y el próximo te sale gratis'},
+ CENA2:{img:'hero/cena2',name:"Combo Cena pa' 2",kick:'La cena resuelta',inc:'6 tequeños de queso + 4 empanadas surtidas + 2 bebidas, con 2 salsas'},
+ MIX5:{img:'hero/mix5',port:1,name:'Mix 5 Power',kick:'Para el antojo grande',inc:'3 empanadas + 2 pastelitos + gaseosa de 500 ml'},
+ TB4:{img:'hero/tb4',port:1,name:'4 Tequeños + bebida',kick:'Precio especial diciembre',inc:'4 tequeños de queso crujientes + 1 bebida a elección'},
+ TB6:{img:'hero/tb6',port:1,name:'6 Tequeños + bebida',kick:'Tequeños de queso llanero',inc:'6 tequeños de queso + 1 bebida a elección'},
+ M20:{img:'hero/familiar',name:'Mix Familiar Imperial',kick:'Para compartir · 20 piezas',inc:'6 tequeños + 6 pastelitos + 6 empanadas + 2 Teque Yoyos, 3 salsas y gaseosa grande'},
+ MIX3:{img:'turbo',name:'Mix 3 Turbo',kick:'El antojo rápido',inc:'1 tequeño + 1 pastelito + 1 empanada + gaseosa de 500 ml'},
+ MIXPLP:{img:'hero/pista',name:"Mix Pa' la Pista",kick:'Para los que viven en la calle',red:1,inc:'2 tequeños + 1 pastelito + 1 empanada + energizante',pts:'<b>Conductores:</b> juntá 6 sellos en la app y el próximo te sale gratis'},
  MIXPP:{img:'puropower',name:'Mix Puro Power',kick:'Puro sabor venezolano',inc:'1 empanada de pabellón + 1 Teque Yoyo + malta'}
 };
+const ptsTxt=id=>'<b>+'+Math.floor(P[id].p/100)+' TequePuntos</b> si lo pedís en la app';
 let canjes=[['Salsa gratis',100],['Gaseosa 500 ml',550],['Teque Yoyo gratis',650],['4 Tequeños gratis',850],['Torta 3 Leches gratis',950]];
 // tv: 1 = videos, combos y app · 2 = precios
 const playlist=[
- {t:'video',tv:1,src:'video/intro-logo.mp4',name:'Intro del logo',thumb:'img/logo.png',f:'Tu video, 4 s'},
+ {t:'video',tv:1,src:'video/intro-logo.mp4',name:'Logo 3D',thumb:'img/logo.png',f:'Tu video, 4 s'},
  {t:'combo',tv:1,id:'CENA2'},
- {t:'placa',tv:2,k:'teq'},
  {t:'video',tv:1,src:'video/promo-app-15s.mp4',name:'Video de la app',thumb:'img/cat/tequenos.jpg',f:'15 s, cierra con "Pedí desde la app"'},
- {t:'placa',tv:2,k:'pas'},
- {t:'combo',tv:1,id:'MIX3'},
- {t:'placa',tv:2,k:'emp'},
+ {t:'combo',tv:1,id:'MIX5'},
+ {t:'vpanel',tv:1,src:'video/tequeno-queso.mp4',name:'Tequeño de queso',thumb:'img/cat/tequenos.jpg',f:'Tu video vertical, 8 s'},
+ {t:'combo',tv:1,id:'TB4'},
  {t:'loc',tv:1,name:'Pedí y retirá sin fila',thumb:'img/cat/local.jpg',f:'Tu local, 3 pasos y QR'},
- {t:'placa',tv:2,k:'cmb'},
- {t:'video',tv:1,src:'video/spot-local.mp4',name:'Spot del local',thumb:'img/cat/local.jpg',f:'Tu video, 4 s'},
- {t:'placa',tv:2,k:'esp'},
  {t:'combo',tv:1,id:'MIXPLP'},
- {t:'placa',tv:2,k:'beb'},
+ {t:'video',tv:1,src:'video/pastelito-salsa.mp4',name:'Pastelito con salsa',thumb:'img/cat/pastelitos.jpg',f:'Tu video, 4 s'},
+ {t:'combo',tv:1,id:'TB6'},
+ {t:'video',tv:1,src:'video/spot-local.mp4',name:'Spot del local',thumb:'img/cat/local.jpg',f:'Tu video, 4 s'},
+ {t:'combo',tv:1,id:'MIX3'},
+ {t:'combo',tv:1,id:'M20'},
+ {t:'video',tv:1,src:'video/intro-logo.mp4',name:'Logo 3D',thumb:'img/logo.png',f:'Tu video, 4 s'},
  {t:'app',tv:1,name:'TequePuntos y canjes',thumb:'img/logo.png',f:'1 punto cada $100 y canjes de la app'},
  {t:'x2',tv:1,dobles:1,name:'Puntos dobles hoy',thumb:'img/logo.png',f:'Video vertical, solo martes y miércoles'},
  {t:'img',tv:1,src:'img/cat/bandera.jpg',name:'Ponemos onda a tu día',thumb:'img/cat/bandera.jpg',f:'Tu placa, con el logo',dur:6000},
- {t:'combo',tv:1,id:'MIXPP'}
+ {t:'combo',tv:1,id:'MIXPP'},
+ {t:'video',tv:2,src:'video/intro-logo.mp4',name:'Logo 3D',thumb:'img/logo.png',f:'Tu video, 4 s'},
+ {t:'placa',tv:2,k:'teq'},
+ {t:'placa',tv:2,k:'pas'},
+ {t:'placa',tv:2,k:'emp'},
+ {t:'placa',tv:2,k:'cmb'},
+ {t:'video',tv:2,src:'video/intro-logo.mp4',name:'Logo 3D',thumb:'img/logo.png',f:'Tu video, 4 s'},
+ {t:'placa',tv:2,k:'esp'},
+ {t:'placa',tv:2,k:'beb'}
 ];
 const foot=`<div class="pf"><img class="l" src="img/logo.png" alt=""><span>Pedí en la app y sumá TequePuntos <small>· tequeonda.com.ar/app</small></span><img class="q" src="img/qr.svg" alt=""></div>`;
 const rows=rs=>rs.filter(r=>live(r.id)).map(r=>`<div class="rw"><span class="n">${esc(r.n)}${r.sm?`<small>${esc(r.sm)}</small>`:''}</span><span class="d"></span><span class="p">${$p(r.id)}</span></div>`).join('');
 const placaHTML=k=>{const c=placas[k];
  const ban=`<div class="ban"${c.img?` style="background-image:url('${c.img}')"`:''}>${c.sub?`<span class="sub">${esc(c.sub)}</span>`:''}<h3 class="bb">${esc(c.t)}</h3><img class="lg" src="img/logo.png" alt=""></div>`;
  let body;
- if(c.cards)body=`<div class="cards">${c.cards.filter(x=>live(x[0])).map(([id,n,i])=>`<div class="cd"><div><div class="n">${esc(n)}</div><div class="i">${esc(i)}</div></div><div class="p">${$p(id)}</div></div>`).join('')}</div>`;
+ if(c.cards)body=`<div class="cards">${c.cards.filter(x=>live(x[0])).map(([id,n,i])=>`<div class="cd"><img class="ci" src="img/thumb/${id}.jpg" alt=""><div class="ct"><div><div class="n">${esc(n)}</div><div class="i">${esc(i)}</div></div><div class="p">${$p(id)}</div></div></div>`).join('')}</div>`;
  else{const cols=c.cols.map(x=>`<div class="col"><h4>${esc(x.h)}${x.tag?`<i>${esc(x.tag)}</i>`:''}</h4>${rows(x.rows)}</div>`);
   if(c.thumbs)cols.unshift(`<div class="col"><h4>Por unidad</h4><div class="th">${c.thumbs.filter(x=>live(x[0])).map(([id,n])=>`<div><img src="img/cat/p-${id}.jpg" alt=""><div class="n">${esc(n)}</div><div class="p">${$p(id)}</div></div>`).join('')}</div></div>`);
   body=`<div class="pb">${cols.join('')}</div>`}
  return`<section class="s placa${c.small?' small':''}${c.nob?' nob':''}" data-full="1">${ban}${body}${foot}</section>`};
 const slideHTML=p=>{
  if(p.t==='placa')return placaHTML(p.k);
- if(p.t==='combo'){const c=combos[p.id];return`<section class="s combo"><img class="bg" src="img/${c.img}.jpg" alt=""><div class="shade"></div><div class="copy"><span class="kicker${c.red?' red':''}">${esc(c.kick)}</span><h3 class="name bb">${esc(c.name)}</h3><p class="inc">${esc(c.inc)}</p><div class="price bb"><small>$</small>${fm(P[p.id].p)}</div>${c.pts?`<div class="pts">${c.pts}</div>`:''}</div></section>`}
+ if(p.t==='combo'){const c=combos[p.id],pts=c.pts||ptsTxt(p.id);return`<section class="s combo${c.port?' port':''}"><img class="bg" src="img/${c.img}.jpg" alt=""><div class="shade"></div><div class="copy"><span class="kicker${c.red?' red':''}">${esc(c.kick)}</span><h3 class="name bb">${esc(c.name)}</h3><p class="inc">${esc(c.inc)}</p><div class="price bb"><small>$</small>${fm(P[p.id].p)}</div><div class="pts">${pts}</div></div></section>`}
+ if(p.t==='vpanel')return`<section class="s x2 vp" data-full="1"><div class="l"><img src="img/logo.png" alt=""><h3 class="bb">Queso que<br><em>se estira</em></h3><p>Tequeños de queso llanero, fritos y doraditos.</p></div><video src="${p.src}" muted playsinline preload="auto"></video><div><div class="bigqr"><img src="img/qr.svg" alt="QR a tequeonda.com.ar/app"><p>Pedilos en la app<span>tequeonda.com.ar/app</span></p></div></div></section>`;
  if(p.t==='video')return`<section class="s vid" data-full="1" data-logo="1"><video src="${p.src}" muted playsinline preload="auto"></video></section>`;
  if(p.t==='img')return`<section class="s full" data-full="1" data-logo="1"><img class="f" src="${p.src}" alt=""></section>`;
  if(p.t==='app')return`<section class="s app" data-full="1"><img class="badge" src="img/logo.png" alt=""><div><h3 class="bb">Comé rico,<br><em>sumá puntos</em></h3><p class="lead2">Cada <b>$100</b> de compra en la app = <b>1 TequePunto</b>. Canjealos por:</p><ul class="rew">${canjes.map(([n,q])=>`<li>${esc(n)}<span>${q} pts</span></li>`).join('')}</ul></div><div class="bigqr"><img src="img/qr.svg" alt="QR a tequeonda.com.ar/app"><p>Escaneá y bajá la app<span>tequeonda.com.ar/app</span></p></div></section>`;
@@ -196,7 +224,7 @@ const slideHTML=p=>{
 };
 
 const SB='https://udygwhekniczimieqxgv.supabase.co/rest/v1/',KEY='sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3',SUC='bonpland';
-const hash=location.hash.toLowerCase(),MODO=hash.indexOf('tv2')>=0?2:hash.indexOf('tv1')>=0?1:0,DEBUG=hash.indexOf('debug')>=0;
+const hash=location.hash.toLowerCase();let MODO=hash.indexOf('tv2')>=0?2:hash.indexOf('tv1')>=0?1:0;const DEBUG=hash.indexOf('debug')>=0,PREV=!/tequeonda\.com\.ar$/.test(location.hostname);
 const dbg=document.getElementById('dbg');if(DEBUG)dbg.style.display='block';
 let estado='respaldo 21/12',dirty=true;
 const get=q=>fetch(SB+q,{headers:{apikey:KEY},cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
@@ -255,6 +283,10 @@ addEventListener('keydown',e=>{if(e.key==='Enter'&&!go.classList.contains('off')
 setTimeout(()=>go.classList.add('off'),30000);
 setInterval(cargar,5*60*1000);
 setTimeout(function rl(){fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(r.ok)location.reload();else setTimeout(rl,600000)}).catch(()=>setTimeout(rl,600000))},60*60*1000);
+if(PREV){go.classList.add('off');document.body.style.cursor='auto';const b=document.createElement('div');b.id='pv';b.innerHTML='<button data-a="p">‹</button><button data-a="n">›</button><button data-m="1">TV 1</button><button data-m="2">TV 2</button><span></span>';document.body.appendChild(b);
+ const cap=b.querySelector('span'),mark=()=>{b.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',+x.dataset.m===MODO));cap.textContent=(playlist[i]&&(playlist[i].name||(playlist[i].k&&placas[playlist[i].k].t)||(combos[playlist[i].id]||{}).name))||''};
+ b.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;if(x.dataset.m){MODO=+x.dataset.m;show(0)}else if(x.dataset.a==='n')show(i+1);else{let k=i-1;const L=playlist.length;for(let g=0;g<L&&!usable((k+L)%L);g++)k--;show(k)}mark()});
+ setInterval(mark,500);if(!MODO)MODO=1}
 cargar().then(()=>show(0));
 }
 </script>
