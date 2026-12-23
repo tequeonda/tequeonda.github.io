@@ -2185,7 +2185,7 @@ function textoListaFabrica(){
     });
   });
   var fechas=Object.keys(grupos).sort(function(a,b){var fa=a||"9999",fb=b||"9999";return fa<fb?-1:fa>fb?1:0;});
-  var t="🏭 *A PRODUCIR* · Teque Onda\n";
+  var t="*PEDIDO DE PRODUCCIÓN*\n🏭 Teque Onda\n";
   fechas.forEach(function(f){
     t+="\n"+tituloFecha(f)+"\n";
     Object.values(grupos[f]).sort(function(a,b){return b.packs-a.packs;}).forEach(function(c){
