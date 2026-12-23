@@ -286,8 +286,8 @@ function show(n){
  const p=playlist[i],full=!!els[i].dataset.full;
  bar.classList.toggle('hide',full);prog.style.display=full?'none':'block';clogo.classList.toggle('on',!!els[i].dataset.logo);
  prog.style.transition='none';prog.style.width='0';void prog.offsetWidth;
- const v=els[i].querySelector('video'),nxt=()=>show(i+1);
- if(v){v.onended=nxt;v.onerror=nxt;v.src=v.dataset.src;try{v.load()}catch(e){}const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});vfail=setTimeout(()=>{if(v.paused||v.readyState<2)nxt()},9000);t=setTimeout(nxt,40000)}
+ let v=els[i].querySelector('video');const nxt=()=>show(i+1);
+ if(v){const nv=v.cloneNode(false);v.parentNode.replaceChild(nv,v);v=nv;v.onended=nxt;v.onerror=nxt;v.src=v.dataset.src;try{v.load()}catch(e){}const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});vfail=setTimeout(()=>{if(v.paused||v.readyState<2)nxt()},9000);t=setTimeout(nxt,40000)}
  else{const d=p.dur||(p.t==='placa'?12000:p.t==='combo'?9000:10000);if(!full){prog.style.transition='width '+d+'ms linear';prog.style.width='100%'}t=setTimeout(nxt,d)}
 }
 function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform='translate(-50%,-50%) scale('+s+')'}
