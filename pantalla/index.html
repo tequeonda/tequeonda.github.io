@@ -236,12 +236,12 @@ const placaHTML=k=>{const c=placas[k];
 const slideHTML=p=>{
  if(p.t==='placa')return placaHTML(p.k);
  if(p.t==='combo'){const c=combos[p.id],pts=c.pts||ptsTxt(p.id),bg=c.port?c.img+'w':c.img;return`<section class="s combo fx" data-full="1"><img class="bg" src="img/${bg}.jpg" alt=""><div class="shade"></div><img class="clogo" src="img/logo.png" alt="Teque Onda"><div class="qrb"><img src="img/qr.svg" alt="">Pedilo en la app</div><div class="cp"><span class="kicker"><i>PROMO</i>${esc(c.kick)}</span><h3 class="name bb">${esc(c.name)}</h3><p class="inc">${esc(c.inc)}</p><div class="pill">$${fm(P[p.id].p)}</div><div class="pts">${pts}</div></div></section>`}
- if(p.t==='vpanel')return`<section class="s x2 vp" data-full="1"><div class="l"><img src="img/logo.png" alt=""><h3 class="bb">Queso que<br><em>se estira</em></h3><p>Tequeños de queso llanero, fritos y doraditos.</p></div><video src="${p.src}" muted playsinline preload="auto"></video><div><div class="bigqr"><img src="img/qr.svg" alt="QR a tequeonda.com.ar/app"><p>Pedilos en la app<span>tequeonda.com.ar/app</span></p></div></div></section>`;
- if(p.t==='video')return`<section class="s vid" data-full="1" data-logo="1"><video src="${p.src}" muted playsinline preload="auto"></video></section>`;
+ if(p.t==='vpanel')return`<section class="s x2 vp" data-full="1"><div class="l"><img src="img/logo.png" alt=""><h3 class="bb">Queso que<br><em>se estira</em></h3><p>Tequeños de queso llanero, fritos y doraditos.</p></div><video data-src="${p.src}" muted playsinline preload="none"></video><div><div class="bigqr"><img src="img/qr.svg" alt="QR a tequeonda.com.ar/app"><p>Pedilos en la app<span>tequeonda.com.ar/app</span></p></div></div></section>`;
+ if(p.t==='video')return`<section class="s vid" data-full="1" data-logo="1"><video data-src="${p.src}" muted playsinline preload="none"></video></section>`;
  if(p.t==='img')return`<section class="s full" data-full="1" data-logo="1"><img class="f" src="${p.src}" alt=""></section>`;
  if(p.t==='app')return`<section class="s app" data-full="1"><img class="badge" src="img/logo.png" alt=""><div><h3 class="bb">Comé rico,<br><em>sumá puntos</em></h3><p class="lead2">Cada <b>$100</b> de compra en la app = <b>1 TequePunto</b>. Canjealos por:</p><ul class="rew">${canjes.map(([n,q])=>`<li>${esc(n)}<span>${q} pts</span></li>`).join('')}</ul></div><div class="bigqr"><img src="img/qr.svg" alt="QR a tequeonda.com.ar/app"><p>Escaneá y bajá la app<span>tequeonda.com.ar/app</span></p></div></section>`;
  if(p.t==='loc')return`<section class="s loc" data-full="1"><div class="ph" style="background-image:url('img/cat/local.jpg')"></div><div class="tx"><h3 class="bb">Pedí desde la app<br><em>y retirá sin fila</em></h3><div class="steps"><div><b>1</b>Escaneá el QR y bajá la app</div><div><b>2</b>Elegí tu combo y pedí</div><div><b>3</b>Te avisamos y lo retirás acá</div></div><div class="row"><img class="mini" src="img/qr.svg" alt=""><div class="x2t"><b>${esc(diasTxt())}</b><br>puntos dobles en la app</div></div></div></section>`;
- return`<section class="s x2" data-full="1"><div class="l"><img src="img/logo.png" alt=""><br><b>${esc(diasTxt())}</b> sumás el doble de TequePuntos en tus pedidos de la app.</div><video src="video/puntos-dobles.mp4" muted playsinline preload="auto"></video><div><div class="bigqr"><img src="img/qr.svg" alt="QR a tequeonda.com.ar/app"><p>Escaneá<span>tequeonda.com.ar/app</span></p></div></div></section>`;
+ return`<section class="s x2" data-full="1"><div class="l"><img src="img/logo.png" alt=""><br><b>${esc(diasTxt())}</b> sumás el doble de TequePuntos en tus pedidos de la app.</div><video data-src="video/puntos-dobles.mp4" muted playsinline preload="none"></video><div><div class="bigqr"><img src="img/qr.svg" alt="QR a tequeonda.com.ar/app"><p>Escaneá<span>tequeonda.com.ar/app</span></p></div></div></section>`;
 };
 
 const SB='https://udygwhekniczimieqxgv.supabase.co/rest/v1/',KEY='sb_publishable_QzveY4p-mhh9hJDttxKm7Q_TGlBQ7J3',SUC='bonpland';
@@ -281,13 +281,13 @@ function show(n){
  const L=playlist.length;let k=(n+L)%L,g=0;while(!usable(k)&&g++<L)k=(k+1)%L;
  if(dirty)build();
  clearTimeout(t);clearTimeout(vfail);
- stage.querySelectorAll('video').forEach(v=>{v.pause();v.onended=null});
+ stage.querySelectorAll('video').forEach(v=>{v.onended=null;v.onerror=null;v.pause();if(v.getAttribute('src')){v.removeAttribute('src');try{v.load()}catch(e){}}});
  i=k;els.forEach((s,j)=>s.classList.toggle('on',j===i));
  const p=playlist[i],full=!!els[i].dataset.full;
  bar.classList.toggle('hide',full);prog.style.display=full?'none':'block';clogo.classList.toggle('on',!!els[i].dataset.logo);
  prog.style.transition='none';prog.style.width='0';void prog.offsetWidth;
  const v=els[i].querySelector('video'),nxt=()=>show(i+1);
- if(v){try{v.currentTime=0}catch(e){}v.onended=nxt;const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});vfail=setTimeout(()=>{if(v.paused||v.readyState<2)nxt()},4000);t=setTimeout(nxt,40000)}
+ if(v){v.onended=nxt;v.onerror=nxt;v.src=v.dataset.src;try{v.load()}catch(e){}const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});vfail=setTimeout(()=>{if(v.paused||v.readyState<2)nxt()},9000);t=setTimeout(nxt,40000)}
  else{const d=p.dur||(p.t==='placa'?12000:p.t==='combo'?9000:10000);if(!full){prog.style.transition='width '+d+'ms linear';prog.style.width='100%'}t=setTimeout(nxt,d)}
 }
 function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform='translate(-50%,-50%) scale('+s+')'}
