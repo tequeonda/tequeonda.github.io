@@ -118,7 +118,7 @@
   document.querySelectorAll('#switch a').forEach(a => a.classList.toggle('on', a.dataset.op === OP));
   const appBtn = (p, url) => OP === '1'
     ? `<a class="btn app" data-ev="${p}_app" href="${esc(url)}" target="_blank" rel="noopener"><span class="t1">Pedí en la app ➜</span><span class="t2">⭐ Retirás en el local y sumás TequePuntos</span></a>`
-    : `<a class="btn app" data-ev="${p}_app" href="${esc(url)}" target="_blank" rel="noopener"><img src="/favicon-192.png" alt=""><span class="tx">Pedí en la app<small>Sumás TequePuntos ⭐</small></span><span class="go">Abrir ›</span></a>`;
+    : `<a class="btn app" data-ev="${p}_app" href="${esc(url)}" target="_blank" rel="noopener"><img src="/favicon-192.png" alt=""><span class="tx">Pedí en la app<small>⭐ Sumás TequePuntos</small></span><span class="go">Abrir ›</span></a>`;
 
   function render(data) {
     const pref = { 'bonpland': 'bonpland', 'humberto-primo': 'hp' };
