@@ -69,13 +69,13 @@
   /* Opción 1: botón grande centrado */
   .op1 a.btn.app{flex-direction:column;justify-content:center;gap:2px;padding:16px 16px 14px;text-align:center}
   .op1 a.btn.app .t1{font-family:'Bebas Neue',sans-serif;font-size:1.75rem;letter-spacing:.8px;line-height:1}
-  .op1 a.btn.app .t2{font-size:.82rem;font-weight:500;color:#3d3000}
+  .op1 a.btn.app .t2{font-size:.78rem;font-weight:500;color:#3d3000}
   /* Opción 2: logo + texto + pastilla "Abrir" */
   .op2 a.btn.app{padding:12px 12px 12px 12px;gap:12px}
   .op2 a.btn.app img{width:42px;height:42px;border-radius:50%;background:#fff;flex:none}
   .op2 a.btn.app .tx{line-height:1.15;font-size:1.02rem;font-weight:700}
-  .op2 a.btn.app .tx small{color:#3d3000;font-weight:500;margin-top:2px}
-  .op2 a.btn.app .go{flex:none;background:#111;color:var(--gold);font-weight:700;font-size:.95rem;border-radius:999px;padding:10px 16px;white-space:nowrap}
+  .op2 a.btn.app .tx small{color:#3d3000;font-weight:500;margin-top:2px;white-space:nowrap}
+  .op2 a.btn.app .go{flex:none;background:#111;color:var(--gold);font-weight:700;font-size:.9rem;border-radius:999px;padding:9px 13px;white-space:nowrap}
   /* Selector de la prueba */
   .switch{position:sticky;top:0;z-index:5;display:flex;gap:6px;justify-content:center;padding:8px;background:rgba(0,0,0,.92);border-bottom:1px solid #222;font-size:.82rem}
   .switch span{color:var(--muted);align-self:center;margin-right:4px}
@@ -116,7 +116,7 @@
   document.body.classList.add('op' + OP);
   document.querySelectorAll('#switch a').forEach(a => a.classList.toggle('on', a.dataset.op === OP));
   const appBtn = (p, url) => OP === '1'
-    ? `<a class="btn app" data-ev="${p}_app" href="${esc(url)}" target="_blank" rel="noopener"><span class="t1">Pedí en la app ➜</span><span class="t2">Retirás en el local y sumás TequePuntos ⭐</span></a>`
+    ? `<a class="btn app" data-ev="${p}_app" href="${esc(url)}" target="_blank" rel="noopener"><span class="t1">Pedí en la app ➜</span><span class="t2">⭐ Retirás en el local y sumás TequePuntos</span></a>`
     : `<a class="btn app" data-ev="${p}_app" href="${esc(url)}" target="_blank" rel="noopener"><img src="/favicon-192.png" alt=""><span class="tx">Pedí en la app<small>Sumás TequePuntos ⭐</small></span><span class="go">Abrir ›</span></a>`;
 
   function render(data) {
@@ -140,7 +140,6 @@
     // Abrir una sucursal si viene en el link (ej: /pedir#humberto-primo)
     const h = location.hash.slice(1), target = h && document.getElementById(h);
     if (target && target.tagName === 'DETAILS') target.open = true;
-    if (target && target.tagName === 'DETAILS') setTimeout(() => window.scrollTo(0, target.offsetTop - 52), 50);
     // Al abrir una sucursal, se cierra la otra
     document.querySelectorAll('details.branch').forEach(d => d.addEventListener('toggle', () => {
       if (d.open) document.querySelectorAll('details.branch').forEach(o => { if (o !== d) o.open = false; });
