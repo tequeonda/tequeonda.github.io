@@ -2156,27 +2156,41 @@ function abrirEntrega(num){
 }
 function cerrarEntrega(){document.getElementById("mEntrega").classList.remove("open");_entregaNum=null;}
 
-/* texto del consolidado para fábrica */
+/* texto para fábrica: por fecha de entrega, solo código, producto y packs */
 function textoListaFabrica(){
   var ords=getOrders();
   var aProducir=ords.filter(function(o){var e=estadoDe(o);return e==="solicitado"||e==="produccion";});
   if(!aProducir.length)return "No hay pedidos pendientes de producir.";
-  var cons={};
-  aProducir.forEach(function(o){(o.items||[]).forEach(function(it){
-    var cod=(typeof codDeItem==="function")?codDeItem(it):(it.cod||it.name);
-    if(!cons[cod])cons[cod]={cod:cod,name:it.name||cod,packs:0,units:0};
-    cons[cod].packs+=(it.qty||0);cons[cod].units+=(it.qty||0)*(it.units||1);
-  });});
-  var arr=Object.values(cons).sort(function(a,b){return b.packs-a.packs;});
-  var hoy=new Date().toLocaleDateString('es-AR');
-  var t="🏭 A PRODUCIR — Teque Onda ("+hoy+")\n\n";
-  t+="CONSOLIDADO:\n";
-  arr.forEach(function(c){t+="• "+c.name+" ("+c.cod+"): "+c.packs+" packs ("+c.units+" u)\n";});
-  t+="\nDETALLE POR PEDIDO:\n";
-  aProducir.sort(function(a,b){var fa=a.fechaEntrega||"9999",fb=b.fechaEntrega||"9999";return fa<fb?-1:fa>fb?1:0;});
+  var DIAS=["dom","lun","mar","mié","jue","vie","sáb"];
+  var hoy=new Date();hoy.setHours(0,0,0,0);
+  function tituloFecha(f){
+    if(!f)return "📅 *Sin fecha*";
+    var d=new Date(f+"T00:00:00");
+    var dm=String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
+    var dia=DIAS[d.getDay()]+" "+dm;
+    var dif=Math.round((d-hoy)/86400000);
+    if(dif<0)return "⚠️ *Atrasado: era para el "+dia+"*";
+    if(dif===0)return "📅 *Para hoy "+dia+"*";
+    if(dif===1)return "📅 *Para mañana "+dia+"*";
+    return "📅 *Para el "+dia+"*";
+  }
+  var grupos={};
   aProducir.forEach(function(o){
-    var items=(o.items||[]).map(function(it){return it.qty+"× "+(it.cod||it.name);}).join(", ");
-    t+="• "+o.cliente+" ("+fmtFechaEntrega(o.fechaEntrega)+"): "+items+"\n";
+    var f=o.fechaEntrega||"";
+    if(!grupos[f])grupos[f]={};
+    (o.items||[]).forEach(function(it){
+      var cod=(typeof codDeItem==="function")?codDeItem(it):(it.cod||it.name);
+      if(!grupos[f][cod])grupos[f][cod]={cod:cod,name:it.name||cod,packs:0};
+      grupos[f][cod].packs+=(it.qty||0);
+    });
+  });
+  var fechas=Object.keys(grupos).sort(function(a,b){var fa=a||"9999",fb=b||"9999";return fa<fb?-1:fa>fb?1:0;});
+  var t="🏭 *A PRODUCIR* · Teque Onda\n";
+  fechas.forEach(function(f){
+    t+="\n"+tituloFecha(f)+"\n";
+    Object.values(grupos[f]).sort(function(a,b){return b.packs-a.packs;}).forEach(function(c){
+      t+="🔸 *"+c.cod+"* · "+c.name+" ➜ *"+c.packs+" pack"+(c.packs===1?"":"s")+"*\n";
+    });
   });
   return t;
 }
