@@ -96,6 +96,15 @@ pre.code{background:#000;border:1px solid #333;border-radius:8px;padding:10px;fo
 ol.pasos{margin:6px 0 8px 20px;font-size:.82rem;line-height:1.5}
 .aviso{background:#efeae0;color:#222;border-radius:12px;padding:12px;font-size:.84rem;line-height:1.45;white-space:pre-wrap}
 .hidden{display:none!important}
+.pmc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}@media(max-width:820px){.pmc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pmk{background:#111;border:1px solid var(--ln);border-radius:12px;padding:9px 10px;border-top:4px solid var(--c)}
+.pmk .l{font-size:.68rem;color:#aaa;text-transform:uppercase;letter-spacing:.5px;font-weight:600}.pmk .v{font-family:"Bebas Neue";font-size:1.9rem;line-height:1.05;color:#fff}.pmk .v small{font-family:"Fira Sans";font-size:.72rem;color:#888;margin-left:4px}
+.pmk .pk{font-size:.8rem;color:#ddd;font-weight:600}.pmk .pc{font-size:.76rem;color:#ccc}.pmk .pc b{color:var(--c)}.pmk .rf{font-size:.68rem;color:#888;margin-top:3px}
+.pmv{display:inline-block;margin-top:5px;border-radius:10px;padding:2px 8px;font-size:.76rem;font-weight:700}.pmv.up{background:#12361d;color:#7ff09a}.pmv.dn{background:#4a1414;color:#ff8a8a}.pmv.eq{background:#2a2a2a;color:#ccc}
+.pmr{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;font-size:.74rem;color:#aaa;margin-bottom:5px}
+.pmb{display:flex;height:20px;border-radius:7px;overflow:hidden;background:#222}.pmb i{display:flex;align-items:center;padding-left:6px;font-style:normal;font-size:.68rem;font-weight:700;color:#000;white-space:nowrap;overflow:hidden}
+.pmt tr.g td{font-family:"Oswald";font-size:.7rem;letter-spacing:1.5px;color:var(--c);padding-top:9px}.pmt small{color:#888;font-size:.7rem}td.up{color:#7ff09a}td.dn{color:#ff8a8a}
+.pm details summary{cursor:pointer;font-size:.78rem;color:var(--gold);font-weight:700;padding:6px 0}
 
 .sub{display:flex;gap:6px;margin:4px 0 12px}.sub button{background:#1c1c1c;color:#bbb;border:1px solid #333;border-radius:20px;padding:6px 16px;font:600 .8rem 'Fira Sans';cursor:pointer}.sub button.on{background:var(--gold);color:#111;border-color:var(--gold)}
 .mcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:10px}.mc .big{font:2rem 'Bebas Neue';color:#fff;letter-spacing:.5px}
@@ -573,13 +582,43 @@ function vStock(d){
   <div class="pn"><h6>MAPA DE STOCK</h6><div class="chips">${[['todo','Todo'],['bajo','🟠 Bajo o peor'],['rojo','🔴 Solo rojo']].map(([k,n])=>`<button class="chip${CC.nivel===k?' on':''}" data-nivel="${k}">${n}</button>`).join('')}</div>${mapa(d,CC.nivel)}</div>
   <div class="pn"><h6>INGRESOS A LOCALES <span>últimos 14 días</span></h6><table><tr><th>Orden</th><th>Fecha</th><th>Local</th><th>Recibido</th></tr>${env||'<tr><td colspan="4" class="empty">Sin ingresos.</td></tr>'}</table></div>`;
 }
+/* producción del mes por categoría (tequeños, pastelitos, empanadas) */
+const PM_CATS=[['TEQUEÑOS','Tequeños','#FFC72C'],['PASTELITOS','Pastelitos','#ff8a3d'],['EMPANADAS','Empanadas','#4c8dff']];
+function prodMes(d){
+  const P=d.prodmes;if(!P)return '<div class="pn pm"><h6>PRODUCCIÓN DEL MES</h6><div class="err">No pude leer la producción de la fábrica.</div></div>';
+  const hoy=hoyBA(d),cur=hoy.slice(0,7),prev=restarMeses(cur,1).slice(0,7),prev2=restarMeses(cur,2).slice(0,7);
+  const actual=CC.pm!=='prev',act=actual?cur:prev,ant=actual?prev:prev2,dia=+hoy.slice(8,10);
+  const mn=m=>MESES[+m.slice(5,7)-1],Mn=m=>{const s=mn(m);return s[0].toUpperCase()+s.slice(1)};
+  const cat={},nom={};for(const c of d.prodcat||[]){cat[c.codigo]=c.categoria;nom[c.codigo]=c.nombre}
+  const sum=(m,hasta,f)=>{const o={};for(const r of P){const fe=r.fabrica_reportes&&r.fabrica_reportes.fecha;if(!fe||fe.slice(0,7)!==m||(hasta&&+fe.slice(8,10)>hasta))continue;const k=f(r);if(k==null)continue;o[k]=o[k]||{u:0,p:0};o[k].u+=num(r.piezas);if(num(r.unds_x_pack)>0)o[k].p+=num(r.cantidad)}return o};
+  const parcial=actual?dia:0;
+  const A=sum(act,0,r=>cat[r.codigo]),B=sum(ant,parcial,r=>cat[r.codigo]),Bf=sum(ant,0,r=>cat[r.codigo]);
+  const tot=o=>PM_CATS.reduce((s,c)=>s+(o[c[0]]?o[c[0]].u:0),0),u=(o,k)=>o[k]?o[k].u:0;
+  const TA=tot(A),TB=tot(B),TBf=tot(Bf);
+  const vr=(a,b)=>{if(!b)return a?['up','nuevo']:['eq','—'];const x=(a-b)/b*100;return[x>=1?'up':x<=-1?'dn':'eq',(x>0?'▲ ':x<0?'▼ ':'')+Math.abs(x).toFixed(0)+'%']};
+  const cmp=actual?`vs 1 al ${dia} de ${mn(ant)}`:`vs ${mn(ant)}`;
+  const card=(n,col,a,b,bf,share,pk)=>{const[c,t]=vr(a,b);return `<div class="pmk" style="--c:${col}"><div class="l">${n}</div><div class="v">${nf(a)}<small>unid.</small></div>${pk!=null?`<div class="pk">(${nf(pk)} packs)</div>`:''}<div class="pc">${share!=null?`<b>${TA?(share).toFixed(0):0}%</b> de lo producido`:'todo lo producido'}</div><span class="pmv ${c}">${t}</span> <span class="rf">${cmp} (${nf(b)})</span>${actual?`<div class="rf">${Mn(ant)} completo: ${nf(bf)}</div>`:''}</div>`};
+  const cards=PM_CATS.map(c=>card(c[1],c[2],u(A,c[0]),u(B,c[0]),u(Bf,c[0]),TA?u(A,c[0])/TA*100:0,c[0]==='TEQUEÑOS'?(A[c[0]]?A[c[0]].p:0):null)).join('')+card('Total','#fff',TA,TB,TBf,null,null);
+  const bar=(o,T)=>`<div class="pmb">${T?PM_CATS.map(c=>{const s=u(o,c[0])/T*100;return `<i style="width:${s}%;background:${c[2]}" title="${c[1]}">${s>=4?s.toFixed(0)+'%':''}</i>`}).join(''):''}</div>`;
+  const PA=sum(act,0,r=>r.codigo),PB=sum(ant,parcial,r=>r.codigo),pack={};for(const r of P)if(num(r.unds_x_pack)>0)pack[r.codigo]=num(r.unds_x_pack);
+  const q=(o,k)=>{const x=o[k];if(!x)return '0';return nf(x.u)+(cat[k]==='TEQUEÑOS'&&pack[k]?` <small>(${nf(x.p)})</small>`:'')};
+  const filas=PM_CATS.map(c=>{const ks=[...new Set([...Object.keys(PA),...Object.keys(PB)])].filter(k=>cat[k]===c[0]).sort((x,y)=>u(PA,y)-u(PA,x));if(!ks.length)return '';
+    return `<tr class="g" style="--c:${c[2]}"><td colspan="4">${c[1].toUpperCase()}</td></tr>`+ks.map(k=>{const[cl,t]=vr(u(PA,k),u(PB,k));return `<tr><td>${esc(nom[k]||k)}${cat[k]==='TEQUEÑOS'&&pack[k]?` <small>x${pack[k]}</small>`:''}</td><td>${q(PA,k)}</td><td>${q(PB,k)}</td><td class="${cl}">${t}</td></tr>`}).join('')}).join('');
+  const[tc,tt]=vr(TA,TB);
+  return `<div class="pn pm"><h6>PRODUCCIÓN DEL MES <span>${actual?`${mn(act)}, del 1 al ${dia} · comparado con los mismos días de ${mn(ant)}`:`${mn(act)} completo · comparado con ${mn(ant)} completo`}</span></h6>
+  <div class="chips"><button class="chip${actual?' on':''}" data-pm="cur">${Mn(cur)} (en curso)</button><button class="chip${actual?'':' on'}" data-pm="prev">${Mn(prev)}</button></div>
+  <div class="pmc">${cards}</div>
+  <div class="pmr"><span>${Mn(act)}</span>${bar(A,TA)}</div><div class="pmr"><span>${Mn(ant)}${actual?' (1 al '+dia+')':''}</span>${bar(B,TB)}</div>
+  <details><summary>Ver por producto</summary><table class="pmt"><tr><th>Producto</th><th>${mn(act).slice(0,3)}.</th><th>${mn(ant).slice(0,3)}.${actual?' 1–'+dia:''}</th><th>Cambio</th></tr>${filas||'<tr><td colspan="4" class="empty">Sin producción cargada.</td></tr>'}<tr class="tot"><td>Total</td><td>${nf(TA)}</td><td>${nf(TB)}</td><td class="${tc}">${tt}</td></tr></table></details>
+  <div class="muted" style="margin-top:6px">Todo en unidades (los packs se cuentan por pieza). En tequeños, entre paréntesis, los packs. Tequeños incluye Teque Yoyo, Teque Pancho y los sixpacks de pedidos especiales; empanadas incluye la de pabellón.</div></div>`;
+}
 function vFabrica(d){
   const fb=d.fabrica;if(!fb)return'<div class="err">No pude leer el stock de la fábrica.</div>';
   const P=(fb.productos||[]);const neg=P.filter(p=>num(p.vivo)<0),cero=P.filter(p=>num(p.vivo)===0);
   const rows=P.map(p=>{const f=fabNivel(p);return `<tr><td>${esc(p.nombre)}</td><td class="c ${f.c}" style="text-align:center;border-radius:6px">${esc(f.t)}</td><td>${f.dias!=null?(f.dias>30?'más de 30':Math.floor(f.dias))+' días':''}</td></tr>`}).join('');
   const pr=(d.fab_reportes||[]).filter(r=>num(r.piezas)>0).slice(0,10).map(r=>`<div class="tl"><span>${DIAS[dow(r.fecha)]} ${ddmm(r.fecha)}</span>${nf(r.piezas)} unidades producidas</div>`).join('');
   const pend=(fb.pendientes||[]);
-  return `<div class="kpis"><div class="kp"><div class="l">Último conteo de freezers</div><div class="v">${fb.conteo?ddmm(fb.conteo.fecha):'—'}</div><div class="s">${fb.conteo?'cargado '+diaHora(fb.conteo.ts):''}</div></div>
+  return `${prodMes(d)}<div class="kpis"><div class="kp"><div class="l">Último conteo de freezers</div><div class="v">${fb.conteo?ddmm(fb.conteo.fecha):'—'}</div><div class="s">${fb.conteo?'cargado '+diaHora(fb.conteo.ts):''}</div></div>
    <div class="kp"><div class="l">Dan negativo</div><div class="v" style="color:${neg.length?'var(--red)':'var(--green)'}">${neg.length}</div><div class="s">${neg.length?'conviene recontar':'todo en positivo'}</div></div>
    <div class="kp"><div class="l">Sin stock</div><div class="v">${cero.length}</div><div class="s">${cero.slice(0,3).map(p=>p.nombre).join(', ')}</div></div>
    <div class="kp"><div class="l">Mayoristas por salir</div><div class="v">${new Set(pend.map(p=>p.numero)).size}</div><div class="s">${[...new Set(pend.map(p=>p.numero))].join(', ')}</div></div></div>
@@ -929,7 +968,7 @@ async function cargar(){
   $('#estado').textContent='Actualizando…';
   const opc=p=>Promise.resolve(p).then(r=>r&&!r.error?r.data:null,()=>null);
   const gen=await opc(sb.rpc('generar_vencimientos'));
-  const [{data,error},mt,cr,tl,lv,vc,vf,mc,vcp,mdi,mes]=await Promise.all([sb.rpc('centro_control'),
+  const [{data,error},mt,cr,tl,lv,vc,vf,mc,vcp,mdi,mes,pmes,pcat]=await Promise.all([sb.rpc('centro_control'),
     sb.from('ventas_metas').select('mes,sucursal_id,meta').order('mes'),
     sb.from('dias_cerrados').select('fecha,motivo').order('fecha'),
     opc(sb.rpc('transferencias_lista',{p_dias:30})),opc(sb.rpc('stock_locales_vivo')),
@@ -937,16 +976,19 @@ async function cargar(){
     opc(sb.from('vencimientos_fijos').select('*').order('id')),
     opc(sb.from('may_pedidos').select('numero,cliente,fecha,fecha_entrega,estado,monto,deuda,pago_estado,pago_medio,pago_vence').or('deuda.gt.0,estado.in.(solicitado,produccion,listo)').order('fecha')),
     opc(sb.from('vencimientos_comprobantes').select('venc_id')),
-    opc(sb.from('meta_diario').select('*').gte('fecha',restarMeses(new Date().toISOString().slice(0,7),1)).order('fecha')),opc(sb.from('meta_estado').select('*').eq('id',1).maybeSingle())]);
+    opc(sb.from('meta_diario').select('*').gte('fecha',restarMeses(new Date().toISOString().slice(0,7),1)).order('fecha')),opc(sb.from('meta_estado').select('*').eq('id',1).maybeSingle()),
+    opc(sb.from('fabrica_produccion').select('codigo,cantidad,unds_x_pack,piezas,fabrica_reportes!inner(fecha)').gte('fabrica_reportes.fecha',restarMeses(new Date().toLocaleDateString('en-CA',{timeZone:TZ}).slice(0,7),2)).limit(5000)),
+    opc(sb.from('catalogo_stock').select('codigo,nombre,categoria'))]);
   if(error){$('#estado').textContent='';$('#vista').innerHTML='<div class="err">No pude leer la base: '+esc(error.message)+'</div>';return}
-  data.metas=mt.data||[];data.cerrados=cr.data||[];data.transf=tl||[];data.locvivo=lv;data.venc=vc;data.vfijos=vf;data.mcob=mc;data.vcomp=(vcp||[]).map(x=>x.venc_id);data.meta=mes?{...mes,dias:mdi||[]}:null;ajustarLocales(data);CC.d=data;data.esp=diaVer(data);$('#estado').textContent='';dibujar();
+  data.metas=mt.data||[];data.cerrados=cr.data||[];data.transf=tl||[];data.locvivo=lv;data.venc=vc;data.vfijos=vf;data.mcob=mc;data.vcomp=(vcp||[]).map(x=>x.venc_id);data.meta=mes?{...mes,dias:mdi||[]}:null;data.prodmes=pmes;data.prodcat=pcat||[];ajustarLocales(data);CC.d=data;data.esp=diaVer(data);$('#estado').textContent='';dibujar();
 }
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async e=>{
   if(e.target.id==='ddv'||e.target.id==='ddX')return cerrarDia();
   const dd=e.target.closest('[data-dia]');if(dd&&CC.d)return abrirDia(dd.dataset.dia);
-  const b=e.target.closest('[data-vl],[data-vmon],[data-vfbaja],[data-vcup],[data-vcver],#vfOk,[data-vcok],[data-vcno],[data-vcdel],#vcOk,[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar,[data-adsf]');if(!b)return;
+  const b=e.target.closest('[data-vl],[data-vmon],[data-vfbaja],[data-vcup],[data-vcver],#vfOk,[data-vcok],[data-vcno],[data-vcdel],#vcOk,[data-trok],[data-trno],[data-vv],[data-cerborrar],#mtOk,#crOk,[data-tab],[data-per],[data-nivel],[data-suc2],[data-borrar],#adsGen,#cgOk,#copiarScript,#recargar,[data-adsf],[data-pm]');if(!b)return;
+  if(b.dataset.pm){CC.pm=b.dataset.pm;return dibujar()}
   if(b.dataset.adsf){CC.adsVer=b.dataset.adsf;return dibujar()}
   if(b.id==='recargar')return cargar();
   if(b.dataset.vl||b.dataset.vmon||b.dataset.vfbaja||b.dataset.vcup||b.dataset.vcver||b.id==='vfOk')return vencClick(b);
