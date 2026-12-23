@@ -54,6 +54,27 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
 .loc .steps b{background:var(--k);color:var(--y)}
 .loc .mini{box-shadow:0 10px 30px #0003}
 .loc .x2t{background:var(--k)!important;border-color:var(--k)!important;color:#fff}
+
+/* combos a pantalla completa, precio tipo sticker */
+.fx .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fx .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,8,6,.88) 0%,rgba(10,8,6,.6) 30%,rgba(10,8,6,0) 52%),linear-gradient(0deg,rgba(10,8,6,.75) 0%,rgba(10,8,6,0) 40%)}
+.fx .clogo{position:absolute;left:70px;top:50px;width:190px;filter:drop-shadow(0 8px 24px #000a)}
+.fx .cp{position:absolute;left:90px;bottom:80px;width:960px}
+.fx .kicker{display:inline-block}
+.fx .kicker i{font-style:normal;background:var(--r);color:#fff;padding:6px 14px;border-radius:8px;margin-right:14px}
+.fx .name{font:800 104px/1 Poppins,sans-serif;text-transform:uppercase;color:var(--y);letter-spacing:-1px;margin:22px 0 0;text-shadow:0 6px 30px #000c}
+.fx .inc{font:600 38px/1.3 Poppins,sans-serif;color:#f2f2f2;margin:16px 0 0;max-width:900px;text-shadow:0 3px 14px #000c}
+.fx .pts{display:inline-block;margin-top:24px;background:#063d16e6;font-size:32px}
+.burst{position:absolute;right:90px;bottom:70px;width:470px;height:470px;border-radius:50%;background:var(--y);border:12px solid #fff;box-shadow:0 20px 60px #000b,0 0 0 10px #ffc72c66;transform:rotate(-8deg);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--k)}
+.burst .solo{font:800 40px/1 Poppins,sans-serif;background:var(--r);color:#fff;padding:8px 22px;border-radius:10px;letter-spacing:2px}
+.burst .pp{font-size:172px;line-height:.85;margin-top:14px;white-space:nowrap}
+.burst .pp small{font-size:96px;vertical-align:top;margin-right:4px}
+.burst .en{font:700 28px/1 Poppins,sans-serif;margin-top:6px}
+.fx .qrb{position:absolute;right:70px;top:50px;background:#fff;border-radius:18px;padding:14px;width:200px;text-align:center;color:var(--k);box-shadow:0 10px 30px #0008;font:800 22px/1.15 Poppins,sans-serif}
+.fx .qrb img{width:100%;display:block;margin-bottom:8px}
+.fx .pill{display:table;margin-top:26px;background:var(--r);color:#fff;font:800 118px/1 Poppins,sans-serif;letter-spacing:-2px;padding:18px 44px;border-radius:30px;box-shadow:0 14px 40px #000a;white-space:nowrap}
+.s.on .pill{animation:pop .9s cubic-bezier(.2,1.5,.4,1) .4s both}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
 .combo.port .bg{left:auto;right:0;width:47%}
 .combo.port{background:radial-gradient(circle at 70% 50%,#3a2c06 0%,var(--k) 60%)}
 .combo.port .shade{background:linear-gradient(90deg,var(--k) 50%,#11111100 62%)}
@@ -214,7 +235,7 @@ const placaHTML=k=>{const c=placas[k];
  return`<section class="s placa${c.small?' small':''}${c.nob?' nob':''}" data-full="1">${ban}${body}${foot}</section>`};
 const slideHTML=p=>{
  if(p.t==='placa')return placaHTML(p.k);
- if(p.t==='combo'){const c=combos[p.id],pts=c.pts||ptsTxt(p.id);return`<section class="s combo${c.port?' port':''}"><img class="bg" src="img/${c.img}.jpg" alt=""><div class="shade"></div><div class="copy"><span class="kicker${c.red?' red':''}">${esc(c.kick)}</span><h3 class="name bb">${esc(c.name)}</h3><p class="inc">${esc(c.inc)}</p><div class="price bb"><small>$</small>${fm(P[p.id].p)}</div><div class="pts">${pts}</div></div></section>`}
+ if(p.t==='combo'){const c=combos[p.id],pts=c.pts||ptsTxt(p.id),bg=c.port?c.img+'w':c.img;return`<section class="s combo fx" data-full="1"><img class="bg" src="img/${bg}.jpg" alt=""><div class="shade"></div><img class="clogo" src="img/logo.png" alt="Teque Onda"><div class="qrb"><img src="img/qr.svg" alt="">Pedilo en la app</div><div class="cp"><span class="kicker"><i>PROMO</i>${esc(c.kick)}</span><h3 class="name bb">${esc(c.name)}</h3><p class="inc">${esc(c.inc)}</p><div class="pill">$${fm(P[p.id].p)}</div><div class="pts">${pts}</div></div></section>`}
  if(p.t==='vpanel')return`<section class="s x2 vp" data-full="1"><div class="l"><img src="img/logo.png" alt=""><h3 class="bb">Queso que<br><em>se estira</em></h3><p>Tequeños de queso llanero, fritos y doraditos.</p></div><video src="${p.src}" muted playsinline preload="auto"></video><div><div class="bigqr"><img src="img/qr.svg" alt="QR a tequeonda.com.ar/app"><p>Pedilos en la app<span>tequeonda.com.ar/app</span></p></div></div></section>`;
  if(p.t==='video')return`<section class="s vid" data-full="1" data-logo="1"><video src="${p.src}" muted playsinline preload="auto"></video></section>`;
  if(p.t==='img')return`<section class="s full" data-full="1" data-logo="1"><img class="f" src="${p.src}" alt=""></section>`;
