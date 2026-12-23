@@ -6,7 +6,7 @@
 <title>Pedí Teque Onda | Elegí tu sucursal</title>
 <meta name="description" content="Pedí tequeños, pastelitos y empanadas venezolanas en Teque Onda Bonpland (Palermo) o Humberto Primo (Constitución). Delivery, retiro y WhatsApp.">
 <link rel="canonical" href="https://tequeonda.com.ar/pedir">
-<meta name="theme-color" content="#0D0A05">
+<meta name="theme-color" content="#000000">
 <meta property="og:title" content="Pedí Teque Onda – Elegí tu sucursal">
 <meta property="og:description" content="Tequeños, pastelitos y empanadas venezolanas. Bonpland 1708 (Palermo) y Humberto Primo 1750 (Constitución).">
 <meta property="og:image" content="https://tequeonda.com.ar/icon-512.png">
@@ -25,10 +25,9 @@
   gtag('config', 'AW-16832609626');
 </script>
 <style>
-  :root{--gold:#FFC72C;--dark:#0D0A05;--card:#1a1610;--line:#2c261b;--cream:#f4f3ee;--green:#00a82d;--muted:#b9b2a2}
+  :root{--gold:#FFC72C;--dark:#000000;--card:#121212;--line:#262626;--cream:#f4f3ee;--green:#00a82d;--muted:#a8a8a8}
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:'Fira Sans',sans-serif;background:var(--dark);color:var(--cream);min-height:100vh;
-    background-image:radial-gradient(circle at 50% -10%,rgba(255,199,44,.18),transparent 55%)}
+  body{font-family:'Fira Sans',sans-serif;background:var(--dark);color:var(--cream);min-height:100vh}
   .wrap{max-width:480px;margin:0 auto;padding:28px 18px 40px}
   header{text-align:center;margin-bottom:22px}
   header img{width:110px;height:110px;border-radius:50%;background:var(--gold);padding:6px;box-shadow:0 0 0 4px rgba(255,199,44,.25)}
@@ -49,20 +48,36 @@
   .hours{font-size:.85rem;color:var(--muted);text-align:center;padding:2px 0 4px}
   .hours b{color:var(--cream);font-weight:600}
   a.btn{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;text-decoration:none;
-    background:#262016;color:var(--cream);font-weight:600;font-size:1rem;border:1px solid var(--line);transition:transform .12s,background .12s}
-  a.btn:hover,a.btn:active{transform:translateY(-1px);background:#30291c}
+    background:#1c1c1c;color:var(--cream);font-weight:600;font-size:1rem;border:1px solid var(--line);transition:transform .12s,background .12s}
+  a.btn:hover,a.btn:active{transform:translateY(-1px);background:#262626}
   a.btn .ic{width:28px;text-align:center;font-size:1.25rem}
   a.btn .tx{flex:1}
   a.btn .tx small{display:block;font-weight:400;font-size:.78rem;color:var(--muted)}
   a.btn.main{background:var(--gold);color:#111;border-color:var(--gold)}
   a.btn.main .tx small{color:#4a3b00}
-  a.btn.wa{background:#0f3d1e;border-color:#17602f}
+  a.btn.wa{background:#0c3318;border-color:#17602f}
   .b2b{display:block;text-align:center;margin-top:20px;padding:18px;border-radius:16px;text-decoration:none;color:#111;
     background:linear-gradient(135deg,#FFC72C,#f0a500)}
   .b2b strong{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:.5px;display:block;line-height:1}
   .b2b span{font-size:.88rem}
   footer{text-align:center;margin-top:26px;font-size:.82rem;color:var(--muted)}
   footer a{color:var(--gold);text-decoration:none}
+  /* Botón de la app: se ve como botón (borde 3D, brillo, se hunde al tocar) */
+  a.btn.app{position:relative;overflow:hidden;color:#111;background:var(--gold);border:0;border-radius:14px;
+    gap:12px;padding:12px;box-shadow:0 5px 0 #b8860b,0 10px 24px rgba(255,199,44,.22);margin-bottom:6px;transition:transform .08s,box-shadow .08s}
+  a.btn.app:hover{background:#ffd23f;transform:none}
+  a.btn.app:active{transform:translateY(4px);box-shadow:0 1px 0 #b8860b,0 4px 10px rgba(255,199,44,.18)}
+  a.btn.app::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);animation:brillo 3.2s ease-in-out infinite}
+  @keyframes brillo{0%,55%{left:-60%}100%{left:130%}}
+  a.btn.app img{width:46px;height:46px;border-radius:50%;background:#fff;flex:none;box-shadow:0 0 0 2px #111}
+  a.btn.app .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+  a.btn.app .t1{font-family:'Bebas Neue',sans-serif;font-size:1.65rem;letter-spacing:.8px;line-height:1}
+  a.btn.app .t2{display:flex;align-items:center;gap:5px;font-size:.76rem;font-weight:500;color:#3d3000;line-height:1.2}
+  a.btn.app .estrella{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;
+    background:#111;color:var(--gold);font-size:.68rem;line-height:1;flex:none}
+  a.btn.app .go{flex:none;width:42px;height:42px;border-radius:50%;background:#111;color:var(--gold);
+    display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:700}
 </style>
 </head>
 <body>
@@ -93,6 +108,9 @@
   const btn = (cls, ev, url, ic, txt, sub) =>
     `<a class="btn ${cls}" data-ev="${ev}" href="${esc(url)}" target="_blank" rel="noopener"><span class="ic">${ic}</span><span class="tx">${esc(txt)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></a>`;
 
+  const appBtn = (p, url) =>
+    `<a class="btn app" data-ev="${p}_app" href="${esc(url)}" target="_blank" rel="noopener"><img src="/favicon-192.png" alt="" width="46" height="46"><span class="tx"><span class="t1">Pedí en la app</span><span class="t2"><span class="estrella" aria-hidden="true">★</span>Retirás y sumás TequePuntos</span></span><span class="go" aria-hidden="true">➜</span></a>`;
+
   function render(data) {
     const pref = { 'bonpland': 'bonpland', 'humberto-primo': 'hp' };
     document.getElementById('sucursales').innerHTML = data.sucursales.map(s => {
@@ -103,7 +121,7 @@
       <span class="chev">▾</span></summary>
     <div class="links">
       <div class="hours">${esc(s.horario_texto)}</div>
-      ${data.app ? btn('main', p + '_app', data.app.url, '⭐', 'Pedí en la app y sumá TequePuntos', data.app.detalle) : ''}
+      ${data.app ? appBtn(p, data.app.url) : ''}
       ${btn(data.app ? '' : 'main', p + '_menu', s.menu.url, '🛒', 'Menú online', s.menu.detalle)}
       ${btn('wa', p + '_whatsapp', 'https://wa.me/' + s.whatsapp, '💬', 'WhatsApp ' + s.nombre)}
       ${s.apps.map(a => btn('', p + '_' + a.id, a.url, ICON[a.id] || '🛵', 'Pedir por ' + a.nombre)).join('')}
