@@ -3792,7 +3792,9 @@ sb.rpc = function(nombre, args){
 TO.retira = TO.retira || '';
 TO.slots = function(){
   var s = (TO.sucs||[]).find(function(x){ return x.id===TO.suc; }) || {};
-  var h = (s.horarios||{})[['dom','lun','mar','mie','jue','vie','sab'][new Date().getDay()]];
+  var _d = new Date(), _f = _d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0');
+  var _esp = s.horarios_especiales || {};  // horario especial por fecha (feriados, fiestas)
+  var h = Object.prototype.hasOwnProperty.call(_esp, _f) ? _esp[_f] : (s.horarios||{})[['dom','lun','mar','mie','jue','vie','sab'][_d.getDay()]];
   if(!h || !h[0] || !h[1]) return [];
   var toM = function(t){ var a = String(t).split(':'); return Number(a[0])*60 + Number(a[1]); };
   var ab = toM(h[0]), ci = toM(h[1]); if(ci <= ab) ci += 24*60;
