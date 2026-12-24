@@ -4372,7 +4372,19 @@ async function registrarSW(){
     TO.swReg = await navigator.serviceWorker.register('/sw-app.js',{scope:'/app'});
     var sub = TO.swReg.pushManager ? await TO.swReg.pushManager.getSubscription() : null;
     TO.avisosOn = !!sub && Notification.permission==='granted';
-    if(sub && TO.avisosOn) guardarSub(sub); // refresca el dueño por si cambió la sesión
+    if(sub && TO.avisosOn){ lsSet('to_av_on','1'); guardarSub(sub); } // refresca el dueño por si cambió la sesión
+    // Si el celular dio de baja la suscripción pero el permiso sigue dado y el cliente los había activado, se reactiva sola
+    else if(!sub && lsGet('to_av_on')==='1' && Notification.permission==='granted' && TO.swReg.pushManager){
+      try{
+        if(!TO.vapid){
+          var rv = await fetch('https://udygwhekniczimieqxgv.supabase.co/functions/v1/avisos',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"accion":"init"}'});
+          TO.vapid = (await rv.json()).publica;
+        }
+        var ns = await TO.swReg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64aU8(TO.vapid)});
+        await miId(); await guardarSub(ns);
+        TO.avisosOn = true;
+      }catch(e2){ console.warn('reactivar avisos', e2); }
+    }
     pintarToggle();
   }catch(e){ console.warn('SW', e); }
 }
@@ -4402,6 +4414,7 @@ TO.activarAvisos = async function(btn){
     }
     var sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64aU8(TO.vapid)});
     await miId(); await guardarSub(sub);
+    lsSet('to_av_on','1');
     TO.avisosOn = true; pintarToggle();
     showToast('¡Listo! Te avisamos al celular 🔔',0);
     if(TO.pedido && G('s-seguimiento').classList.contains('active')) pintarSeguimiento(TO.pedido);
@@ -4414,6 +4427,7 @@ async function desactivarAvisos(){
     var sub = reg && await reg.pushManager.getSubscription();
     if(sub){ await sb.rpc('borrar_push',{p_endpoint:sub.endpoint}); await sub.unsubscribe(); }
   }catch(e){}
+  lsSet('to_av_on','0');
   TO.avisosOn=false; pintarToggle(); showToast('Avisos desactivados',0);
 }
 function pintarToggle(){
