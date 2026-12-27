@@ -179,13 +179,13 @@ async function load(){
 }
 
 const TABS=()=>me.rol==='admin'
-  ?[['productos','Productos'],['destacados','⭐ Destacados'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['clientes','👥 Clientes'],['canjes','🎁 Puntos y canjes'],['sucursales','Sucursales'],['textos','Textos app'],['equipo','🔐 Equipo'],['pedidos','Pedidos de hoy']]
+  ?[['productos','Productos'],['destacados','⭐ Destacados'],['categorias','Categorías'],['bebidas','Bebidas combos'],['promos','Promos'],['clientes','👥 Clientes'],['canjes','🎁 Puntos y canjes'],['sucursales','Sucursales'],['textos','Textos app'],['equipo','🔐 Equipo'],['pedidos','Pedidos de hoy'],['historial','📋 Historial']]
   :[['productos','Agotados'],['sucursales','Sucursal'],['pedidos','Pedidos de hoy']];
 
 function render(){
   $('#tabs').innerHTML=TABS().map(([k,l])=>`<button class="${k===tab?'on':''}" data-t="${k}">${l}</button>`).join('');
   $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
-  ({productos:vProductos,destacados:vDestacados,clientes:vClientes,canjes:vCanjes,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,equipo:vEquipo,pedidos:vPedidos})[tab]();
+  ({productos:vProductos,destacados:vDestacados,clientes:vClientes,canjes:vCanjes,categorias:vCategorias,bebidas:vBebidas,promos:vPromos,sucursales:vSucursales,textos:vTextos,equipo:vEquipo,pedidos:vPedidos,historial:vHistorial})[tab]();
 }
 
 /* ---------- PRODUCTOS ---------- */
@@ -777,6 +777,130 @@ vSucursales=async function(){
     box.querySelectorAll('[data-desb]').forEach(bt=>bt.onclick=async()=>{const r=await sb.rpc('cliente_pago_local',{p_cliente:bt.dataset.desb,p_bloqueado:false});if(r.error){toast(r.error.message,true);return}toast('Cliente habilitado');vSucursales();});
   };
   pinta();
+};
+
+/* ---------- HISTORIAL DE PEDIDOS DE LA APP y RESUMEN DE PUNTOS (solo admin, solo lectura) ---------- */
+// Los días van de 6 a 6 de la mañana (hora de Buenos Aires), como "Pedidos de la app del mes".
+// Cuentas de prueba: no se cuentan en los números del resumen de puntos.
+const CLI_PRUEBA=['7c5065ba-1e31-4b05-864e-d818a7a8bc21','016d2495-9db5-44eb-b72c-77463f91b7aa','1be7a8ef-3c6a-4faf-b9b5-ead74264037b'];
+const diaBA=t=>new Date(new Date(t).getTime()-6*36e5).toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'});
+const hoyBAh=()=>diaBA(Date.now());
+const sumaDias=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const fechaCorta=d=>d.slice(8,10)+'/'+d.slice(5,7);
+const ESTADOS_H={pendiente_pago:'Esperando pago',nuevo:'Nuevo',aceptado:'Aceptado',en_preparacion:'En preparación',listo:'Listo',retirado:'Entregado',rechazado:'Rechazado',cancelado:'Cancelado',no_retiro:'No retiró'};
+const nomSuc=id=>(S.sucs.find(s=>s.id===id)||{}).nombre||id;
+let H={desde:null,hasta:null,suc:'',est:'',q:'',abierto:null};
+async function vHistorial(){
+  const hoy=hoyBAh();
+  if(!H.desde){H.desde=sumaDias(hoy,-6);H.hasta=hoy}
+  const rap=[['Hoy',hoy,hoy],['Ayer',sumaDias(hoy,-1),sumaDias(hoy,-1)],['7 días',sumaDias(hoy,-6),hoy],['Este mes',hoy.slice(0,8)+'01',hoy],['Mes pasado',sumaDias(hoy.slice(0,8)+'01',-1).slice(0,8)+'01',sumaDias(hoy.slice(0,8)+'01',-1)]];
+  $('#view').innerHTML=`<div class="card"><div class="grid2">
+    <label class="muted">Desde<input type="date" id="h-d" value="${H.desde}" max="${hoy}"></label>
+    <label class="muted">Hasta<input type="date" id="h-h" value="${H.hasta}" max="${hoy}"></label>
+    <label class="muted">Local<select id="h-s"><option value="">Los dos</option>${S.sucs.map(s=>`<option value="${esc(s.id)}" ${H.suc===s.id?'selected':''}>${esc(s.nombre)}</option>`).join('')}</select></label>
+    <label class="muted">Estado<select id="h-e"><option value="">Todos</option>${Object.entries(ESTADOS_H).map(([k,v])=>`<option value="${k}" ${H.est===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
+    <div class="chips" style="margin-top:10px">${rap.map(([l,a,b])=>`<span class="chip" data-r="${a}|${b}" style="${H.desde===a&&H.hasta===b?'background:#111;color:#FFC72C;border-color:#111':''}">${l}</span>`).join('')}</div>
+    <div class="toolbar" style="margin:10px 0 0"><input id="h-q" placeholder="Buscar cliente, teléfono o código" value="${esc(H.q)}"><button class="btn sm" id="h-csv">⬇ Bajar a Excel</button></div></div>
+    <div id="h-res"><p class="muted">Cargando pedidos…</p></div>`;
+  const go=()=>{H.desde=$('#h-d').value||H.desde;H.hasta=$('#h-h').value||H.hasta;if(H.hasta<H.desde)H.hasta=H.desde;H.suc=$('#h-s').value;H.est=$('#h-e').value;vHistorial()};
+  ['#h-d','#h-h','#h-s','#h-e'].forEach(s=>$(s).onchange=go);
+  document.querySelectorAll('[data-r]').forEach(c=>c.onclick=()=>{[H.desde,H.hasta]=c.dataset.r.split('|');vHistorial()});
+  let q=sb.from('pedidos').select('id,codigo,cliente_id,sucursal_id,estado,total,creado,aceptado_en,listo_en,retirado_en,motivo_rechazo,nota,tipo_entrega,retira_hora,metodo_pago,beneficio')
+    .gte('creado',H.desde+'T09:00:00Z').lt('creado',sumaDias(H.hasta,1)+'T09:00:00Z').order('creado',{ascending:false}).limit(2000);
+  if(H.suc)q=q.eq('sucursal_id',H.suc); if(H.est)q=q.eq('estado',H.est);
+  const r=await q; if(r.error){$('#h-res').innerHTML=`<div class="card"><p class="muted">No pude leer los pedidos: ${esc(r.error.message)}</p></div>`;return}
+  const P=r.data||[], ids=P.map(p=>p.id), cids=[...new Set(P.map(p=>p.cliente_id).filter(Boolean))];
+  const trozos=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
+  const leer=async(tabla,cols,campo,vals)=>{let out=[];for(const t of trozos(vals,150)){const x=await sb.from(tabla).select(cols).in(campo,t);if(x.error)throw x.error;out=out.concat(x.data||[])}return out};
+  let it=[],cl=[],mv=[];
+  try{[it,cl,mv]=await Promise.all([leer('pedido_items','pedido_id,producto_id,cantidad,precio_unit,detalle','pedido_id',ids),leer('clientes','id,nombre,telefono','id',cids),leer('movimientos_puntos','pedido_id,puntos,motivo','pedido_id',ids)])}
+  catch(e){$('#h-res').innerHTML=`<div class="card"><p class="muted">No pude leer el detalle: ${esc(e.message)}</p></div>`;return}
+  const cli=id=>cl.find(c=>c.id===id)||{}, prod=id=>(S.prods.find(p=>p.id===id)||{}).nombre||id;
+  const pts=id=>mv.filter(m=>m.pedido_id===id).reduce((a,m)=>a+m.puntos,0);
+  const itemsTxt=id=>it.filter(i=>i.pedido_id===id).map(i=>i.cantidad+' '+prod(i.producto_id)).join(', ');
+  const qq=H.q.trim().toLowerCase();
+  const L=P.filter(p=>{if(!qq)return true;const c=cli(p.cliente_id);return [(c.nombre||''),(c.telefono||''),(p.codigo||'')].join(' ').toLowerCase().includes(qq)});
+  const ent=L.filter(p=>p.estado==='retirado'),sum=a=>a.reduce((x,p)=>x+Number(p.total),0);
+  const hm=t=>t?new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Argentina/Buenos_Aires'}):'—';
+  const fh=t=>new Date(t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Argentina/Buenos_Aires'});
+  const color=e=>e==='retirado'?'ok':['rechazado','cancelado','no_retiro'].includes(e)?'ko':'ex';
+  const detalle=p=>{const I=it.filter(i=>i.pedido_id===p.id);const ev=mv.filter(m=>m.pedido_id===p.id);
+    return `<tr><td colspan="5" style="background:#fafaf7"><table class="pkv">
+      ${I.map(i=>{const d=i.detalle||{};const extra=typeof d.nota==='string'&&d.nota?d.nota:(Array.isArray(d.bebidas)?d.bebidas.map(b=>typeof b==='string'?b:(b&&(b.nombre||b.id))||'').filter(Boolean).join(', '):'');
+        return `<tr><td>${i.cantidad} ×</td><td>${esc(prod(i.producto_id))} <span class="muted">${money(i.precio_unit)}</span>${extra?`<div class="muted">${esc(extra)}</div>`:''}</td></tr>`}).join('')}
+      <tr><td>Horarios</td><td>Pedido ${hm(p.creado)} · aceptado ${hm(p.aceptado_en)} · listo ${hm(p.listo_en)} · entregado ${hm(p.retirado_en)}${p.retira_hora?` · quería retirar ${esc(p.retira_hora)}`:''}</td></tr>
+      ${p.nota?`<tr><td>Nota</td><td>${esc(p.nota)}</td></tr>`:''}
+      ${p.motivo_rechazo?`<tr><td>Motivo</td><td>${esc(p.motivo_rechazo)}</td></tr>`:''}
+      <tr><td>Pago</td><td>${esc(({en_local:'En el local',mercadopago:'Mercado Pago'})[p.metodo_pago]||p.metodo_pago||'En el local')}${p.tipo_entrega?' · '+esc(p.tipo_entrega):''}</td></tr>
+      <tr><td>Puntos</td><td>${ev.length?ev.map(m=>`${m.puntos>0?'+':''}${m.puntos} ${esc(m.motivo)}`).join(' · '):'—'}</td></tr>
+      <tr><td>Cliente</td><td>${esc(cli(p.cliente_id).nombre||'')} <span class="muted">${esc(cli(p.cliente_id).telefono||'')}</span></td></tr></table></td></tr>`};
+  const pinta=()=>{$('#h-res').innerHTML=`<div class="kpis">
+      <div class="card kpi"><span class="muted">Entregados</span><b>${ent.length}</b>${money(sum(ent))}</div>
+      ${(H.suc?S.sucs.filter(s=>s.id===H.suc):S.sucs).map(s=>{const x=ent.filter(p=>p.sucursal_id===s.id);return `<div class="card kpi"><span class="muted">${esc(s.nombre)}</span><b>${x.length}</b>${money(sum(x))}</div>`}).join('')}
+      <div class="card kpi"><span class="muted">Ticket promedio</span><b>${money(ent.length?sum(ent)/ent.length:0)}</b>${L.filter(p=>p.estado==='rechazado').length} rechazados · ${L.filter(p=>p.estado==='cancelado').length} cancelados</div></div>
+    <div class="card" style="overflow-x:auto"><table><tr><th>Fecha</th><th>Local · cliente</th><th>Productos</th><th>Estado</th><th style="text-align:right">Total</th></tr>
+    ${L.map(p=>`<tr data-p="${p.id}" style="cursor:pointer"><td>${fh(p.creado)}<div class="muted">${esc(p.codigo||p.id)}</div></td><td>${esc(nomSuc(p.sucursal_id))}<div class="muted">${esc(cli(p.cliente_id).nombre||'')}</div></td><td class="muted">${esc(itemsTxt(p.id))}</td><td class="${color(p.estado)}">${esc(ESTADOS_H[p.estado]||p.estado)}${pts(p.id)?`<div class="muted">${pts(p.id)>0?'+':''}${pts(p.id)} pts</div>`:''}</td><td style="text-align:right">${money(p.total)}</td></tr>${H.abierto===p.id?detalle(p):''}`).join('')||'<tr><td colspan="5" class="muted">No hay pedidos con esos filtros.</td></tr>'}</table></div>
+    <p class="muted">${L.length} pedidos del ${fechaCorta(H.desde)} al ${fechaCorta(H.hasta)}. Tocá un pedido para ver el detalle. Los días van de 6 a 6 de la mañana. Solo suman los entregados.</p>`;
+    document.querySelectorAll('[data-p]').forEach(tr=>tr.onclick=()=>{const id=Number(tr.dataset.p);H.abierto=H.abierto===id?null:id;pinta()});};
+  pinta();
+  $('#h-q').oninput=e=>{H.q=e.target.value;vHistorialFiltra()};
+  function vHistorialFiltra(){const qq2=H.q.trim().toLowerCase();L.length=0;P.filter(p=>{if(!qq2)return true;const c=cli(p.cliente_id);return [(c.nombre||''),(c.telefono||''),(p.codigo||'')].join(' ').toLowerCase().includes(qq2)}).forEach(p=>L.push(p));ent.length=0;L.filter(p=>p.estado==='retirado').forEach(p=>ent.push(p));pinta()}
+  $('#h-csv').onclick=()=>{
+    const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    const rows=[['Fecha','Hora','Código','Local','Cliente','Teléfono','Estado','Total','Puntos','Productos','Motivo','Nota']].concat(L.map(p=>{const cc=cli(p.cliente_id);return [diaBA(p.creado),hm(p.creado),p.codigo||p.id,nomSuc(p.sucursal_id),cc.nombre||'',cc.telefono||'',ESTADOS_H[p.estado]||p.estado,Number(p.total),pts(p.id),itemsTxt(p.id),p.motivo_rechazo||'',p.nota||'']}));
+    const blob=new Blob(['\ufeff'+rows.map(r=>r.map(c).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`pedidos-app_${H.desde}_a_${H.hasta}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  };
+}
+
+/* Resumen de cómo van los puntos y canjes, arriba de la pestaña Puntos y canjes */
+const _vCanjesR=vCanjes;
+vCanjes=async function(){
+  await _vCanjesR();
+  const box=document.createElement('div');box.className='card';box.id='ptBox';box.innerHTML='<p class="muted">Calculando cómo van los puntos…</p>';
+  const v=$('#view');const old=$('#ptBox');if(old)old.remove();v.prepend(box);
+  const todo=async(tabla,cols,f)=>{let out=[],i=0;for(;;){let q=sb.from(tabla).select(cols).range(i,i+999);if(f)q=f(q);const x=await q;if(x.error)throw x.error;out=out.concat(x.data||[]);if(!x.data||x.data.length<1000)break;i+=1000}return out};
+  let mv,cl,pe,cj;
+  try{[mv,cl,pe,cj]=await Promise.all([todo('movimientos_puntos','cliente_id,pedido_id,puntos,motivo,creado'),todo('clientes','id,nombre,puntos,puntos_historicos,puntos_vence'),todo('pedidos','id,cliente_id,total,creado',q=>q.eq('estado','retirado')),todo('canjes','id,nombre,puntos')])}
+  catch(e){box.innerHTML=`<p class="muted">No pude calcular los puntos: ${esc(e.message)}</p>`;return}
+  const real=x=>!CLI_PRUEBA.includes(x.cliente_id);
+  mv=mv.filter(real);pe=pe.filter(real);cl=cl.filter(c=>!CLI_PRUEBA.includes(c.id));
+  const n=x=>Number(x||0).toLocaleString('es-AR');
+  const compra=mv.filter(m=>m.motivo.startsWith('Compra')).reduce((a,m)=>a+m.puntos,0);
+  const bonus=mv.filter(m=>m.motivo.startsWith('Bonus')).reduce((a,m)=>a+m.puntos,0);
+  const canjes=mv.filter(m=>m.motivo.startsWith('Canje'));
+  const canjeado=canjes.reduce((a,m)=>a-m.puntos,0);
+  const circ=cl.reduce((a,c)=>a+(c.puntos||0),0), conP=cl.filter(c=>c.puntos>0);
+  const ahora=Date.now(), en=(c,d)=>c.puntos>0&&c.puntos_vence&&new Date(c.puntos_vence).getTime()<ahora+d*864e5;
+  const v7=cl.filter(c=>en(c,7)), v30=cl.filter(c=>en(c,30));
+  const prox=conP.map(c=>c.puntos_vence).filter(Boolean).sort()[0];
+  const porCanje=cj.map(x=>{const u=canjes.filter(m=>m.motivo==='Canje '+x.id);return {x,usos:u.length,alcanza:cl.filter(c=>c.puntos>=x.puntos).length}});
+  const diasDob=new Set(mv.filter(m=>m.motivo.startsWith('Bonus')).map(m=>diaBA(m.creado)));
+  const primero=[...diasDob].sort()[0];
+  const desde=pe.filter(p=>primero&&diaBA(p.creado)>=primero&&diaBA(p.creado)<hoyBAh());
+  const grupo=dob=>{const x=desde.filter(p=>diasDob.has(diaBA(p.creado))===dob);const d=new Set(x.map(p=>diaBA(p.creado))).size;return {d,ped:d?x.length/d:0,tk:x.length?x.reduce((a,p)=>a+Number(p.total),0)/x.length:0}};
+  const gd=grupo(true),gn=grupo(false);
+  const compras=id=>pe.filter(p=>p.cliente_id===id).length;
+  const top=conP.slice().sort((a,b)=>b.puntos-a.puntos).slice(0,10);
+  const fd=t=>t?new Date(t).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',timeZone:'America/Argentina/Buenos_Aires'}):'—';
+  box.innerHTML=`<h2 style="margin-top:0">Cómo van los puntos</h2>
+   <div class="kpis">
+    <div class="card kpi"><span class="muted">Puntos dados</span><b>${n(compra+bonus)}</b>${n(bonus)} de días dobles</div>
+    <div class="card kpi"><span class="muted">Canjeados</span><b>${n(canjeado)}</b>${canjes.length} canjes</div>
+    <div class="card kpi"><span class="muted">En manos de clientes</span><b>${n(circ)}</b>${conP.length} clientes</div>
+    <div class="card kpi" style="${v7.length?'background:#fff3e0':''}"><span class="muted">Vencen en 7 días</span><b>${n(v7.reduce((a,c)=>a+c.puntos,0))}</b>${v7.length} clientes · en 30 días ${n(v30.reduce((a,c)=>a+c.puntos,0))} (${v30.length})${prox?` · el primero vence el ${fd(prox)}`:''}</div></div>
+   <h3 style="margin:14px 0 4px">Canjes por premio</h3>
+   <table><tr><th>Premio</th><th style="text-align:right">Puntos</th><th style="text-align:right">Canjes</th><th style="text-align:right">Clientes que ya pueden</th></tr>
+    ${porCanje.map(o=>`<tr><td>${esc(o.x.nombre)}</td><td style="text-align:right">${n(o.x.puntos)}</td><td style="text-align:right">${o.usos}</td><td style="text-align:right">${o.alcanza}</td></tr>`).join('')}</table>
+   <h3 style="margin:14px 0 4px">Días de puntos dobles vs días normales</h3>
+   ${diasDob.size?`<table><tr><th></th><th style="text-align:right">Días</th><th style="text-align:right">Pedidos por día</th><th style="text-align:right">Ticket promedio</th></tr>
+    <tr><td>Puntos dobles</td><td style="text-align:right">${gd.d}</td><td style="text-align:right">${gd.ped.toFixed(1).replace('.',',')}</td><td style="text-align:right">${money(gd.tk)}</td></tr>
+    <tr><td>Normales</td><td style="text-align:right">${gn.d}</td><td style="text-align:right">${gn.ped.toFixed(1).replace('.',',')}</td><td style="text-align:right">${money(gn.tk)}</td></tr></table>
+    <p class="muted">Desde el primer día doble (${fechaCorta(primero)}), contando solo pedidos entregados. Cuenta los días con al menos un pedido.</p>`:'<p class="muted">Todavía no hubo días de puntos dobles.</p>'}
+   <h3 style="margin:14px 0 4px">Clientes con más puntos</h3>
+   <table><tr><th>Cliente</th><th style="text-align:right">Puntos</th><th style="text-align:right">Compras</th><th>Vencen</th></tr>
+    ${top.map(c=>`<tr><td>${esc(c.nombre)}</td><td style="text-align:right">${n(c.puntos)}<div class="muted">${n(c.puntos_historicos)} históricos</div></td><td style="text-align:right">${compras(c.id)}</td><td>${fd(c.puntos_vence)}</td></tr>`).join('')}</table>
+   <p class="muted">Las cuentas de prueba no cuentan en estos números.</p>`;
 };
 
 (async()=>{await elegirClave();const {data}=await sb.auth.getSession();if(data.session)start()})();
