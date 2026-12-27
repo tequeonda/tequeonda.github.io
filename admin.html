@@ -555,22 +555,42 @@ function vDestacados(){
 }
 
 /* ---------- BEBIDAS DE LOS COMBOS ---------- */
+// Cada bebida está unida a su producto: si el producto está agotado en un local, la app no ofrece esa bebida en los combos de ese local.
+function chipsBeb(pid){
+  if(!pid)return '<span class="muted">Uní la bebida a un producto para apagarla por local</span>';
+  return mySucs().map(s=>{const a=agotado(pid,s.id);return `<label class="chip ${a?'off':''}"><input type="checkbox" data-bag="${esc(pid)}" data-s="${s.id}" ${a?'checked':''}> Agotado ${esc(s.id==='bonpland'?'Bonpland':s.id==='humberto-primo'?'Humberto':s.nombre)}</label>`}).join(' ');
+}
 async function vBebidas(){
   $('#view').innerHTML='<p class="muted">Cargando…</p>';
   const bs=chk(await sb.from('bebidas_combo').select('*').order('orden'));
+  const catB=(S.cats.find(c=>/bebida/i.test(c.nombre))||{}).id;
+  const prodsB=S.prods.filter(p=>p.categoria_id===catB).sort((x,y)=>x.nombre.localeCompare(y.nombre));
+  const pn=id=>{const p=S.prods.find(x=>x.id===id);return p?p.nombre:id};
+  const grandes=[];S.prods.forEach(p=>{const m=p.opciones&&p.opciones.bebidas_productos;if(p.activo&&m)Object.keys(m).forEach(n=>grandes.push({combo:p.nombre,nombre:n,pid:m[n]}))});
   $('#view').innerHTML=`<p class="muted">Son las bebidas que el cliente elige en los combos que incluyen bebida (Mix 5, Mix 3 Turbo, promos con bebida, Familiar). El <b>recargo</b> se suma al precio del combo cuando elige esa bebida (ej: Malta +$500). Con recargo $0 no cambia el precio.</p>
-   <div class="card">${bs.map(b=>`<div class="row" style="grid-template-columns:1fr 130px auto auto">
+   <p class="muted"><b>Por local:</b> cada bebida está unida a su producto. Si marcás el producto agotado en un local (acá, en Productos o en el celular del local), la app no ofrece esa bebida en los combos de ese local. Si no queda ninguna, el combo sale agotado. <b>Disponible</b> la apaga en los dos locales.</p>
+   <div class="card">${bs.map(b=>`<div class="row" style="grid-template-columns:1fr 1fr 130px auto auto">
       <input data-bn="${b.id}" value="${esc(b.nombre)}">
+      <select data-bp="${b.id}" title="Producto del local"><option value="">— sin unir a un producto —</option>${prodsB.map(p=>`<option value="${esc(p.id)}" ${p.id===b.producto_id?'selected':''}>${esc(p.nombre)}${p.activo?'':' (no se vende suelto)'}</option>`).join('')}${b.producto_id&&!prodsB.some(p=>p.id===b.producto_id)?`<option value="${esc(b.producto_id)}" selected>${esc(pn(b.producto_id))}</option>`:''}</select>
       <label class="muted" style="display:flex;align-items:center;gap:4px">+$<input type="number" min="0" step="100" data-br="${b.id}" value="${Math.round(b.recargo)}"></label>
       <label class="chip ${b.activo?'':'off'}"><input type="checkbox" data-ba="${b.id}" ${b.activo?'checked':''}> Disponible</label>
-      <button class="btn sm gold" data-bs="${b.id}">Guardar</button></div>`).join('')}</div>
+      <button class="btn sm gold" data-bs="${b.id}">Guardar</button>
+      <div style="grid-column:1/-1">${b.activo?chipsBeb(b.producto_id):'<span class="muted">Apagada en los dos locales</span>'}</div></div>`).join('')}</div>
+   ${grandes.length?`<div class="card"><div class="name">Bebidas grandes (lista propia de un combo)</div>${grandes.map(g=>`<div class="row" style="grid-template-columns:1fr auto"><div><b>${esc(g.nombre)}</b> <span class="muted">· ${esc(g.combo)} · producto ${esc(pn(g.pid))}</span></div><div>${chipsBeb(g.pid)}</div></div>`).join('')}</div>`:''}
    <div class="card"><div class="grid2"><input id="nbN" placeholder="Nueva bebida (ej: Pepsi 500ml)"><input id="nbR" type="number" min="0" step="100" placeholder="Recargo $ (0 si no tiene)"></div><br><button class="btn" id="nbOk">+ Agregar bebida</button></div>
-   <p class="muted">El cambio se ve en la app la próxima vez que el cliente la abra. El servidor cobra el recargo siempre, aunque el celular muestre un precio viejo.</p>`;
+   <p class="muted">El cambio se ve en la app la próxima vez que el cliente la abra (los agotados se actualizan cada minuto). El servidor cobra el recargo y rechaza una bebida agotada en el local, aunque el celular muestre algo viejo.</p>`;
   $('#view').querySelectorAll('[data-bs]').forEach(btn=>btn.onclick=async()=>{
     const id=btn.dataset.bs, g=k=>document.querySelector(`[data-${k}="${id}"]`);
     const r=Number(g('br').value); if(!(r>=0)){toast('Recargo inválido',true);return}
-    chk(await sb.from('bebidas_combo').update({nombre:g('bn').value.trim(),recargo:r,activo:g('ba').checked}).eq('id',id));
+    chk(await sb.from('bebidas_combo').update({nombre:g('bn').value.trim(),recargo:r,activo:g('ba').checked,producto_id:g('bp').value||null}).eq('id',id));
     toast('Bebida guardada');vBebidas();
+  });
+  $('#view').querySelectorAll('[data-bag]').forEach(c=>c.onchange=async()=>{
+    const pid=c.dataset.bag,sid=c.dataset.s,val=c.checked;
+    const r=await sb.from('stock_sucursal').upsert({producto_id:pid,sucursal_id:sid,agotado:val},{onConflict:'producto_id,sucursal_id'}).select().single();
+    if(r.error){toast(r.error.message,true);return vBebidas()}
+    S.stock=S.stock.filter(x=>!(x.producto_id===pid&&x.sucursal_id===sid));S.stock.push(r.data);
+    toast(val?'Agotada en ese local: no sale en sus combos':'Disponible de nuevo');vBebidas();
   });
   $('#nbOk').onclick=async()=>{
     const n=$('#nbN').value.trim(), r=Number($('#nbR').value||0); if(!n){toast('Poné el nombre',true);return}
