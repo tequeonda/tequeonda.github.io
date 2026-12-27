@@ -935,5 +935,47 @@ pintar=function(){
 
 sb.auth.getSession().then(({data})=>{if(data.session)init()});
 </script>
+<script>
+/* Bebidas de los combos: cada una está unida a su producto. Si se marca agotada acá, la app no la ofrece
+   en los combos de este local (y si no queda ninguna, el combo sale agotado). Aparecen aunque el producto
+   no se venda suelto en la app (ej: Sprite 500). */
+let bebCombo=null;
+const _cargarMenuBeb=cargarMenu;
+cargarMenu=async function(){
+  try{
+    const [b,p]=await Promise.all([
+      sb.from('bebidas_combo').select('nombre,producto_id').eq('activo',true).order('orden'),
+      sb.from('productos').select('id,activo,opciones')
+    ]);
+    if(!b.error&&!p.error){
+      const L=[],vis={};
+      (b.data||[]).forEach(x=>{if(x.producto_id&&!vis[x.producto_id]){vis[x.producto_id]=1;L.push({id:x.producto_id,nombre:x.nombre})}});
+      (p.data||[]).forEach(pr=>{if(!pr.activo)return;const m=pr.opciones&&pr.opciones.bebidas_productos;if(m)Object.keys(m).forEach(n=>{if(!vis[m[n]]){vis[m[n]]=1;L.push({id:m[n],nombre:n})}})});
+      bebCombo=L;
+    }
+  }catch(e){}
+  return _cargarMenuBeb();
+};
+const _pintarMenuBeb=pintarMenu;
+pintarMenu=function(){
+  _pintarMenuBeb();
+  if(!menuData||!bebCombo||!bebCombo.length||menuFiltro.cat)return;
+  const q=menuFiltro.q.toLowerCase(),A=menuData.ago;
+  const L=bebCombo.filter(b=>(!q||b.nombre.toLowerCase().includes(q)||b.id.toLowerCase().includes(q))&&(menuFiltro.solo!=='ago'||A[b.id]));
+  if(!L.length)return;
+  const h=`<div class="card2" id="bebCombo" style="border:2px solid var(--gold)"><h2>Bebidas de los combos</h2>
+    <p style="margin:0 0 8px;font-size:13px;color:var(--muted)">Si marcás una agotada, la app deja de ofrecerla en los combos de ${esc(sucData?sucData.nombre:suc)}. Es el mismo botón que el producto suelto.</p>
+    ${L.map(b=>`<div class="mrow"><span class="cd">${esc(b.id)}</span><span class="nm">${esc(b.nombre)}</span><button class="tg ${A[b.id]?'no':'si'}" data-bag="${esc(b.id)}">${A[b.id]?'Agotado':'Disponible'}</button></div>`).join('')}</div>`;
+  const f=document.querySelector('#vMenu > .card2');
+  if(f)f.insertAdjacentHTML('afterend',h);else $('#vMenu').insertAdjacentHTML('afterbegin',h);
+  document.querySelectorAll('[data-bag]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.bag,val=!menuData.ago[id];b.disabled=true;
+    const r=await sb.from('stock_sucursal').upsert({producto_id:id,sucursal_id:suc,agotado:val},{onConflict:'producto_id,sucursal_id'});
+    if(r.error){toast(r.error.message,true);b.disabled=false;return}
+    if(val)menuData.ago[id]=1;else delete menuData.ago[id];
+    toast(val?'Bebida agotada: no sale en los combos':'Bebida disponible de nuevo');pintarMenu();
+  });
+};
+</script>
 </body>
 </html>
