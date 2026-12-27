@@ -3790,19 +3790,26 @@ sb.rpc = function(nombre, args){
   });
 };
 
-// Retiro programado: "Lo antes posible" o una hora de hoy (cada 15 min, desde 30 min en adelante, dentro del horario del local)
+// Retiro programado: "Lo antes posible" o una hora de hoy (cada 15 min, desde 15 min en adelante, hasta 15 min antes del cierre del local)
 TO.retira = TO.retira || '';
 TO.slots = function(){
   var s = (TO.sucs||[]).find(function(x){ return x.id===TO.suc; }) || {};
-  var _d = new Date(), _f = _d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0');
+  var _p = new Intl.DateTimeFormat('en-US',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  var _g = function(t){ return (_p.find(function(x){ return x.type===t; })||{}).value; };
+  var _f = _g('year')+'-'+_g('month')+'-'+_g('day');  // fecha y hora de Buenos Aires, aunque el celular tenga otra zona
   var _esp = s.horarios_especiales || {};  // horario especial por fecha (feriados, fiestas)
-  var h = Object.prototype.hasOwnProperty.call(_esp, _f) ? _esp[_f] : (s.horarios||{})[['dom','lun','mar','mie','jue','vie','sab'][_d.getDay()]];
+  var h = Object.prototype.hasOwnProperty.call(_esp, _f) ? _esp[_f] : (s.horarios||{})[{Sun:'dom',Mon:'lun',Tue:'mar',Wed:'mie',Thu:'jue',Fri:'vie',Sat:'sab'}[_g('weekday')]];
+  TO.slotsFin = '';
   if(!h || !h[0] || !h[1]) return [];
   var toM = function(t){ var a = String(t).split(':'); return Number(a[0])*60 + Number(a[1]); };
+  var hh = function(m){ return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
   var ab = toM(h[0]), ci = toM(h[1]); if(ci <= ab) ci += 24*60;
-  var now = new Date(), n = now.getHours()*60 + now.getMinutes();
-  var start = Math.max(ab, Math.ceil((n+30)/15)*15), out = [];
-  for(var m = start; m <= ci-15 && m < 24*60; m += 15) out.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
+  var n = (Number(_g('hour'))%24)*60 + Number(_g('minute'));
+  var fin = Math.min(ci-15, 24*60-15);  // último horario: 15 minutos antes del cierre
+  TO.slotsFin = hh(fin);
+  var start = Math.max(ab, Math.ceil((n+15)/15)*15), out = [];  // desde 15 minutos en adelante, cada 15
+  for(var m = start; m <= fin; m += 15) out.push(hh(m));
+  if(n+15 <= fin && fin >= ab && out[out.length-1] !== hh(fin)) out.push(hh(fin));
   return out;
 };
 TO.setRetira = function(v){ TO.retira = v || ''; if(typeof renderCart==='function') renderCart(); };
@@ -3815,8 +3822,9 @@ buildResumenHTML = function(c){
     '<div style="display:flex;gap:8px;margin:0 0 8px"><button type="button" onclick="TO.setRetira(\'\')" style="'+pill(!TO.retira)+'">Lo antes posible</button>'+
     (sl.length ? '<button type="button" onclick="TO.setRetira(TO.slots()[0])" style="'+pill(!!TO.retira)+'">Programar hora</button>' : '')+'</div>'+
     (TO.retira ? '<select onchange="TO.retira=this.value" style="width:100%;padding:12px;border-radius:12px;font:inherit;font-size:16px;font-weight:700;background:#fff;color:#111;-webkit-text-fill-color:#111;border:2px solid #F7B500;margin:0 0 12px">'+
-      sl.map(function(x){ return '<option value="'+x+'"'+(x===TO.retira?' selected':'')+'>Hoy a las '+x+' h</option>'; }).join('')+'</select>' :
-      (sl.length ? '' : '<div style="font-size:13px;opacity:.75;margin:0 0 12px">Hoy ya no quedan horarios para programar.</div>'));
+      sl.map(function(x){ return '<option value="'+x+'"'+(x===TO.retira?' selected':'')+'>Hoy a las '+x+' h</option>'; }).join('')+'</select>' : '')+
+    (sl.length ? '<div style="font-size:13px;opacity:.75;margin:'+(TO.retira?'-4px':'0')+' 0 12px">Podés programar hasta las '+TO.slotsFin+', 15 minutos antes del cierre.</div>' :
+      '<div style="font-size:13px;opacity:.75;margin:0 0 12px">'+(TO.slotsFin ? 'Hoy ya no se puede programar: el último horario era a las '+TO.slotsFin+', 15 minutos antes del cierre.' : 'Hoy ya no quedan horarios para programar.')+'</div>');
   var iN = h.indexOf('📝 Nota para el local'), ancla = iN >= 0 ? h.lastIndexOf('<div class="cart-sec-title"', iN) : -1;
   if(ancla < 0) ancla = h.indexOf('<button class="cbtn" id="toConfirm"');
   return ancla < 0 ? h : h.slice(0, ancla) + campo + h.slice(ancla);
