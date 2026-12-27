@@ -5179,7 +5179,7 @@ boot();
     if(!dBebMax) return;
     var falta = dBebMax - tot, sd = G('sd_beb');
     if(sd) sd.innerHTML = tot+' / '+dBebMax+' elegida'+(dBebMax > 1 ? 's' : '')+'<span style="float:right">'+(falta > 0 ? (falta > 1 ? 'Faltan '+falta : 'Falta 1') : 'Listo ✓')+'</span>';
-    btnLabel(falta > 0 ? (falta > 1 ? 'Elegí '+falta+' bebidas' : 'Elegí 1 bebida más') : 'Agregar al carrito', falta > 0);
+    btnLabel(falta > 0 ? (tot === 0 ? (dBebMax > 1 ? 'Elegí tus '+dBebMax+' bebidas' : 'Elegí tu bebida') : (falta > 1 ? 'Elegí '+falta+' bebidas más' : 'Elegí 1 bebida más')) : 'Agregar al carrito', falta > 0);
     if(falta <= 0){
       var e = G('dErr'); if(e && e.dataset.beb){ e.classList.remove('show'); delete e.dataset.beb; e.textContent = RELL_TXT; }
       var sec = G('bsec'); if(sec) sec.style.outline = '';
