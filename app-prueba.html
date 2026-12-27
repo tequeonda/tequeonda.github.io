@@ -623,6 +623,7 @@ body{background:#1a1a1a;display:flex;justify-content:center;align-items:center;m
     <div class="ticker-wrap">
       <div class="ticker-track" id="tickerTrack"></div>
     </div>
+    <div id="toFeriado" style="display:none"></div>
 
     
 
@@ -3627,7 +3628,7 @@ getModeAlertHTML = function(){
   var h='<div class="cart-sec-title">¿Dónde retirás?</div><div class="to-suc">';
   TO.sucs.forEach(function(s){
     var ab=TO.abiertas[s.id];
-    h+='<button class="'+(s.id===TO.suc?'on':'')+'" onclick="TO.elegirSuc(\''+s.id+'\')"><b>'+esc(s.nombre)+'</b><small>'+esc(s.direccion)+'</small><br><small class="'+(ab?'ab':'cerr')+'">'+(ab?'● Abierto':(s.pausada?'● Pausado':'● Cerrado'))+'</small><span class="aca">✓ RETIRÁS ACÁ</span></button>';
+    h+='<button class="'+(s.id===TO.suc?'on':'')+'" onclick="TO.elegirSuc(\''+s.id+'\')"><b>'+esc(s.nombre)+'</b><small>'+esc(s.direccion)+'</small><br><small class="'+(ab?'ab':'cerr')+'">● '+esc(TO.lblSuc(s,ab,1))+'</small><span class="aca">✓ RETIRÁS ACÁ</span></button>';
   });
   h+='</div>';
   var sel=TO.sucs.filter(function(s){return s.id===TO.suc;})[0];
@@ -5044,12 +5045,12 @@ boot();
     var b=document.getElementById('toSucBar'); if(!b) return;
     var s=(TO.sucs||[]).filter(function(x){return x.id===TO.suc;})[0]; if(!s){ b.innerHTML=''; return; }
     var ab=TO.abiertas&&TO.abiertas[s.id];
-    b.innerHTML='<div class="tsb"><span>📍 Retirás en <b>'+escH(s.nombre)+'</b> · <span class="'+(ab?'ab':'ce')+'">'+(ab?'abierto':(s.pausada?'pausado':'cerrado'))+'</span></span>'+((TO.sucs||[]).length>1?'<button onclick="TO.abrirSucPick()">Cambiar</button>':'')+'</div>';
+    b.innerHTML='<div class="tsb"><span>📍 Retirás en <b>'+escH(s.nombre)+'</b> · <span class="'+(ab?'ab':'ce')+'">'+escH(TO.lblSuc(s,ab,0))+'</span></span>'+((TO.sucs||[]).length>1?'<button onclick="TO.abrirSucPick()">Cambiar</button>':'')+'</div>';
   };
   TO.abrirSucPick = function(){
     var o=document.createElement('div'); o.id='toSucPick';
     o.innerHTML='<div class="bx"><h3>¿Dónde retirás?</h3>'+(TO.sucs||[]).map(function(s){ var ab=TO.abiertas&&TO.abiertas[s.id];
-      return '<button class="op'+(s.id===TO.suc?' on':'')+'" data-s="'+escH(s.id)+'"><b>'+escH(s.nombre)+'</b><small>'+escH(s.direccion||'')+' · '+(ab?'abierto':(s.pausada?'pausado':'cerrado'))+'</small></button>'; }).join('')+
+      return '<button class="op'+(s.id===TO.suc?' on':'')+'" data-s="'+escH(s.id)+'"><b>'+escH(s.nombre)+'</b><small>'+escH(s.direccion||'')+' · '+escH(TO.lblSuc(s,ab,0))+'</small></button>'; }).join('')+
       '<button class="x">Cerrar</button></div>';
     o.onclick=function(e){ var t=e.target.closest('[data-s]'); if(t){ TO.elegirSuc(t.getAttribute('data-s')); } if(t||e.target===o||e.target.classList.contains('x')) o.remove(); };
     document.body.appendChild(o);
@@ -5309,6 +5310,59 @@ boot();
     }catch(e){}
     return r;
   };
+})();
+</script>
+<script>
+/* Feriados y días especiales (se cargan en el panel: sucursales.horarios_especiales).
+   Cada fecha es [abre, cierra, motivo]; cerrado todo el día = [null, null, motivo]. */
+(function(){
+  var BA='America/Argentina/Buenos_Aires';
+  TO.fechaBA = function(k){ return new Intl.DateTimeFormat('en-CA',{timeZone:BA,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+(k||0)*86400000)); };
+  TO.diaEsp = function(s,f){ var e=(s&&s.horarios_especiales)||{}; return Object.prototype.hasOwnProperty.call(e,f) ? (e[f]||[]) : null; };
+  var hTxt = function(t){ t=String(t||''); return t.slice(-3)===':00' ? String(Number(t.slice(0,2))) : t.replace(/^0/,''); };
+  // Texto del estado de la sucursal: "Abierto", "Pausado", "Cerrado hoy · Año Nuevo", "Hoy de 11 a 15 hs", "Cerrado"
+  TO.lblSuc = function(s,ab,may){
+    var t;
+    if(ab) t='abierto';
+    else if(s.pausada) t='pausado';
+    else { var e=TO.diaEsp(s,TO.fechaBA(0));
+      if(e && (!e[0]||!e[1])) t='cerrado hoy'+(e[2]?' · '+e[2]:'');
+      else if(e) t='cerrado ahora · hoy de '+hTxt(e[0])+' a '+hTxt(e[1])+' hs';
+      else t='cerrado'; }
+    return may ? t.charAt(0).toUpperCase()+t.slice(1) : t;
+  };
+  // Aviso en la portada: días especiales de hoy a pasado mañana
+  TO.pintarFeriado = function(){
+    var box=document.getElementById('toFeriado'); if(!box) return;
+    var sucs=(TO.sucs||[]), out=[], dias=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+    for(var k=0;k<3;k++){
+      var f=TO.fechaBA(k), it=sucs.map(function(s){ return [s,TO.diaEsp(s,f)]; }).filter(function(x){ return x[1]; });
+      if(!it.length) continue;
+      var d=new Date(f+'T12:00:00'), cuando = k===0?'Hoy':k===1?'Mañana':'El '+dias[d.getDay()]+' '+d.getDate();
+      var mot=(it.filter(function(x){return x[1][2];})[0]||[0,[]])[1][2]||'';
+      var todos = it.length===sucs.length && it.every(function(x){ return !x[1][0]||!x[1][1]; });
+      var tit = todos ? cuando+' cerramos'+(mot?' por '+mot:'') : cuando+(mot?' ('+mot+')':'')+': horario especial';
+      var det = todos ? (k===0?'Los locales no abren hoy.':'Los locales no abren ese día.') : it.map(function(x){ var e=x[1]; return x[0].nombre+(!e[0]||!e[1]?' cerrado':' de '+hTxt(e[0])+' a '+hTxt(e[1])+' hs'); }).join(' · ');
+      out.push('<div style="font-weight:800;font-size:15px">'+escH(tit)+'</div><div style="font-size:13px;margin-top:2px">'+escH(det)+'</div>');
+    }
+    if(!out.length){ box.style.display='none'; box.innerHTML=''; return; }
+    box.innerHTML='<div style="margin:10px 14px 0;background:#F7B500;color:#111;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start">'+
+      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>'+
+      '<div style="display:flex;flex-direction:column;gap:8px">'+out.join('')+'</div></div>';
+    box.style.display='block';
+  };
+  // Botón del carrito: dice por qué está cerrado
+  if(typeof buildResumenHTML==='function'){
+    var _resFer = buildResumenHTML;
+    buildResumenHTML = function(c){
+      var h=_resFer(c), s=(TO.sucs||[]).filter(function(x){return x.id===TO.suc;})[0];
+      if(s && !(TO.abiertas||{})[s.id] && !s.pausada){ var e=TO.diaEsp(s,TO.fechaBA(0));
+        if(e) h=h.replace('Local cerrado ahora', escH(TO.lblSuc(s,false,1))); }
+      return h;
+    };
+  }
+  // Pintar el aviso cuando la app termina de cargar las sucursales
+  var tries=0, iv=setInterval(function(){ if((TO.sucs||[]).length){ clearInterval(iv); TO.pintarFeriado(); } else if(++tries>60) clearInterval(iv); }, 500);
 })();
 </script>
 </body>

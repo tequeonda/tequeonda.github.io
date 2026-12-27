@@ -672,6 +672,64 @@ function cintillo(){
   pinta(actual);
 }
 
+/* ---------- FERIADOS Y DÍAS ESPECIALES ----------
+   sucursales.horarios_especiales = {"AAAA-MM-DD": [abre, cierra, motivo]}; cerrado todo el día = [null, null, motivo].
+   Manda sobre el horario de siempre solo esa fecha (la base, la app y el bot leen lo mismo). */
+const FER={tipo:'cerrado'};
+function hoyBA(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());return p}
+function ferFecha(f){const d=new Date(f+'T12:00:00');return d.toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'}).replace(/\./g,'').replace(/,/g,'')}
+function ferLimpio(esp){const h=hoyBA(),o={};Object.keys(esp||{}).forEach(k=>{if(k>=h)o[k]=esp[k]});return o}
+function feriadosHTML(){
+  const hoy=hoyBA(),fechas={};
+  S.sucs.forEach(s=>Object.entries(s.horarios_especiales||{}).forEach(([f,v])=>{if(f>=hoy)(fechas[f]=fechas[f]||[]).push([s,v])}));
+  const filas=Object.keys(fechas).sort().map(f=>{
+    const it=fechas[f],mot=(it.find(([,v])=>v&&v[2])||[,[]])[1][2]||'',cerr=it.every(([,v])=>!v||!v[0]);
+    const det=it.map(([s,v])=>esc(s.nombre)+': '+(!v||!v[0]?'cerrado':esc(v[0])+' a '+esc(v[1]))).join(' · ');
+    return `<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line);flex-wrap:wrap">
+      <div style="width:96px;font-family:'Bebas Neue';font-size:22px;line-height:1">${esc(ferFecha(f))}</div>
+      <div style="flex:1;min-width:160px"><div class="name">${esc(mot)||'<span class="muted">Sin motivo</span>'}${f===hoy?' <span class="rolchip encargado">hoy</span>':''}</div><div class="muted">${det}</div></div>
+      <span class="rolchip ${cerr?'admin':'encargado'}">${cerr?'Cerrado':'Horario especial'}</span>
+      <button class="btn sm soft-red" data-fdel="${esc(f)}">Quitar</button></div>`}).join('');
+  return `<div class="pcard" style="margin:0 0 12px"><h2 style="margin:0 0 4px">Feriados y días especiales</h2>
+    <p class="muted" style="margin:0 0 12px">Un día cargado acá manda sobre el horario de siempre, solo esa fecha. Al día siguiente la sucursal vuelve sola a su horario. La app no deja pedir ese día (o fuera del horario especial) y avisa a los clientes desde dos días antes.</p>
+    <div class="card" style="margin:0 0 12px"><div class="grid2">
+      <label class="muted">Fecha<input type="date" id="f-fecha" min="${hoy}"></label>
+      <label class="muted">Motivo (lo ve el cliente)<input id="f-mot" maxlength="40" placeholder="Ej: Año Nuevo"></label>
+      <div class="chips" style="align-items:center"><label class="chip"><input type="radio" name="f-tipo" value="cerrado" ${FER.tipo==='cerrado'?'checked':''}> Cerrado todo el día</label><label class="chip"><input type="radio" name="f-tipo" value="especial" ${FER.tipo==='especial'?'checked':''}> Horario especial</label></div>
+      <div style="display:flex;gap:8px;align-items:center"><input type="time" id="f-ab" ${FER.tipo==='especial'?'':'disabled'} style="width:auto"><span>a</span><input type="time" id="f-ci" ${FER.tipo==='especial'?'':'disabled'} style="width:auto"></div>
+      </div>
+      <div class="chips" style="margin-top:10px">${S.sucs.map(s=>`<label class="chip"><input type="checkbox" data-fsuc="${esc(s.id)}" checked> ${esc(s.nombre)}</label>`).join('')}</div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn gold" id="f-add">Agregar día</button></div></div>
+    <div class="card" style="padding:0;margin:0;overflow:hidden"><div style="padding:10px 14px;font-weight:600" class="muted">Próximos días cargados</div>${filas||'<p class="muted" style="padding:0 14px 12px;margin:0">Todavía no hay días cargados.</p>'}</div></div>`;
+}
+function bindFeriados(){
+  document.querySelectorAll('input[name=f-tipo]').forEach(r=>r.onchange=()=>{FER.tipo=r.value;const on=r.value==='especial';$('#f-ab').disabled=!on;$('#f-ci').disabled=!on});
+  $('#f-add').onclick=async()=>{
+    const f=$('#f-fecha').value,mot=$('#f-mot').value.trim().slice(0,40),esp=FER.tipo==='especial',ab=$('#f-ab').value,ci=$('#f-ci').value;
+    const ids=[...document.querySelectorAll('[data-fsuc]')].filter(x=>x.checked).map(x=>x.dataset.fsuc);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(f))return toast('Elegí la fecha',true);
+    if(f<hoyBA())return toast('Esa fecha ya pasó',true);
+    if(esp&&(!ab||!ci))return toast('Poné la hora de apertura y de cierre',true);
+    if(!ids.length)return toast('Elegí al menos una sucursal',true);
+    const ya=ids.map(id=>S.sucs.find(x=>x.id===id)).filter(s=>(s.horarios_especiales||{})[f]);
+    if(ya.length&&!confirm('Ya hay algo cargado ese día en '+ya.map(s=>s.nombre).join(' y ')+'. ¿Lo reemplazo?'))return;
+    const val=esp?[ab,ci,mot]:[null,null,mot];
+    for(const id of ids){
+      const s=S.sucs.find(x=>x.id===id),nu=ferLimpio(s.horarios_especiales);nu[f]=val;
+      const d=chk(await sb.from('sucursales').update({horarios_especiales:nu}).eq('id',id).select().single());Object.assign(s,d);
+    }
+    toast((esp?'Horario especial':'Día cerrado')+' cargado: ya lo toma la app');vSucursales();
+  };
+  document.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=async()=>{
+    const f=b.dataset.fdel;if(!confirm('¿Quitar el '+ferFecha(f)+'? Ese día vuelve el horario de siempre.'))return;
+    for(const s of S.sucs.filter(x=>(x.horarios_especiales||{})[f]!==undefined)){
+      const nu=ferLimpio(s.horarios_especiales);delete nu[f];
+      const d=chk(await sb.from('sucursales').update({horarios_especiales:nu}).eq('id',s.id).select().single());Object.assign(s,d);
+    }
+    toast('Día quitado');vSucursales();
+  });
+}
+
 /* ---------- SUCURSALES ---------- */
 function vSucursales(){
   const admin=me.rol==='admin';
@@ -681,7 +739,7 @@ function vSucursales(){
     <label class="chip" style="margin:4px 0"><input type="radio" name="modo" value="mercadopago" ${modo==='mercadopago'?'checked':''}> 💳 Pagan antes con MercadoPago (el pedido llega al local recién pagado)</label>
     <p class="muted">Con MercadoPago, si el local rechaza un pedido el dinero se devuelve solo.</p>
     <button class="btn gold" id="mOk">Guardar</button></div>`:'';
-  $('#view').innerHTML=cobro+mySucs().map(s=>{
+  $('#view').innerHTML=cobro+(admin?feriadosHTML():'')+mySucs().map(s=>{
     const h=s.horarios||{};
     return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div><h2 style="margin:0">${esc(s.nombre)}</h2><div class="muted">${esc(s.direccion)}</div></div>
@@ -690,6 +748,7 @@ function vSucursales(){
       ${admin?`<table><tr><th>Día</th><th>Abre</th><th>Cierra</th></tr>${DIAS.map(d=>`<tr><td>${d}</td><td><input type="time" data-h="${s.id}|${d}|0" value="${(h[d]||[])[0]||''}"></td><td><input type="time" data-h="${s.id}|${d}|1" value="${(h[d]||[])[1]||''}"></td></tr>`).join('')}</table>
       <p class="muted">Dejá vacío un día para marcarlo cerrado.</p><button class="btn gold" data-hor="${s.id}">Guardar horarios</button>`:''}
     </div>`}).join('');
+  if(admin)bindFeriados();
   if(admin)$('#mOk').onclick=async()=>{
     const v=document.querySelector('input[name=modo]:checked').value;
     if(v==='mercadopago'&&!confirm('¿Pasar a cobro anticipado con MercadoPago? Los clientes van a pagar antes de que el pedido llegue al local.'))return;
