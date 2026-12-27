@@ -5159,5 +5159,75 @@ boot();
   try{ if(MENU && CATS) renderProds(); }catch(e){}
 })();
 </script>
+<script>
+/* Bebidas de combos con contador: se pueden repetir (2 Rekolitas) y hay que completarlas antes de agregar.
+   Combos de 1 bebida: tocar + en otra la cambia. La base también rechaza un combo con bebidas de menos. */
+(function(){
+  var dBebCnt = {}, dBebMax = 0, RELL_TXT = (G('dErr') && G('dErr').textContent) || '';
+  function bebTot(){ var t = 0; Object.keys(dBebCnt).forEach(function(k){ t += dBebCnt[k]; }); return t; }
+  function addBtn(){ return document.querySelector('button.add-btn[onclick="addToCart()"]'); }
+  function btnLabel(txt, dim){ var b = addBtn(); if(!b) return; b.style.opacity = dim ? '.55' : ''; var s = b.querySelector('span'); if(s) s.textContent = txt; }
+  function bebSync(){
+    var l = [], tot = 0;
+    BEBIDAS.forEach(function(b){
+      var c = dBebCnt[b] || 0, k = slug(b); tot += c;
+      for(var i = 0; i < c; i++) l.push(b);
+      var v = G('bv_'+k); if(v) v.textContent = c;
+      var r = G('br_'+k); if(r) r.className = 'ritem' + (c > 0 ? ' on' : '');
+    });
+    dBebidas = l;
+    if(!dBebMax) return;
+    var falta = dBebMax - tot, sd = G('sd_beb');
+    if(sd) sd.innerHTML = tot+' / '+dBebMax+' elegida'+(dBebMax > 1 ? 's' : '')+'<span style="float:right">'+(falta > 0 ? (falta > 1 ? 'Faltan '+falta : 'Falta 1') : 'Listo ✓')+'</span>';
+    btnLabel(falta > 0 ? (falta > 1 ? 'Elegí '+falta+' bebidas' : 'Elegí 1 bebida más') : 'Agregar al carrito', falta > 0);
+    if(falta <= 0){
+      var e = G('dErr'); if(e && e.dataset.beb){ e.classList.remove('show'); delete e.dataset.beb; e.textContent = RELL_TXT; }
+      var sec = G('bsec'); if(sec) sec.style.outline = '';
+    }
+    if(typeof totalDetalle === 'function') totalDetalle();
+  }
+  bSec = function(n){
+    dBebCnt = {}; dBebMax = n;
+    var rows = BEBIDAS.map(function(b){
+      var k = slug(b), rc = (TO.recargos && TO.recargos[b]) || 0;
+      return '<div class="ritem" id="br_'+k+'"><span class="ritem-name">'+escH(b)+(rc ? ' <b style="color:#F7B500">+'+fmtP(rc)+'</b>' : '')+'</span>'+
+        '<div class="rctr"><button class="rbtn rm" aria-label="Quitar '+escH(b)+'" onclick="chgB(\''+k+'\',-1)">-</button><span class="rv" id="bv_'+k+'">0</span>'+
+        '<button class="rbtn rp" aria-label="Sumar '+escH(b)+'" onclick="chgB(\''+k+'\',1)">+</button></div></div>';
+    }).join('');
+    setTimeout(bebSync, 0);
+    return '<div class="dsec" id="bsec"><div class="dsec-hd">'+(n > 1 ? n+' bebidas incluidas' : 'Bebida incluida')+'</div>'+
+      '<div class="dsec-desc">'+(n > 1 ? 'Elegí '+n+'. Podés repetir: '+n+' iguales o distintas.' : 'Elegí tu bebida.')+'</div>'+
+      '<div class="sel-disp" id="sd_beb"></div>'+rows+'</div>';
+  };
+  window.chgB = function(k, d){
+    var b = BEBIDAS.filter(function(x){ return slug(x) === k; })[0]; if(!b) return;
+    var tot = bebTot(), cur = dBebCnt[b] || 0;
+    if(d > 0){ if(tot >= dBebMax){ if(dBebMax === 1) dBebCnt = {}; else return; } }
+    else if(cur <= 0) return;
+    dBebCnt[b] = (dBebCnt[b] || 0) + d; if(!dBebCnt[b]) delete dBebCnt[b];
+    bebSync();
+  };
+  var _beX = buildExtras;
+  buildExtras = function(){
+    dBebCnt = {}; dBebMax = 0;
+    var e = G('dErr'); if(e){ delete e.dataset.beb; e.textContent = RELL_TXT; }
+    var r = _beX.apply(this, arguments);
+    if(!dBebMax) btnLabel('Agregar al carrito', false);
+    return r;
+  };
+  var _addBebCnt = addToCart;
+  addToCart = function(){
+    var e = G('dErr');
+    if(e){ e.textContent = RELL_TXT; delete e.dataset.beb; }
+    if(dBebMax && bebTot() < dBebMax && validateR()){
+      var f = dBebMax - bebTot();
+      if(e){ e.textContent = f > 1 ? 'Te faltan elegir '+f+' bebidas para agregar el combo.' : 'Te falta elegir 1 bebida para agregar el combo.'; e.dataset.beb = '1'; e.classList.add('show'); }
+      var sec = G('bsec'); if(sec){ sec.style.outline = '2px solid #d94b4b'; try{ sec.scrollIntoView({block:'center'}); }catch(x){} }
+      return;
+    }
+    return _addBebCnt.apply(this, arguments);
+  };
+})();
+</script>
 </body>
 </html>
