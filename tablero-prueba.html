@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;600;700&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
-<style>:root{--gold:#FFC72C;--red:#ff4d4d;--orange:#ffa62b;--green:#2fd15a;--blue:#4c8dff;--meta:#c86bff;--pn:#181818;--ln:#2c2c2c;--mut:#8f8f8f}
+<style>:root{--gold:#FFC72C;--red:#ff4d4d;--orange:#ffa62b;--green:#2fd15a;--blue:#4c8dff;--meta:#c86bff;--b2b:#ff7a2b;--pn:#181818;--ln:#2c2c2c;--mut:#8f8f8f}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:#0c0c0c;color:#eee;font-family:"Fira Sans",system-ui,sans-serif;font-size:15px}
 button{font:inherit;cursor:pointer}
@@ -340,14 +340,18 @@ function vVencLuz(d){
 }
 
 /* ---------- Google Ads ---------- */
+/* la campaña mayorista se reconoce por el nombre (las de los locales dicen B2C) */
+const esB2B=n=>/\bb2b\b|mayorist/i.test(n||'');
 function adsCalc(d){
   const a=d.ads||{},dias=a.dias||[],t=d.turno,mes=t.slice(0,8)+'01';
   const sum=(desde,hasta)=>dias.filter(x=>x.fecha>=desde&&x.fecha<=hasta).reduce((r,x)=>(r.costo+=num(x.costo),r.clicks+=num(x.clicks),r.imp+=num(x.impresiones),r.conv+=num(x.conversiones),r),{costo:0,clicks:0,imp:0,conv:0});
-  const camp={};for(const x of dias){const c=camp[x.campana_id]=camp[x.campana_id]||{nombre:x.campana,estado:x.estado,pres:x.presupuesto_dia,ult:x.fecha,d7:{costo:0,clicks:0,imp:0},ayer:{costo:0,clicks:0},hoy:{costo:0,clicks:0},mes:{costo:0,clicks:0}};
-    if(x.fecha>=c.ult){c.ult=x.fecha;c.nombre=x.campana;c.estado=x.estado;c.pres=x.presupuesto_dia}
-    const add2=(o)=>{o.costo+=num(x.costo);o.clicks+=num(x.clicks);if(o.imp!=null)o.imp+=num(x.impresiones)};
-    if(x.fecha>=add(t,-7)&&x.fecha<=d.ayer)add2(c.d7);if(x.fecha===d.ayer)add2(c.ayer);if(x.fecha===t)add2(c.hoy);if(x.fecha>=mes)add2(c.mes)}
   const cargas=a.cargas||[],desde=cargas.length?cargas.map(c=>c.fecha).sort()[0]:null;
+  const camp={};for(const x of dias){const c=camp[x.campana_id]=camp[x.campana_id]||{nombre:x.campana,estado:x.estado,pres:x.presupuesto_dia,ult:x.fecha,d7:{costo:0,clicks:0,imp:0,conv:0},ayer:{costo:0,clicks:0},hoy:{costo:0,clicks:0},mes:{costo:0,clicks:0},sal:0};
+    if(x.fecha>=c.ult){c.ult=x.fecha;c.nombre=x.campana;c.estado=x.estado;c.pres=x.presupuesto_dia}
+    const add2=(o)=>{o.costo+=num(x.costo);o.clicks+=num(x.clicks);if(o.imp!=null)o.imp+=num(x.impresiones);if(o.conv!=null)o.conv+=num(x.conversiones)};
+    if(x.fecha>=add(t,-7)&&x.fecha<=d.ayer)add2(c.d7);if(x.fecha===d.ayer)add2(c.ayer);if(x.fecha===t)add2(c.hoy);if(x.fecha>=mes)add2(c.mes);
+    if(desde&&x.fecha>=desde&&x.fecha<=t)c.sal+=num(x.costo)}
+  for(const c of Object.values(camp))c.b2b=esB2B(c.nombre);
   const cargado=cargas.reduce((r,c)=>r+num(c.monto),0);
   const gastado=desde?sum(desde,t).costo:0;
   const ritmo=sum(add(t,-7),d.ayer).costo/7;
@@ -687,15 +691,27 @@ function vAds(d){
    <button class="btn gold" id="adsGen">Generar script</button><div id="adsOut"></div></div>`;
   if(!a.conectado)return `<div class="err" style="background:#1d1d1d;color:#ddd">Google Ads todavía no está conectado. Los números aparecen acá apenas el script mande la primera carga.</div>`+conectar+cargasHtml(k);
   const C=Object.entries(k.camp).sort((x,y)=>y[1].d7.costo-x[1].d7.costo);
-  const rows=C.map(([id,c])=>`<tr><td>${esc(c.nombre)}<div class="muted">${esc(c.estado==='ENABLED'?'activa':c.estado==='PAUSED'?'pausada':(c.estado||'').toLowerCase())}${c.pres?' · '+money(c.pres)+' por día':''}</div></td><td>${nf(c.hoy.clicks)} · ${money(c.hoy.costo)}</td><td>${nf(c.ayer.clicks)} · ${money(c.ayer.costo)}</td><td>${nf(c.d7.clicks)}</td><td>${money(c.d7.costo)}</td><td>${c.d7.clicks?money(c.d7.costo/c.d7.clicks):'—'}</td><td>${money(c.mes.costo)}</td></tr>`).join('');
+  const est=c=>c.estado==='ENABLED'?'activa':c.estado==='PAUSED'?'pausada':(c.estado||'').toLowerCase();
+  const fila=c=>`<tr${c.b2b?' style="background:#1d150d"':''}><td>${esc(c.nombre)}<div class="muted">${esc(est(c))}${c.pres?' · '+money(c.pres)+' por día':''}</div></td><td>${nf(c.hoy.clicks)} · ${money(c.hoy.costo)}</td><td>${nf(c.ayer.clicks)} · ${money(c.ayer.costo)}</td><td>${nf(c.d7.clicks)}</td><td>${money(c.d7.costo)}</td><td>${c.d7.clicks?money(c.d7.costo/c.d7.clicks):'—'}</td><td>${nf(Math.round(c.d7.conv))}</td><td>${money(c.mes.costo)}</td><td>${k.desde?money(c.sal):'—'}</td></tr>`;
+  const tot=(t,L)=>`<tr class="tot"><td>${t}</td><td>${money(L.reduce((a,c)=>a+c.hoy.costo,0))}</td><td>${money(L.reduce((a,c)=>a+c.ayer.costo,0))}</td><td>${nf(L.reduce((a,c)=>a+c.d7.clicks,0))}</td><td>${money(L.reduce((a,c)=>a+c.d7.costo,0))}</td><td></td><td>${nf(Math.round(L.reduce((a,c)=>a+c.d7.conv,0)))}</td><td>${money(L.reduce((a,c)=>a+c.mes.costo,0))}</td><td>${k.desde?money(L.reduce((a,c)=>a+c.sal,0)):'—'}</td></tr>`;
+  const LOC=C.map(x=>x[1]).filter(c=>!c.b2b),B2B=C.map(x=>x[1]).filter(c=>c.b2b);
+  const g=(t,col)=>`<tr><td colspan="9" style="font-family:'Oswald';font-size:.7rem;letter-spacing:2px;color:${col};padding-top:10px;border-bottom:0">${t}</td></tr>`;
+  const rows=g('LOCALES','var(--blue)')+LOC.map(fila).join('')+(LOC.length>1?tot('Total locales',LOC):'')
+   +g('MAYORISTA B2B','var(--b2b)')+(B2B.length?B2B.map(fila).join(''):'<tr><td colspan="9" class="empty">Todavía no llega. Aparece cuando el script de Google Ads mande también las campañas pausadas.</td></tr>')
+   +tot('Total Google (resta del saldo)',[...LOC,B2B].flat());
+  const l7=LOC.reduce((a,c)=>a+c.d7.costo,0),b7=B2B.reduce((a,c)=>a+c.d7.costo,0),t7=l7+b7,pl=t7?l7/t7*100:100;
+  const bk=B2B.length?{k:B2B.reduce((a,c)=>a+c.d7.clicks,0),act:B2B.some(c=>c.estado==='ENABLED')}:null;
   const mon=((a.dias||[])[0]||{}).moneda;
   return `<div class="kpis"><div class="kp"><div class="l">Hoy (hasta ahora)</div><div class="v">${money(k.hoy.costo)}</div><div class="s">${nf(k.hoy.clicks)} clicks</div></div>
    <div class="kp"><div class="l">Ayer</div><div class="v">${money(k.ayer.costo)}</div><div class="s">${nf(k.ayer.clicks)} clicks · ${nf(k.ayer.imp)} veces mostrado</div></div>
    <div class="kp"><div class="l">Últimos 7 días</div><div class="v">${money(k.d7.costo)}</div><div class="s">${nf(k.d7.clicks)} clicks${k.d7.clicks?' · '+money(k.d7.costo/k.d7.clicks)+' por click':''}</div></div>
    <div class="kp"><div class="l">En el mes</div><div class="v">${money(k.mes.costo)}</div><div class="s">${nf(k.mes.clicks)} clicks${mon&&mon!=='ARS'?' · en '+esc(mon):''}</div></div>
+   <div class="kp"><div class="l">Mayorista B2B · 7 días</div><div class="v">${bk?money(b7):'—'}</div><div class="s">${!bk?'todavía no llega del script':bk.act?nf(bk.k)+' clicks':'pausada'+(b7?'':', no gasta')}</div></div>
    <div class="kp"><div class="l">Saldo aproximado</div><div class="v" style="color:${k.diasSaldo!=null&&k.diasSaldo<3?'var(--red)':'var(--gold)'}">${k.saldo!=null?money(k.saldo):'—'}</div><div class="s">${k.saldo!=null?(k.diasSaldo!=null?'alcanza para unos '+Math.max(0,Math.floor(k.diasSaldo))+' días':'')+'':'anotá abajo lo que cargaste'}</div></div></div>
-  <div class="pn"><h6>POR CAMPAÑA <span>clicks · costo</span></h6><table><tr><th>Campaña</th><th>Hoy</th><th>Ayer</th><th>Clicks 7d</th><th>Costo 7d</th><th>Por click</th><th>Mes</th></tr>${rows}</table>
-   <div class="muted" style="margin-top:6px">Última carga desde Google Ads: ${esc(diaHora(a.ultima_carga))}. El costo de hoy se completa a medida que corre el script.</div></div>`+cargasHtml(k)+conectar.replace('CONECTAR GOOGLE ADS','VOLVER A CONECTAR');
+  ${t7?`<div class="pn"><h6>A DÓNDE VA EL SALDO <span>últimos 7 días</span></h6><div class="split"><i style="width:${pl}%;background:var(--blue)">Locales ${Math.round(pl)}%</i><i style="width:${100-pl}%;background:var(--b2b)">${b7?'B2B '+Math.round(100-pl)+'%':''}</i></div>
+   <div class="muted">${b7?'La B2B se llevó '+money(b7)+' de '+money(t7)+' en 7 días.':'La B2B no gastó en 7 días: todo el saldo lo usaron los locales.'}</div></div>`:''}
+  <div class="pn"><h6>POR CAMPAÑA <span>clicks · costo · del saldo</span></h6><div class="vt"><table><tr><th>Campaña</th><th>Hoy</th><th>Ayer</th><th>Clicks 7d</th><th>Costo 7d</th><th>Por click</th><th>Conv. 7d</th><th>Mes</th><th>Del saldo</th></tr>${rows}</table></div>
+   <div class="muted" style="margin-top:6px">"Del saldo" es lo que gastó cada campaña desde tu primera carga anotada${k.desde?' ('+ddmm(k.desde)+')':''}. El saldo es lo cargado menos la suma de todas, B2B incluida. Última carga desde Google Ads: ${esc(diaHora(a.ultima_carga))}. El costo de hoy se completa a medida que corre el script.</div></div>`+cargasHtml(k)+conectar.replace('CONECTAR GOOGLE ADS','VOLVER A CONECTAR');
 }
 function cargasHtml(k){
   const C=(k.a.cargas||[]);
@@ -1076,6 +1092,20 @@ function main() {
       conversiones: Number((r.metrics && r.metrics.conversions) || 0),
       moneda: cuenta.getCurrencyCode()
     });
+  }
+  // Campañas sin movimiento (por ejemplo, pausadas): las manda en cero para hoy
+  var conDatos = {};
+  filas.forEach(function (x) { if (x.fecha === f(hoy)) conDatos[x.id] = true; });
+  var it2 = AdsApp.search("SELECT campaign.id, campaign.name, campaign.status, " +
+    "campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED'");
+  while (it2.hasNext()) {
+    var c = it2.next();
+    if (conDatos[String(c.campaign.id)]) continue;
+    filas.push({ fecha: f(hoy), id: String(c.campaign.id), nombre: c.campaign.name,
+      estado: c.campaign.status,
+      presupuesto: c.campaignBudget ? Number(c.campaignBudget.amountMicros || 0) / 1e6 : null,
+      clicks: 0, impresiones: 0, costo: 0, conversiones: 0,
+      moneda: cuenta.getCurrencyCode() });
   }
   var res = UrlFetchApp.fetch(URL_BASE, {
     method: 'post',
